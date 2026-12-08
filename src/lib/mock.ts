@@ -1,0 +1,190 @@
+export type RecordItem = {
+  id: string;
+  boat: number;
+  section: string;
+  name: string;
+  detail: string;
+  days?: number;
+  quantity?: number;
+  threshold?: number;
+  hours?: number;
+  next?: number;
+  role?: string;
+  history: string[];
+  attachments?: string[];
+  renewal?: boolean;
+  ordered?: boolean;
+};
+export const boats = [1, 2, 3, 4, 6, 7];
+export const today = new Date("2026-12-07T12:00:00");
+const names = [
+  "Fire extinguisher service certificate",
+  "Ship station license (radio)",
+  "Hull and machinery insurance",
+  "P&I insurance",
+  "Safety equipment certificate",
+  "Coastwise license",
+  "Minimum safe manning certificate",
+  "Certificate of ownership",
+  "Load line certificate",
+  "Cargo ship safety certificate",
+  "Tonnage certificate",
+  "Pollution prevention certificate",
+  "Radio survey certificate",
+  "Class certificate",
+];
+export function seed(): RecordItem[] {
+  const result: RecordItem[] = [];
+  for (const boat of boats) {
+    names.forEach((name, i) =>
+      result.push({
+        id: `${boat}-d${i}`,
+        boat,
+        section: "documents",
+        name,
+        detail: [
+          "Fire equipment contractor",
+          "NTC",
+          "Insurer",
+          "P&I club",
+          "MARINA",
+        ][i % 5],
+        days:
+          boat === 1
+            ? [
+                -3,
+                12,
+                27,
+                75,
+                98,
+                258,
+                900,
+                undefined,
+                120,
+                180,
+                240,
+                300,
+                360,
+                420,
+              ][i]
+            : boat === 3 && i === 5
+              ? 20
+              : 180 + i * 20,
+        history: [
+          "Current copy · issued 4 Dec 2025",
+          "Previous copy · 2 Dec 2024 · 2 Dec 2025",
+        ],
+      }),
+    );
+    [
+      "Capt. Ramon Mendoza",
+      "Paolo Reyes",
+      "Arnel Villanueva",
+      "Mark Santos",
+      "Jose Dela Cruz",
+      "Leo Bautista",
+      "Edwin Garcia",
+      "Noel Ramos",
+      "Fe Aquino",
+    ].forEach((name, i) =>
+      result.push({
+        id: `${boat}-c${i}`,
+        boat,
+        section: "crew",
+        name:
+          boat === 1
+            ? name
+            : [
+                "Ramon",
+                "Paolo",
+                "Arnel",
+                "Mark",
+                "Jose",
+                "Leo",
+                "Edwin",
+                "Noel",
+                "Fe",
+              ][i] +
+              " " +
+              ["Cruz", "Santiago", "Navarro", "Garcia", "Ramos"][
+                boats.indexOf(boat) - 1
+              ],
+        detail: "On board since March 2024",
+        role: [
+          "Captain (Master)",
+          "Chief Mate",
+          "Chief Engineer",
+          "Second Engineer",
+          "Oiler",
+          "Able seaman",
+          "Able seaman",
+          "Ordinary seaman",
+          "Cook",
+        ][i],
+        days: boat === 1 && i === 4 ? -5 : 400,
+        history: [`Sedar ${boat} · March 2024 to now`],
+      }),
+    );
+    [
+      "Lube oil SAE 40",
+      "Fuel filter, main engine",
+      "Oil filter, generator",
+      "Diesel fuel",
+      "Hydraulic oil",
+      "Engine coolant",
+      "Grease",
+      "Air filter, main engine",
+      ...Array.from(
+        { length: 18 },
+        (_, i) =>
+          ["Cleaning supplies", "Engine oil", "Deck supplies"][i % 3] +
+          " " +
+          (i + 1),
+      ),
+    ].forEach((name, i) =>
+      result.push({
+        id: `${boat}-s${i}`,
+        boat,
+        section: "consumables",
+        name,
+        detail: i === 0 || i === 3 || i === 4 || i === 5 ? "L" : "pcs",
+        quantity:
+          boat === 1
+            ? ([120, 2, 1, 8200, 180, 60, 12, 4][i] ?? 20)
+            : i === 3
+              ? 9000
+              : 300,
+        threshold: [200, 4, 2, 4000, 100, 40, 5, 2][i] ?? 10,
+        history: ["2 Dec · Delivery received", "28 Nov · Usage recorded"],
+      }),
+    );
+    [
+      "Port main engine",
+      "Starboard main engine",
+      "Generator 1",
+      "Generator 2",
+      "Port Z-drive",
+      "Starboard Z-drive",
+      "Towing winch",
+      "Fire pump",
+      ...Array.from({ length: 10 }, (_, i) => "Deck equipment " + (i + 1)),
+    ].forEach((name, i) =>
+      result.push({
+        id: `${boat}-p${i}`,
+        boat,
+        section: "parts",
+        name,
+        detail: i < 2 ? "Yanmar 6EY · 1,600 HP" : "Equipment service schedule",
+        hours: [12480, 12455, 6210, 5980, 12470, 12450][i] ?? 2000,
+        next:
+          boat === 1 && i === 0
+            ? 12520
+            : boat === 7 && i === 2
+              ? 6240
+              : ([12545, 12520, 6500, 6250, 13000, 13000][i] ?? 2500),
+        history: ["10 Oct · Oil change + fuel filters", "15 Jun · Oil change"],
+      }),
+    );
+  }
+  return result;
+}
