@@ -1,6 +1,6 @@
 ﻿# Sedar Dashboard
 
-Next.js scaffold with TypeScript, App Router, Tailwind CSS, and ESLint.
+Responsive Sedar fleet operations mockup built with Next.js, TypeScript, and Tailwind CSS.
 
 ## Local development
 
@@ -22,6 +22,10 @@ npm run build
 npm start
 ```
 
-Run the build before starting the production server. No environment variables or external services are required for the scaffold.
+Run the build before starting the production server. No environment variables or external services are required for the mockup.
 
-Product requirements and dashboard features are pending.
+Open the fleet dashboard, choose a boat, and explore Documents, Crew, Consumables, and Parts. Actions update simulated records stored in your browser; certificate images are stored locally using IndexedDB. English/Filipino and text-size preferences are available. No sign-in or backend services are required.
+
+Run `npm test` for the Playwright workflow checks. If Chromium is unavailable, run `npx playwright install chromium` first.
+
+This is an interactive mockup using a fixed sample date of 7 December 2026. Real authentication, notifications, procurement, and external integrations are deferred.
