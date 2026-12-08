@@ -17,6 +17,24 @@ export type RecordItem = {
 };
 export const boats = [1, 2, 3, 4, 6, 7];
 export const today = new Date("2026-12-07T12:00:00");
+export function status(r: RecordItem): "red" | "amber" | "green" {
+  if (r.days !== undefined)
+    return r.days < 0 ? "red" : r.days <= 30 ? "amber" : "green";
+  if (r.quantity !== undefined)
+    return r.quantity < (r.threshold || 0) ? "amber" : "green";
+  if (r.hours !== undefined)
+    return (r.next || 0) - r.hours <= 50 ? "amber" : "green";
+  return "green";
+}
+export function label(r: RecordItem) {
+  if (r.section === "documents" && r.days === undefined) return "No expiry";
+  if (r.days !== undefined)
+    return r.days < 0 ? `Expired ${-r.days} days ago` : `${r.days} days left`;
+  if (r.quantity !== undefined)
+    return r.quantity < (r.threshold || 0) ? "Low stock" : "Enough";
+  if (r.hours !== undefined) return `${(r.next || 0) - r.hours} h left`;
+  return "All documents valid";
+}
 const names = [
   "Fire extinguisher service certificate",
   "Ship station license (radio)",
