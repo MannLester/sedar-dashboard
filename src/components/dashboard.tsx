@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
+import { signOut } from "@/app/auth-actions";
 import { ShellIcon } from "@/components/shell-icon";
 import { FleetDirectory } from "@/components/fleet-directory";
 import { VesselOverview } from "@/components/vessel-overview";
@@ -91,7 +92,7 @@ const sections = ["documents", "crew", "consumables", "parts"];
 const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const sectionLabel = (section: string) =>
   section === "parts" ? "Maintenance" : section === "consumables" ? "Inventory" : title(section);
-export default function Dashboard() {
+export default function Dashboard({ email }: { email: string }) {
   const path = usePathname();
   const router = useRouter();
   const segments = path.split("/").filter(Boolean);
@@ -631,6 +632,7 @@ export default function Dashboard() {
             <p>{msg("Your workspace", "Iyong workspace")}</p>
             <Link href="/menu" onClick={() => document.getElementById(workspacePopoverId)?.hidePopover()}>{msg("Preferences", "Mga kagustuhan")}</Link>
             <Link href="/todo" onClick={() => document.getElementById(workspacePopoverId)?.hidePopover()}>{t("To do")} <span>{issues.length}</span></Link>
+            <form action={signOut} className="signout-form"><button type="submit">{t("Sign out")}</button></form>
           </div>
         </div>
       </aside>
@@ -1422,7 +1424,7 @@ export default function Dashboard() {
                   <h1>{t("Menu")}</h1>
                   <div className="panel menu-panel">
                     <h2>Operations</h2>
-                    <p>Office · Sedar Tug Services</p>
+                    <p>{email}</p>
                     {nav.slice(2).map(([i, n, u]) => (
                       <Link key={u} href={u}>
                         <span className="menu-link-label"><ShellIcon name={i} /> {t(n)}</span><span>&#8250;</span>
@@ -1466,7 +1468,7 @@ export default function Dashboard() {
                     <Link href="/help">
                       {t("Help")} <span>&#8250;</span>
                     </Link>
-                    <Link href="/sign-out">{t("Sign out")}</Link>
+                    <form action={signOut} className="signout-form"><button type="submit">{t("Sign out")}</button></form>
                   </div>
                 </>
               )}

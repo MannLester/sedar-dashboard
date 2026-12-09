@@ -1,0 +1,40 @@
+.page {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 20px;
+  background: radial-gradient(ellipse at top, #e0eeef, transparent 65%), var(--bg);
+}
+.card {
+  width: 100%;
+  max-width: 420px;
+  padding: 36px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 12px 40px #10283b09;
+}
+.brand { display: flex; align-items: center; gap: 12px; margin-bottom: 32px; }
+.brand img { object-fit: contain; }
+.brand strong { display: block; color: var(--navy); font-size: 21px; letter-spacing: 2px; }
+.brand span { display: block; color: var(--muted); font-size: 13px; }
+.card h1 { margin: 0 0 6px; font-size: 27px; font-weight: 650; letter-spacing: -0.6px; }
+.card > p { margin: 0 0 26px; color: var(--muted); font-size: 14px; }
+.card form { display: flex; flex-direction: column; }
+.card label { margin: 0 0 7px; font-size: 14px; font-weight: 600; }
+.card input { width: 100%; min-height: 46px; margin-bottom: 19px; padding: 10px 12px; border: 1px solid #cbd7df; border-radius: 6px; background: #fff; }
+.card input:focus { outline: 2px solid var(--teal); border-color: transparent; }
+.card small { margin: -12px 0 19px; color: var(--muted); font-size: 12px; }
+.card button { min-height: 46px; margin-top: 7px; border: 0; border-radius: 6px; background: var(--teal); color: white; font-weight: 600; }
+.card button:hover { background: var(--teal-hover); }
+.card button:disabled { opacity: 0.65; cursor: wait; }
+.card .switch { margin: 24px 0 0; text-align: center; font-size: 13px; }
+.switch a { color: var(--teal); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.error { margin: 0 0 12px; padding: 10px 12px; background: var(--danger-bg); color: var(--danger); border-radius: 6px; font-size: 13px; }
+.footer { margin: 22px 0 0; color: var(--muted); font-size: 12px; }
+@media (max-width: 480px) {
+  .card { padding: 28px 24px; }
+  .card h1 { font-size: 25px; }
+}
