@@ -33,3 +33,7 @@ Fleet actions update simulated records stored in your browser; certificate image
 Run `npm test` for the Playwright workflow checks. Tests load `.env.local`; auth tests create and remove a temporary account in the configured database. Existing fleet tests use signed test sessions without bypassing authentication in the app. If Chromium is unavailable, run `npx playwright install chromium` first.
 
 This is an interactive mockup using a fixed sample date of 7 December 2026. Notifications, procurement, and fleet backend integrations are deferred.
+
+## Developer permissions
+
+Sign in as the configured developer and open `/dev` to manage registered users. Each sidebar destination and vessel tab has Allow Access and Allow Edits switches. Access off hides the destination and blocks direct links; edits require access. Ordinary accounts start read-only. Changes save to Supabase and reach open dashboards within 30 seconds or on browser focus. Developer permissions are locked. The migration `20261210010000_user_permissions.sql` adds account roles and permissions; credentials remain in local working documentation.
