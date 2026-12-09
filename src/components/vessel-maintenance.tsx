@@ -1,5 +1,7 @@
 "use client";
 
+import { useAccess } from "./access-provider";
+import { mayEdit } from "@/lib/permissions";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { ShellIcon } from "@/components/shell-icon";
 import { maintenanceGroup, remainingHours } from "@/lib/maintenance";
@@ -30,6 +32,7 @@ type Props = {
 };
 
 export function VesselMaintenance({ boat, records, selected, lang, modalOpen, t, onSelect, onClose, onAction }: Props) {
+  const canEdit = mayEdit(useAccess(), "vessel-maintenance");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All");
   const [sort, setSort] = useState("remaining");
@@ -100,8 +103,8 @@ export function VesselMaintenance({ boat, records, selected, lang, modalOpen, t,
           <p>{msg(`Sedar ${boat} · ${equipment.length} equipment records · ${dueNow} due now · ${dueSoon} due soon`, `Sedar ${boat} · ${equipment.length} kagamitan · ${dueNow} kailangan na · ${dueSoon} malapit na`)}</p>
         </div>
         <div className={layout.headerActions}>
-          <button type="button" disabled={!defaultRecord} onClick={() => onAction("Enter hours", defaultRecord)}>{t("Enter hours")}</button>
-          <button type="button" className="primary" disabled={!defaultRecord} onClick={() => onAction("Log a service", defaultRecord)}><span aria-hidden="true">+</span> {t("Log a service")}</button>
+          <button type="button" disabled={!canEdit || !defaultRecord} onClick={() => onAction("Enter hours", defaultRecord)}>{t("Enter hours")}</button>
+          <button type="button" className="primary" disabled={!canEdit || !defaultRecord} onClick={() => onAction("Log a service", defaultRecord)}><span aria-hidden="true">+</span> {t("Log a service")}</button>
         </div>
       </div>
       <div className={styles.toolbar}>
@@ -163,7 +166,7 @@ export function VesselMaintenance({ boat, records, selected, lang, modalOpen, t,
               <div><dt>{msg("Next service at", "Susunod na serbisyo")}</dt><dd>{hours(selected.next)}</dd></div>
             </dl>
             <div className={styles.actions}>{["Log a service", "Enter hours", "Plan service"].map((action, index) =>
-              <button type="button" className={index === 0 ? "primary" : undefined} key={action} onClick={(event) => { actionRef.current = event.currentTarget; onAction(action, selected); }}>{t(action)}</button>
+              <button type="button" className={index === 0 ? "primary" : undefined} key={action} disabled={!canEdit} onClick={(event) => { actionRef.current = event.currentTarget; onAction(action, selected); }}>{t(action)}</button>
             )}</div>
             <p className={styles.disclaimer}>{msg("Service status is based on saved running hours. Due soon means 50 h or less remaining.", "Batay sa nakatalang oras ang katayuan. Malapit na kapag 50 h o mas kaunti ang natitira.")}</p>
             <h3>{t("History")}</h3>

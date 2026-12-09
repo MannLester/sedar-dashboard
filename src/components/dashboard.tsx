@@ -4,6 +4,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
 import { signOut } from "@/app/auth-actions";
+import { useAccess } from "./access-provider";
+import { mayAccess, mayEdit, sectionKey, vesselLanding, landing } from "@/lib/permissions";
+import { authorizeEdits } from "@/app/access-actions";
 import { ShellIcon } from "@/components/shell-icon";
 import { FleetDirectory } from "@/components/fleet-directory";
 import { VesselOverview } from "@/components/vessel-overview";
@@ -93,6 +96,8 @@ const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const sectionLabel = (section: string) =>
   section === "parts" ? "Maintenance" : section === "consumables" ? "Inventory" : title(section);
 export default function Dashboard({ email }: { email: string }) {
+  const access = useAccess();
+  const allowed = (url: string) => mayAccess(access, url);
   const path = usePathname();
   const router = useRouter();
   const segments = path.split("/").filter(Boolean);
@@ -176,7 +181,8 @@ export default function Dashboard({ email }: { email: string }) {
       setSelected(null);
     });
   }, [path]);
-  const issues = records
+  const visibleRecords = records.filter(r => allowed(`/boats/${r.boat}/${r.section}`));
+  const issues = visibleRecords
     .filter((r) => status(r) !== "green")
     .sort(
       (a, b) =>
@@ -237,12 +243,15 @@ export default function Dashboard({ email }: { email: string }) {
       previous?.focus();
     };
   }, [action]);
-  function update(id: string, change: Partial<RecordItem>) {
+  async function update(id: string, change: Partial<RecordItem>) {
+    const record = records.find(r => r.id === id);
+    try { if (!record || !await authorizeEdits([sectionKey(record.section)])) { setNotice("You have read-only access."); return; } } catch { setNotice("Unable to verify edit permission. Please try again."); return; }
     setRecords((old) =>
       old.map((r) => (r.id === id ? { ...r, ...change } : r)),
     );
   }
   function start(a: string, r?: RecordItem) {
+    if (!mayEdit(access, sectionKey(section))) { setNotice("You have read-only access."); return; }
     if (r) setSelected(r);
     setAction(a);
     setError("");
@@ -267,6 +276,13 @@ export default function Dashboard({ email }: { email: string }) {
     const d = new FormData(e.currentTarget);
     const n = Number(d.get("quantity"));
     const note = String(d.get("note") || "");
+    setBusy(true);
+    try {
+      const keys = [sectionKey(section)];
+      if (action === "Log a service" && n > 0) keys.push("vessel-inventory");
+      if (!await authorizeEdits(keys)) { setError("You do not have permission to make this change."); setBusy(false); return; }
+    } catch { setError("Unable to verify edit permission. Please try again."); setBusy(false); return; }
+    setBusy(false);
     if (action === "Upload new copy" || action === "Add a document") {
       if (!file) {
         setError(
@@ -445,6 +461,9 @@ export default function Dashboard({ email }: { email: string }) {
     );
     setNotice(t("Saved"));
   }
+  useEffect(() => {
+    if (!mayEdit(access, sectionKey(section))) queueMicrotask(() => setAction(""));
+  }, [access, section]);
   const badge = (r: RecordItem) => (
     <span className={"badge " + status(r)}>
       {t(label(r))}
@@ -529,7 +548,7 @@ export default function Dashboard({ email }: { email: string }) {
               <Image src="/images/sedar-logo.png" alt="" width={48} height={36} />
             </button>
           ) : (
-            <Link href="/" className="sidebar-brand-link" aria-label="SEDAR">
+            <Link href={allowed("/") ? "/" : landing(access)} className="sidebar-brand-link" aria-label="SEDAR">
               <Image src="/images/sedar-logo.png" alt="" width={48} height={36} />
               <strong>SEDAR</strong>
             </Link>
@@ -550,7 +569,7 @@ export default function Dashboard({ email }: { email: string }) {
           </button>
         </div>
         <nav aria-label={msg("Main navigation", "Pangunahing nabigasyon")}>
-          {nav.map(([icon, name, url], i) => (
+          {nav.map(([icon, name, url], i) => allowed(url) && (
             <div key={url}>
               {i === 0 && <p className="nav-label">{msg("Overview", "Pangkalahatan")}</p>}
               {i === 1 && <p className="nav-label fleet-group-heading">{t("Fleet")}</p>}
@@ -579,7 +598,7 @@ export default function Dashboard({ email }: { email: string }) {
                       : t("All good");
                     return (
                     <Link
-                      href={`/boats/${b}`}
+                      href={vesselLanding(access, b)}
                       key={b}
                       className={boat === b ? "active" : undefined}
                       aria-current={
@@ -630,8 +649,9 @@ export default function Dashboard({ email }: { email: string }) {
           </button>
           <div id={workspacePopoverId} className="workspace-popover" popover="auto" aria-label={msg("Workspace options", "Mga opsyon ng workspace")}>
             <p>{msg("Your workspace", "Iyong workspace")}</p>
-            <Link href="/menu" onClick={() => document.getElementById(workspacePopoverId)?.hidePopover()}>{msg("Preferences", "Mga kagustuhan")}</Link>
-            <Link href="/todo" onClick={() => document.getElementById(workspacePopoverId)?.hidePopover()}>{t("To do")} <span>{issues.length}</span></Link>
+            {access.developer && <Link href="/dev">Developer dashboard</Link>}
+            {allowed("/menu") && <Link href="/menu" onClick={() => document.getElementById(workspacePopoverId)?.hidePopover()}>{msg("Preferences", "Mga kagustuhan")}</Link>}
+            {allowed("/todo") && <Link href="/todo" onClick={() => document.getElementById(workspacePopoverId)?.hidePopover()}>{t("To do")} <span>{issues.length}</span></Link>}
             <form action={signOut} className="signout-form"><button type="submit">{t("Sign out")}</button></form>
           </div>
         </div>
@@ -651,7 +671,7 @@ export default function Dashboard({ email }: { email: string }) {
                 {boat > 0 ? <>
                   <li><Link href="/boats">{t("Fleet")}</Link></li>
                   <li>
-                    {section ? <Link href={`/boats/${boat}`}>Sedar {boat}</Link> : <span aria-current="page">Sedar {boat}</span>}
+                    {section ? <Link href={vesselLanding(access, boat)}>Sedar {boat}</Link> : <span aria-current="page">Sedar {boat}</span>}
                   </li>
                    {section && <li><span aria-current="page">{t(sectionLabel(section))}</span></li>}
                 </> : <li><span aria-current="page">{t("Fleet")}</span></li>}
@@ -753,7 +773,7 @@ export default function Dashboard({ email }: { email: string }) {
                   </div>
                 )}
               </div>
-              <Link
+              {allowed("/todo") && <Link
                 className="alerts-footer"
                 href="/todo"
                 onClick={() => {
@@ -762,7 +782,7 @@ export default function Dashboard({ email }: { email: string }) {
                 }}
               >
                 {msg("View all tasks", "Tingnan ang lahat ng gawain")}
-              </Link>
+              </Link>}
             </section>
           </div>
           </div>
@@ -798,7 +818,7 @@ export default function Dashboard({ email }: { email: string }) {
               ) : null}
               {page === "boats" && !boat && (
                 <FleetDirectory
-                  records={records}
+                  records={visibleRecords}
                   lang={lang}
                   t={t}
                 />
@@ -890,7 +910,7 @@ export default function Dashboard({ email }: { email: string }) {
                       <div className="panel urgent">
                         <div className="panel-title">
                           <h2>&#9888; {t("Most urgent")}</h2>
-                          <Link href="/todo">
+                          <Link href={allowed("/todo") ? "/todo" : vesselLanding(access, boat || 1)}>
                             {msg("See everything", "Tingnan lahat")} (
                             {issues.length})
                           </Link>
@@ -973,7 +993,7 @@ export default function Dashboard({ email }: { email: string }) {
                         <h2>{t("Documents")}</h2>
                         <div className="ring">
                           {
-                            records.filter(
+                            visibleRecords.filter(
                               (r) =>
                                 r.boat === boat && r.section === "documents",
                             ).length
@@ -1425,7 +1445,8 @@ export default function Dashboard({ email }: { email: string }) {
                   <div className="panel menu-panel">
                     <h2>Operations</h2>
                     <p>{email}</p>
-                    {nav.slice(2).map(([i, n, u]) => (
+                    {access.developer && <Link href="/dev">Developer dashboard</Link>}
+                    {nav.slice(2).filter(([, , url]) => allowed(url)).map(([i, n, u]) => (
                       <Link key={u} href={u}>
                         <span className="menu-link-label"><ShellIcon name={i} /> {t(n)}</span><span>&#8250;</span>
                       </Link>
@@ -1442,7 +1463,7 @@ export default function Dashboard({ email }: { email: string }) {
                             type="button"
                             aria-pressed={lang === "en"}
                             className={lang === "en" ? "chosen" : ""}
-                            onClick={() => setLang("en")}
+                            disabled={!mayEdit(access, "menu")} onClick={() => setLang("en")}
                           >
                             ENGLISH
                           </button>
@@ -1450,17 +1471,17 @@ export default function Dashboard({ email }: { email: string }) {
                             type="button"
                             aria-pressed={lang === "fil"}
                             className={lang === "fil" ? "chosen" : ""}
-                            onClick={() => setLang("fil")}
+                            disabled={!mayEdit(access, "menu")} onClick={() => setLang("fil")}
                           >
                             FILIPINO
                           </button>
                         </div>
                       </div>
-                    <button onClick={() => setLarge(!large)}>
+                    <button disabled={!mayEdit(access, "menu")} onClick={() => setLarge(!large)}>
                       {t("Text size")}{" "}
                       <strong>{t(large ? "Large" : "Standard")}</strong>
                     </button>
-                    <button onClick={() => setReminders(!reminders)}>
+                    <button disabled={!mayEdit(access, "menu")} onClick={() => setReminders(!reminders)}>
                       {t("Reminders")}{" "}
                       <strong>{t(reminders ? "On" : "Off")}</strong>
                     </button>
@@ -1485,7 +1506,7 @@ export default function Dashboard({ email }: { email: string }) {
           ["fleet", "Boats", "/boats"],
           ["tasks", "To do", "/todo"],
           ["menu", "Menu", "/menu"],
-        ].map(([i, n, u]) => (
+        ].filter(([, , url]) => allowed(url)).map(([i, n, u]) => (
           <Link
             className={path === u || (u === "/boats" && boat) ? "active" : ""}
             aria-current={path === u ? "page" : u === "/boats" && boat ? "location" : undefined}
@@ -1499,6 +1520,7 @@ export default function Dashboard({ email }: { email: string }) {
             {t(n)}
           </Link>
         ))}
+        <form action={signOut}><button type="submit">{t("Sign out")}</button></form>
       </nav>
       {action && (
         <div className="modal-backdrop" onClick={() => setAction("")}>

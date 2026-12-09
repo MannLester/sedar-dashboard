@@ -1,10 +1,12 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { getAccess } from "@/lib/access";
+import { landing } from "@/lib/permissions";
 import { AuthForm } from "./auth-form";
 
 async function Content({ mode }: { mode: "login" | "signup" }) {
-  if (await getSession()) redirect("/boats");
+  const access = await getAccess();
+  if (access) redirect(landing(access));
   return <AuthForm key={mode} mode={mode} />;
 }
 

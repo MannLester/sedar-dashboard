@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { useAccess } from "./access-provider";
+import { vesselLanding } from "@/lib/permissions";
 import Image from "next/image";
 import Link from "next/link";
 import { ShellIcon } from "@/components/shell-icon";
@@ -19,6 +21,7 @@ export function FleetDirectory({
   lang,
   t,
 }: FleetDirectoryProps) {
+  const access = useAccess();
   const [search, setSearch] = useState("");
   const [operationalFilter, setOperationalFilter] = useState("all");
   const [attentionFilter, setAttentionFilter] = useState("all");
@@ -234,7 +237,7 @@ export function FleetDirectory({
               {visible.map((vessel) => (
                 <tr key={vessel.id}>
                   <td className={styles.vesselCell}>
-                    <Link href={`/boats/${vessel.id}`} className={styles.listIdentity}>
+                    <Link href={vesselLanding(access, vessel.id)} className={styles.listIdentity}>
                       <Image src={vesselImage(vessel)} alt="" width={56} height={45} sizes="56px" />
                       <div><h2>M/TUG {vessel.name}</h2><p>{vesselLocation(vessel)}</p></div>
                     </Link>
@@ -244,7 +247,7 @@ export function FleetDirectory({
                   <td className={styles.actionCell}>
                     <Link
                       className={styles.listAction}
-                      href={`/boats/${vessel.id}`}
+                      href={vesselLanding(access, vessel.id)}
                       aria-label={msg(`View details for M/TUG ${vessel.name}`, `Tingnan ang detalye ng M/TUG ${vessel.name}`)}
                       title={msg("View full details", "Tingnan ang buong detalye")}
                     ><span aria-hidden="true">→</span></Link>
@@ -257,7 +260,7 @@ export function FleetDirectory({
       ) : (
         <div className={`boat-grid ${styles.grid}`} data-view="grid">
           {visible.map((vessel) => (
-            <Link className={`boat-row ${styles.card}`} href={`/boats/${vessel.id}`} key={vessel.id}>
+            <Link className={`boat-row ${styles.card}`} href={vesselLanding(access, vessel.id)} key={vessel.id}>
               <div className={styles.image}>
                 <Image
                   src={vesselImage(vessel)}

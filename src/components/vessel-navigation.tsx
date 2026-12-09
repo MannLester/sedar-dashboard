@@ -1,5 +1,7 @@
 "use client";
 
+import { useAccess } from "./access-provider";
+import { mayAccess } from "@/lib/permissions";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { ShellIcon } from "@/components/shell-icon";
@@ -23,6 +25,7 @@ export function VesselNavigation({
   lang: string;
   t: (text: string) => string;
 }) {
+  const access = useAccess();
   const msg = (en: string, fil: string) => lang === "fil" ? fil : en;
   const navigationRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -36,7 +39,7 @@ export function VesselNavigation({
   }, [section]);
   return (
     <nav ref={navigationRef} className={styles.navigation} aria-label={msg("Vessel sections", "Mga seksyon ng bangka")} data-vessel-navigation>
-      {destinations.map((item) => {
+      {destinations.filter(item => mayAccess(access, `/boats/${boat}${item.section ? `/${item.section}` : ""}`)).map((item) => {
         const entries = records.filter((record) => record.boat === boat && record.section === item.section);
         const issues = entries.filter((record) => status(record) !== "green");
         const severity = issues.some((record) => status(record) === "red") ? "red" : issues.length ? "amber" : "green";

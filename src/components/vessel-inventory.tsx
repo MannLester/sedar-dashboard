@@ -1,5 +1,7 @@
 "use client";
 
+import { useAccess } from "./access-provider";
+import { mayEdit } from "@/lib/permissions";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { ShellIcon } from "@/components/shell-icon";
 import { compareStockUrgency, stockGroup } from "@/lib/inventory";
@@ -30,6 +32,7 @@ type Props = {
 };
 
 export function VesselInventory({ boat, records, selected, lang, modalOpen, t, onSelect, onClose, onAction }: Props) {
+  const canEdit = mayEdit(useAccess(), "vessel-inventory");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All");
   const [sort, setSort] = useState("urgency");
@@ -96,7 +99,7 @@ export function VesselInventory({ boat, records, selected, lang, modalOpen, t, o
           <h2 id={`${id}-heading`}>{t("Inventory")}</h2>
           <p>{msg(`Sedar ${boat} · ${items.length} items · ${low} low stock · ${out} out of stock`, `Sedar ${boat} · ${items.length} suplay · ${low} mababa · ${out} ubos na`)}</p>
         </div>
-        <button type="button" className="primary" disabled={!defaultRecord} onClick={() => onAction("Record a delivery", defaultRecord)}><span aria-hidden="true">+</span> {t("Record a delivery")}</button>
+        <button type="button" className="primary" disabled={!canEdit || !defaultRecord} onClick={() => onAction("Record a delivery", defaultRecord)}><span aria-hidden="true">+</span> {t("Record a delivery")}</button>
       </div>
       <div className={styles.toolbar}>
         <label className={styles.search}>
@@ -159,7 +162,7 @@ export function VesselInventory({ boat, records, selected, lang, modalOpen, t, o
               <div><dt>{msg("Unit", "Yunit")}</dt><dd>{selected.detail || msg("Not recorded", "Hindi nakatala")}</dd></div>
             </dl>
             <div className={styles.actions}>{["Record a delivery", "Record usage", "Order more"].map((action, index) =>
-              <button type="button" className={index === 0 ? "primary" : undefined} key={action} onClick={(event) => { actionRef.current = event.currentTarget; onAction(action, selected); }}>{t(action)}</button>
+              <button type="button" className={index === 0 ? "primary" : undefined} key={action} disabled={!canEdit} onClick={(event) => { actionRef.current = event.currentTarget; onAction(action, selected); }}>{t(action)}</button>
             )}</div>
             <p className={styles.disclaimer}>{msg("Low stock means the quantity is below its reorder level. An order request does not change stock on hand.", "Mababa ang suplay kapag mas kaunti sa antas ng pag-order. Hindi nagbabago ang dami kapag humiling ng order.")}</p>
             <h3>{t("History")}</h3>

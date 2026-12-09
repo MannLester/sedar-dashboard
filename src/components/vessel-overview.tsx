@@ -1,6 +1,8 @@
 "use client";
 
 import { useId } from "react";
+import { useAccess } from "./access-provider";
+import { mayAccess } from "@/lib/permissions";
 import Image from "next/image";
 import { ShellIcon } from "@/components/shell-icon";
 import { VesselNavigation } from "@/components/vessel-navigation";
@@ -16,6 +18,7 @@ type VesselOverviewProps = {
 };
 
 export function VesselOverview({ boat, section = "", records, lang, t }: VesselOverviewProps) {
+  const access = useAccess();
   const titleId = useId();
   const msg = (en: string, fil: string) => lang === "fil" ? fil : en;
   const operation = getVesselOperation(boat);
@@ -83,7 +86,7 @@ export function VesselOverview({ boat, section = "", records, lang, t }: VesselO
       </div>
 
       <dl className={styles.metrics} aria-label={msg("Vessel operational metrics", "Mga sukatan ng operasyon ng bangka")}>
-        {metrics.map((metric) => (
+        {metrics.filter(metric => mayAccess(access, `/boats/${boat}/${metric.id === "fuel" ? "consumables" : metric.id === "hours" ? "parts" : "crew"}`)).map((metric) => (
           <div className={styles.metric} data-vessel-metric={metric.id} key={metric.id}>
             <dt>{metric.label}</dt>
             <dd>
