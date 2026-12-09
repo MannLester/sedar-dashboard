@@ -3,6 +3,9 @@
 import { redirect } from "next/navigation";
 import { accountsRequest, clearSession, setSession, type Account } from "@/lib/auth";
 import { hashPassword, verifyPassword } from "@/lib/auth-crypto";
+import { getAccess } from "@/lib/access";
+import { landing } from "@/lib/permissions";
+import { developerEmail } from "@/lib/permissions";
 
 export type AuthState = { error?: string; email?: string };
 
@@ -13,6 +16,8 @@ async function authenticate(form: FormData, signup: boolean): Promise<AuthState>
     return { error: "Enter a valid email address.", email };
   if (password.length < 8 || password.length > 128)
     return { error: "Use a password between 8 and 128 characters.", email };
+  if (signup && email === developerEmail)
+    return { error: "This account is managed by the developer. Sign in instead.", email };
 
   try {
     let account: Account;
@@ -37,7 +42,8 @@ async function authenticate(form: FormData, signup: boolean): Promise<AuthState>
   } catch {
     return { error: "Unable to connect right now. Please try again.", email };
   }
-  redirect("/boats");
+  const access = await getAccess();
+  redirect(access ? landing(access) : "/login");
 }
 
 export async function signIn(_previous: AuthState, form: FormData) {

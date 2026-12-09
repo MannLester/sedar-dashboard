@@ -1,0 +1,15 @@
+import "server-only";
+import { accountsRequest, getSession } from "./auth";
+import { defaultPermissions, normalizePermissions, type Access } from "./permissions";
+
+export async function getAccess(): Promise<Access | null> {
+  const session = await getSession();
+  if (!session || !/^[0-9a-f-]{36}$/i.test(session.id)) return null;
+  const query = new URLSearchParams({ id: `eq.${session.id}`, select: "id,email,role,permissions", limit: "1" });
+  const response = await accountsRequest(`?${query}`);
+  if (!response.ok) throw new Error("Unable to load account permissions");
+  const [account] = await response.json();
+  if (!account) return null;
+  const developer = account.role === "developer";
+  return { id: account.id, email: account.email, developer, permissions: developer ? defaultPermissions(true) : normalizePermissions(account.permissions) };
+}
