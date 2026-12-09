@@ -13,6 +13,8 @@ npm run dev
 
 Open http://localhost:3000.
 
+Configure `.env.local` with `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (a server-side database service-role key), and a random `SESSION_SECRET`. The SQL migration in `supabase/migrations/` creates `demo_accounts`. These values must also be configured in Vercel. Keep them private; none use a `NEXT_PUBLIC_` prefix.
+
 ## Checks and production
 
 ```sh
@@ -22,10 +24,12 @@ npm run build
 npm start
 ```
 
-Run the build before starting the production server. No environment variables or external services are required for the mockup.
+Run the build before starting the production server. Account creation and sign-in require the Supabase database configuration above.
 
-Open the fleet dashboard, choose a boat, and explore Documents, Crew, Consumables, and Parts. Actions update simulated records stored in your browser; certificate images are stored locally using IndexedDB. English/Filipino and text-size preferences are available. No sign-in or backend services are required.
+Create an account at `/signup` or sign in at `/login`, then choose a boat and explore Documents, Crew, Inventory, and Maintenance. Email addresses and salted password hashes are stored in a Supabase table; a signed browser cookie keeps you signed in for seven days. This simple demo login does not use Supabase Auth or Clerk. Sign out from the workspace menu or preferences page.
 
-Run `npm test` for the Playwright workflow checks. If Chromium is unavailable, run `npx playwright install chromium` first.
+Fleet actions update simulated records stored in your browser; certificate images use IndexedDB. Fleet data remains shared within that browser and is not separated by account. English/Filipino and text-size preferences are available.
 
-This is an interactive mockup using a fixed sample date of 7 December 2026. Real authentication, notifications, procurement, and external integrations are deferred.
+Run `npm test` for the Playwright workflow checks. Tests load `.env.local`; auth tests create and remove a temporary account in the configured database. Existing fleet tests use signed test sessions without bypassing authentication in the app. If Chromium is unavailable, run `npx playwright install chromium` first.
+
+This is an interactive mockup using a fixed sample date of 7 December 2026. Notifications, procurement, and fleet backend integrations are deferred.
