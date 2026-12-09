@@ -92,6 +92,24 @@ export function FleetDirectory({
     setOperationalFilter(id === "available" ? "Available" : id === "assigned" ? "On a job" : "all");
     setAttentionFilter(id === "attention" ? "attention" : "all");
   };
+  type Vessel = (typeof vessels)[number];
+  const vesselImage = (vessel: Vessel) => vessel.id % 3 === 0
+    ? "/images/tug-dawn.png" : vessel.id % 2 === 0 ? "/images/tug-sunset.png" : "/images/tug.png";
+  const vesselLocation = (vessel: Vessel) => vessel.id === 6
+    ? msg("In dry dock until 15 Dec", "Nasa dry dock hanggang 15 Dis")
+    : msg("Batangas Port", "Daungan ng Batangas");
+  const operationTag = (vessel: Vessel) => (
+    <span className={`badge ${styles.operation}`} data-operation={vessel.operation}>{t(vessel.operation)}</span>
+  );
+  const attentionTag = (vessel: Vessel) => (
+    <span className={styles.attention} data-attention={vessel.attention}>
+      <ShellIcon name={vessel.issues.length ? "attention" : "check"} />
+      <span>{vessel.issues.length
+        ? <><strong>{vessel.issues.length}</strong>{" "}{msg(`${vessel.issues.length === 1 ? "needs" : "need"} attention`, "kailangan ng pansin")}</>
+        : <>{msg("All clear", "Maayos lahat")}<span className="sr-only">{msg(" · Nothing needs attention", " · Walang kailangang asikasuhin")}</span></>}
+      </span>
+    </span>
+  );
 
   return (
     <section className={styles.directory} aria-labelledby="fleet-directory-title">
@@ -200,46 +218,68 @@ export function FleetDirectory({
       )}
 
       <div id={resultsId}>
-      {visible.length ? (
-        <div className={`boat-grid ${styles.grid}${view === "list" ? ` ${styles.list}` : ""}`} data-view={view}>
+      {visible.length ? view === "list" ? (
+        <div className={styles.list} data-view="list">
+          <table className={styles.listTable} role="table">
+            <caption className="sr-only">{msg("Fleet list", "Listahan ng mga bangka")}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{msg("Vessel", "Bangka")}</th>
+                <th scope="col">{msg("Operational status", "Katayuan ng operasyon")}</th>
+                <th scope="col">{msg("Attention", "Pansin")}</th>
+                <th scope="col">{msg("Details", "Detalye")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((vessel) => (
+                <tr key={vessel.id}>
+                  <td className={styles.vesselCell}>
+                    <Link href={`/boats/${vessel.id}`} className={styles.listIdentity}>
+                      <Image src={vesselImage(vessel)} alt="" width={56} height={45} sizes="56px" />
+                      <div><h2>M/TUG {vessel.name}</h2><p>{vesselLocation(vessel)}</p></div>
+                    </Link>
+                  </td>
+                  <td className={styles.statusCell}>{operationTag(vessel)}</td>
+                  <td className={styles.attentionCell}>{attentionTag(vessel)}</td>
+                  <td className={styles.actionCell}>
+                    <Link
+                      className={styles.listAction}
+                      href={`/boats/${vessel.id}`}
+                      aria-label={msg(`View details for M/TUG ${vessel.name}`, `Tingnan ang detalye ng M/TUG ${vessel.name}`)}
+                      title={msg("View full details", "Tingnan ang buong detalye")}
+                    ><span aria-hidden="true">→</span></Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className={`boat-grid ${styles.grid}`} data-view="grid">
           {visible.map((vessel) => (
             <Link className={`boat-row ${styles.card}`} href={`/boats/${vessel.id}`} key={vessel.id}>
               <div className={styles.image}>
                 <Image
-                  src={vessel.id % 3 === 0 ? "/images/tug-dawn.png" : vessel.id % 2 === 0 ? "/images/tug-sunset.png" : "/images/tug.png"}
+                  src={vesselImage(vessel)}
                   alt={msg(`${vessel.name} harbor tug`, `Tugboat na ${vessel.name}`)}
                   width={1536}
                   height={1024}
                   sizes="(max-width: 600px) calc(100vw - 32px), (max-width: 1100px) 50vw, 33vw"
                 />
               </div>
-                <span className={`badge ${styles.operation}`} data-operation={vessel.operation}>
-                  {t(vessel.operation)}
-                </span>
+               {operationTag(vessel)}
               <div className={styles.body}>
                 <div className={styles.cardHeading}>
                   <h2>M/TUG {vessel.name}</h2>
                 </div>
-                <p className={styles.location}>{vessel.id === 6
-                  ? msg("In dry dock until 15 Dec", "Nasa dry dock hanggang 15 Dis")
-                  : msg("Batangas Port", "Daungan ng Batangas")}</p>
+                <p className={styles.location}>{vesselLocation(vessel)}</p>
               </div>
               <div className={styles.cardFooter}>
                 <span className={styles.viewDetails}>
                   {msg("View full details", "Tingnan ang buong detalye")}
                   <span aria-hidden="true">→</span>
                 </span>
-                <span className={styles.attention} data-attention={vessel.attention}>
-                  <ShellIcon name={vessel.issues.length ? "attention" : "check"} />
-                  <span>
-                  {vessel.issues.length
-                    ? <><strong>{vessel.issues.length}</strong>{" "}{msg(
-                        `${vessel.issues.length === 1 ? "needs" : "need"} attention`,
-                        "kailangan ng pansin",
-                      )}</>
-                    : <>{msg("All clear", "Maayos lahat")}<span className="sr-only">{msg(" · Nothing needs attention", " · Walang kailangang asikasuhin")}</span></>}
-                  </span>
-                </span>
+                {attentionTag(vessel)}
               </div>
             </Link>
           ))}

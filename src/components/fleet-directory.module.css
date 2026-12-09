@@ -337,10 +337,7 @@
   letter-spacing: -0.4px;
   line-height: 1.4;
 }
-.directory .card .operation {
-  position: absolute;
-  top: 12px;
-  right: 12px;
+.directory .operation {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -356,7 +353,12 @@
   text-transform: uppercase;
   box-shadow: 0 2px 8px #10283b08;
 }
-.directory .card .operation::before {
+.directory .card .operation {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+.directory .operation::before {
   content: "";
   width: 5px;
   height: 5px;
@@ -462,52 +464,90 @@
   color: var(--teal);
   font-size: 13px;
 }
-.directory .grid.list {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
+.list {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-surface);
+  overflow: hidden;
 }
-.directory .list .card {
-  display: grid;
-  grid-template-columns: 84px minmax(0, 1fr) 120px 166px;
+.listTable {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.listTable th {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-hover);
+  color: var(--muted);
+  text-align: left;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+.listTable th:first-child {
+  width: 46%;
+}
+.listTable th:nth-child(2) {
+  width: 21%;
+}
+.listTable th:nth-child(3) {
+  width: 23%;
+}
+.listTable th:last-child {
+  width: 80px;
+}
+.listTable td {
+  padding: 12px 18px;
+  border-bottom: 1px solid #e8edf1;
+  vertical-align: middle;
+}
+.listTable tbody tr:last-child td {
+  border-bottom: 0;
+}
+.listTable tbody tr:is(:hover, :focus-within) {
+  background: var(--surface-hover);
+}
+.listIdentity {
+  display: flex;
   align-items: center;
-  gap: 18px;
-  padding: 16px 18px;
+  gap: 14px;
 }
-.list .image {
-  grid-column: 1;
-  grid-row: 1;
-  width: 84px;
-  height: 66px;
-  aspect-ratio: auto;
-  border-radius: 6px;
+.listIdentity img {
+  width: 56px;
+  height: 45px;
+  flex: 0 0 56px;
+  border-radius: 5px;
+  object-fit: cover;
 }
-.list .body {
-  grid-column: 2;
-  grid-row: 1;
-  padding: 0;
+.listIdentity > div {
+  min-width: 0;
 }
-.list .cardHeading h2 {
-  font-size: 16px;
+.listIdentity h2 {
+  font-size: 14px;
+  line-height: 1.4;
 }
-.list .location {
-  margin-top: 3px;
+.listIdentity p {
+  margin-top: 4px;
   font-size: 11px;
 }
-.directory .list .operation {
-  position: static;
-  grid-column: 3;
-  grid-row: 1;
-  justify-self: start;
+.listIdentity:hover h2 {
+  color: var(--teal);
 }
-.list .cardFooter {
-  grid-column: 4;
-  grid-row: 1;
-  flex-direction: column-reverse;
-  align-items: flex-end;
-  gap: 10px;
-  min-height: 0;
-  padding: 0;
-  border: 0;
+.listAction {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  background: #f0f5f7;
+  color: var(--teal);
+  font-size: 19px;
+}
+.listAction:hover {
+  background: #dfeff0;
 }
 @media (max-width: 1200px) {
   .metrics {
@@ -542,27 +582,53 @@
   }
 }
 @media (max-width: 1000px) {
-  .directory .list .card {
-    grid-template-columns: 64px minmax(0, 1fr);
-    gap: 10px 14px;
+  .list {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+  }
+  .listTable,
+  .listTable tbody {
+    display: block;
+  }
+  .listTable thead {
+    display: none;
+  }
+  .listTable tbody {
+    display: grid;
+    gap: 10px;
+  }
+  .listTable tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 36px;
+    align-items: center;
+    gap: 10px 12px;
     padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
   }
-  .list .image {
-    align-self: start;
-    width: 64px;
-    height: 56px;
+  .listTable td {
+    padding: 0;
+    border: 0;
   }
-  .directory .list .operation {
-    grid-column: 2;
+  .vesselCell {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .statusCell {
+    grid-column: 1;
     grid-row: 2;
   }
-  .list .cardFooter {
-    grid-column: 1 / -1;
+  .attentionCell {
+    grid-column: 1;
     grid-row: 3;
-    flex-direction: row;
-    align-items: center;
-    padding-top: 12px;
-    border-top: 1px solid var(--line);
+  }
+  .actionCell {
+    grid-column: 2;
+    grid-row: 2 / span 2;
   }
 }
 @media (max-width: 600px) {
