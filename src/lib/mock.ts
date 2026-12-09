@@ -15,7 +15,22 @@ export type RecordItem = {
   renewal?: boolean;
   ordered?: boolean;
 };
-export const boats = [1, 2, 3, 4, 6, 7];
+export const boats = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+// Shared demo particulars already shown on the vessel pages; not verified fleet data.
+export const sampleVesselParticulars = {
+  type: "Harbor tug",
+  yearBuilt: "2008",
+  mainEngines: "2 × 1,600 HP",
+  officialNumber: "PH-000451",
+  callSign: "DUA-451",
+  homePort: "Batangas",
+  grossTonnage: "198 GT",
+  lengthOverall: "30.5 m",
+  bollardPull: "30 t",
+};
+export function getVesselOperation(boat: number) {
+  return boat === 6 ? "In dry dock" : boat % 2 === 0 ? "On a job" : "Available";
+}
 export const today = new Date("2026-12-07T12:00:00");
 export function status(r: RecordItem): "red" | "amber" | "green" {
   if (r.days !== undefined)
@@ -125,7 +140,7 @@ export function seed(): RecordItem[] {
               ][i] +
               " " +
               ["Cruz", "Santiago", "Navarro", "Garcia", "Ramos"][
-                boats.indexOf(boat) - 1
+                (boats.indexOf(boat) - 1) % 5
               ],
         detail: "On board since March 2024",
         role: [
@@ -205,4 +220,10 @@ export function seed(): RecordItem[] {
     );
   }
   return result;
+}
+
+export function extendSavedFleet(records: RecordItem[]): RecordItem[] {
+  const addedBoats = [5, 8, 9].filter((boat) => !records.some((r) => r.boat === boat));
+  if (!addedBoats.length) return records;
+  return [...records, ...seed().filter((r) => addedBoats.includes(r.boat))];
 }

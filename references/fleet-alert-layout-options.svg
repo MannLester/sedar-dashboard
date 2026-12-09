@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1490" viewBox="0 0 1440 1490">
+  <defs>
+    <style>
+      text{font-family:"Segoe UI",Arial,sans-serif;fill:#203344}
+      .muted{fill:#607384}.teal{fill:#087f89}.white{fill:#fff}
+      .small{font-size:12px}.body{font-size:14px}.bold{font-weight:600}
+      .eyebrow{fill:#fb603f;font-size:11px;font-weight:700;letter-spacing:1.6px}
+      .title{font-size:40px;font-weight:750;letter-spacing:-1px}
+      .control{fill:#fff;stroke:#dce4ea}
+    </style>
+    <symbol id="bell" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></g>
+    </symbol>
+    <symbol id="alerts" viewBox="0 0 46 44">
+      <use href="#bell" x="8" y="12" width="24" height="24" color="#29475c"/>
+      <rect x="23" y="2" width="23" height="18" rx="9" fill="#c8443c"/>
+      <text x="28" y="15" font-size="10" font-weight="700" class="white">10</text>
+    </symbol>
+    <symbol id="search" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l5 5"/></g>
+    </symbol>
+    <symbol id="down" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="toolbar" viewBox="0 0 1280 44">
+      <rect x=".5" y=".5" width="574" height="43" rx="6" class="control"/>
+      <use href="#search" x="14" y="14" width="17" height="17" color="#607384"/>
+      <text x="44" y="28" class="small muted">Search vessels by name…</text>
+      <rect x="587" y=".5" width="316" height="43" rx="6" class="control"/>
+      <text x="601" y="28" class="small">All operational statuses</text>
+      <use href="#down" x="875" y="14" width="16" height="16" color="#607384"/>
+      <rect x="916" y=".5" width="290" height="43" rx="6" class="control"/>
+      <text x="930" y="28" class="small">All attention levels</text>
+      <use href="#down" x="1178" y="14" width="16" height="16" color="#607384"/>
+      <text x="1227" y="28" class="small muted">6 results</text>
+    </symbol>
+    <symbol id="card-hints" viewBox="0 0 1280 75">
+      <g fill="#fff" stroke="#dce4ea"><rect x=".5" y=".5" width="414" height="74" rx="8"/><rect x="432.5" y=".5" width="414" height="74" rx="8"/><rect x="864.5" y=".5" width="414" height="74" rx="8"/></g>
+      <g fill="#e4eef2"><rect x="13" y="13" width="74" height="49" rx="5"/><rect x="445" y="13" width="74" height="49" rx="5"/><rect x="877" y="13" width="74" height="49" rx="5"/></g>
+      <g font-size="14" font-weight="600"><text x="102" y="33">Sedar 1</text><text x="534" y="33">Sedar 2</text><text x="966" y="33">Sedar 3</text></g>
+      <g class="small muted"><text x="102" y="53">Available</text><text x="534" y="53">On a job</text><text x="966" y="53">Available</text></g>
+      <g fill="#527f94" font-size="25"><text x="34" y="47">≈</text><text x="466" y="47">≈</text><text x="898" y="47">≈</text></g>
+    </symbol>
+  </defs>
+  <rect width="1440" height="1490" fill="#e8eef3"/>
+  <text x="40" y="54" font-size="28" font-weight="700">Fleet / Three ways to anchor alerts</text>
+  <text x="40" y="83" class="body muted">Same colors, title styling, and functionality. Different placement—not additional features.</text>
+
+  <!-- Option 1 -->
+  <text x="40" y="135" font-size="19" font-weight="700">01 / Title companion</text>
+  <rect x="267" y="115" width="116" height="25" rx="12" fill="#dcefeb"/>
+  <text x="280" y="132" font-size="11" class="teal bold">RECOMMENDED</text>
+  <text x="40" y="159" class="small muted">Keep the bell beside “Fleet.” Move vessel counts below the description, so the entire header reads as one group.</text>
+  <rect x="40" y="179" width="1360" height="325" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <text x="80" y="215" class="eyebrow">FLEET OPERATIONS · VESSEL DIRECTORY</text>
+  <text x="80" y="267" class="title">Fleet</text>
+  <use href="#alerts" x="185" y="230" width="46" height="44"/>
+  <text x="80" y="296" class="body muted">Your vessels, operational status, and outstanding items.</text>
+  <text x="80" y="323" class="small muted">6 vessels</text><circle cx="148" cy="319" r="1.5" fill="#97a8b5"/><circle cx="164" cy="319" r="3" fill="#b48438"/>
+  <text x="176" y="323" class="small muted">3 need attention</text>
+  <use href="#toolbar" x="80" y="348" width="1280" height="44"/>
+  <use href="#card-hints" x="80" y="414" width="1280" height="75"/>
+
+  <!-- Option 2 -->
+  <text x="40" y="558" font-size="19" font-weight="700">02 / Toolbar utility</text>
+  <text x="40" y="582" class="small muted">Let the title stay purely informational. Place the bell with search and filters, separated by a light divider.</text>
+  <rect x="40" y="602" width="1360" height="325" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <text x="80" y="638" class="eyebrow">FLEET OPERATIONS · VESSEL DIRECTORY</text>
+  <text x="80" y="690" class="title">Fleet</text>
+  <text x="80" y="719" class="body muted">Your vessels, operational status, and outstanding items.</text>
+  <text x="80" y="746" class="small muted">6 vessels · 3 need attention</text>
+  <rect x="80" y="771" width="498" height="44" rx="6" class="control"/><use href="#search" x="94" y="785" width="17" height="17" color="#607384"/><text x="124" y="799" class="small muted">Search vessels by name…</text>
+  <rect x="590" y="771" width="302" height="44" rx="6" class="control"/><text x="604" y="799" class="small">All operational statuses</text><use href="#down" x="865" y="785" width="16" height="16" color="#607384"/>
+  <rect x="904" y="771" width="290" height="44" rx="6" class="control"/><text x="918" y="799" class="small">All attention levels</text><use href="#down" x="1167" y="785" width="16" height="16" color="#607384"/>
+  <text x="1212" y="799" class="small muted">6 results</text>
+  <path d="M1285 779V807" stroke="#d2dde5"/>
+  <use href="#alerts" x="1312" y="770" width="46" height="44"/>
+  <use href="#card-hints" x="80" y="837" width="1280" height="75"/>
+
+  <!-- Option 3 -->
+  <text x="40" y="981" font-size="19" font-weight="700">03 / Compact summary cluster</text>
+  <text x="40" y="1005" class="small muted">Keep a right-hand utility area, but put the counts and bell on one baseline—no floating stack.</text>
+  <rect x="40" y="1025" width="1360" height="325" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <text x="80" y="1061" class="eyebrow">FLEET OPERATIONS · VESSEL DIRECTORY</text>
+  <text x="80" y="1113" class="title">Fleet</text>
+  <text x="80" y="1142" class="body muted">Your vessels, operational status, and outstanding items.</text>
+  <g transform="translate(1010 1073)">
+    <text x="0" y="26" class="small muted">6 vessels</text>
+    <path d="M75 9V34" stroke="#d2dde5"/>
+    <circle cx="93" cy="22" r="3" fill="#b48438"/>
+    <text x="105" y="26" class="small" fill="#875717">3 need attention</text>
+    <path d="M231 9V34" stroke="#d2dde5"/>
+    <use href="#alerts" x="250" y="0" width="46" height="44"/>
+  </g>
+  <use href="#toolbar" x="80" y="1194" width="1280" height="44"/>
+  <use href="#card-hints" x="80" y="1260" width="1280" height="75"/>
+
+  <text x="40" y="1401" font-size="14" class="bold">My pick: Option 1</text>
+  <text x="40" y="1426" class="body muted">The most compact hierarchy. It removes the disconnected right-hand block and translates naturally to mobile.</text>
+  <text x="40" y="1460" class="small muted">Mockups only · The application is unchanged · Counts and existing alerts popover remain functional in any option</text>
+</svg>

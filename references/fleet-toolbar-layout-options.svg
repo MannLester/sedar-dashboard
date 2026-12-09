@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1180" viewBox="0 0 1600 1180">
+  <defs>
+    <style>
+      text{font-family:"Segoe UI",Arial,sans-serif;fill:#203344}
+      .muted{fill:#607384}.teal{fill:#087f89}.bold{font-weight:600}
+      .small{font-size:12px}.tiny{font-size:10px}.body{font-size:14px}
+      .control{fill:#fff;stroke:#dce4ea}
+    </style>
+    <symbol id="search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l5 5"/></g></symbol>
+    <symbol id="down" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="sliders" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/><rect x="7" y="4" width="3" height="4" rx="1" fill="#fff"/><rect x="15" y="10" width="3" height="4" rx="1" fill="#fff"/><rect x="9" y="16" width="3" height="4" rx="1" fill="#fff"/></g></symbol>
+    <symbol id="hints" viewBox="0 0 1072 56">
+      <g fill="#fff" stroke="#e0e7ed"><rect x=".5" y=".5" width="346" height="55" rx="7"/><rect x="362.5" y=".5" width="346" height="55" rx="7"/><rect x="724.5" y=".5" width="346" height="55" rx="7"/></g>
+      <g fill="#e4eef2"><rect x="10" y="10" width="50" height="36" rx="4"/><rect x="372" y="10" width="50" height="36" rx="4"/><rect x="734" y="10" width="50" height="36" rx="4"/></g>
+      <g class="small bold"><text x="73" y="32">M/TUG Sedar 1</text><text x="435" y="32">M/TUG Sedar 2</text><text x="797" y="32">M/TUG Sedar 3</text></g>
+    </symbol>
+  </defs>
+  <rect width="1600" height="1180" fill="#e8eef3"/>
+  <text x="40" y="54" font-size="28" font-weight="700">Fleet / Search and filter concepts</text>
+  <text x="40" y="83" class="body muted">Less oversized controls. Clearer grouping. The same search, operational status, and attention filtering.</text>
+  <text x="40" y="121" class="tiny bold muted" letter-spacing="1.4">DESKTOP</text>
+  <text x="1200" y="121" class="tiny bold muted" letter-spacing="1.4">MOBILE</text>
+
+  <!-- Option 1 -->
+  <text x="40" y="164" font-size="19" font-weight="700">01 / Compact inline filters</text>
+  <rect x="310" y="144" width="116" height="25" rx="12" fill="#dcefeb"/><text x="323" y="161" font-size="11" class="teal bold">RECOMMENDED</text>
+  <text x="40" y="190" class="small muted">A flexible search field, two shorter labeled dropdowns, and an anchored result count. Everything remains visible.</text>
+  <rect x="40" y="210" width="1120" height="180" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <rect x="64" y="234" width="510" height="42" rx="6" class="control"/><use href="#search" x="77" y="247" width="17" height="17" color="#607384"/><text x="108" y="260" class="small muted">Search vessels…</text>
+  <rect x="586" y="234" width="206" height="42" rx="6" class="control"/><text x="600" y="260" class="small muted">Status:</text><text x="645" y="260" class="small bold">All</text><use href="#down" x="765" y="248" width="16" height="16" color="#607384"/>
+  <rect x="804" y="234" width="224" height="42" rx="6" class="control"/><text x="818" y="260" class="small muted">Attention:</text><text x="879" y="260" class="small bold">All</text><use href="#down" x="1001" y="248" width="16" height="16" color="#607384"/>
+  <text x="1060" y="260" class="small muted">6 vessels</text>
+  <path d="M64 298H1136" stroke="#e0e7ed"/><use href="#hints" x="64" y="314" width="1072" height="56"/>
+  <rect x="1200" y="210" width="360" height="180" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <rect x="1218" y="228" width="324" height="42" rx="6" class="control"/><use href="#search" x="1231" y="241" width="17" height="17" color="#607384"/><text x="1262" y="254" class="small muted">Search vessels…</text>
+  <rect x="1218" y="280" width="157" height="42" rx="6" class="control"/><text x="1230" y="306" font-size="11"><tspan fill="#607384">Status: </tspan>All</text><use href="#down" x="1350" y="294" width="16" height="16" color="#607384"/>
+  <rect x="1385" y="280" width="157" height="42" rx="6" class="control"/><text x="1397" y="306" font-size="11"><tspan fill="#607384">Attention: </tspan>All</text><use href="#down" x="1517" y="294" width="16" height="16" color="#607384"/>
+  <text x="1218" y="352" class="small muted">6 vessels</text>
+
+  <!-- Option 2 -->
+  <text x="40" y="452" font-size="19" font-weight="700">02 / Search + filter panel</text>
+  <text x="40" y="478" class="small muted">One Filters button opens status and attention controls. Selected filters appear as removable chips. Example: attention filter active.</text>
+  <rect x="40" y="498" width="1120" height="218" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <rect x="64" y="522" width="815" height="42" rx="6" class="control"/><use href="#search" x="77" y="535" width="17" height="17" color="#607384"/><text x="108" y="548" class="small muted">Search vessels…</text>
+  <rect x="891" y="522" width="132" height="42" rx="6" class="control"/><use href="#sliders" x="904" y="535" width="17" height="17" color="#607384"/><text x="931" y="548" class="small bold">Filters</text><rect x="984" y="533" width="23" height="21" rx="5" fill="#edf7f7"/><text x="992" y="548" class="tiny teal bold">1</text>
+  <text x="1050" y="548" class="small muted">3 of 6 vessels</text>
+  <rect x="64" y="580" width="167" height="29" rx="6" fill="#edf7f7" stroke="#cde5e6"/><text x="75" y="599" font-size="11" class="teal">Needs attention</text><text x="212" y="599" class="small teal">×</text><text x="250" y="599" font-size="11" class="teal">Clear all</text>
+  <use href="#hints" x="64" y="635" width="1072" height="56"/>
+  <rect x="1200" y="498" width="360" height="218" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <rect x="1218" y="516" width="222" height="42" rx="6" class="control"/><use href="#search" x="1231" y="529" width="17" height="17" color="#607384"/><text x="1262" y="542" class="small muted">Search vessels…</text>
+  <rect x="1450" y="516" width="92" height="42" rx="6" class="control"/><use href="#sliders" x="1462" y="529" width="17" height="17" color="#607384"/><text x="1489" y="542" font-size="11" class="bold">Filters</text>
+  <rect x="1218" y="574" width="167" height="29" rx="6" fill="#edf7f7" stroke="#cde5e6"/><text x="1229" y="593" font-size="11" class="teal">Needs attention</text><text x="1366" y="593" class="small teal">×</text>
+  <text x="1402" y="593" font-size="11" class="teal">Clear all</text>
+  <text x="1218" y="638" class="small muted">3 of 6 vessels</text>
+  <text x="1218" y="690" class="tiny muted">Filters open in a sheet on mobile.</text>
+
+  <!-- Option 3 -->
+  <text x="40" y="778" font-size="19" font-weight="700">03 / Visible status tabs</text>
+  <text x="40" y="804" class="small muted">Expose the most-used operational states. Keep search and attention below. A little taller, but fewer dropdown interactions.</text>
+  <rect x="40" y="824" width="1120" height="218" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <path d="M64 884H1136" stroke="#dce4ea"/>
+  <rect x="64" y="842" width="90" height="40" rx="5" fill="#fff"/><text x="80" y="868" class="small teal bold">All</text><rect x="111" y="851" width="25" height="21" rx="5" fill="#edf7f7"/><text x="119" y="866" class="tiny teal bold">6</text><path d="M64 883H154" stroke="#087f89" stroke-width="2"/>
+  <text x="177" y="868" class="small muted">Available</text><text x="246" y="868" class="small bold">3</text>
+  <text x="289" y="868" class="small muted">On a job</text><text x="356" y="868" class="small bold">2</text>
+  <text x="400" y="868" class="small muted">In dry dock</text><text x="480" y="868" class="small bold">1</text>
+  <rect x="64" y="903" width="757" height="42" rx="6" class="control"/><use href="#search" x="77" y="916" width="17" height="17" color="#607384"/><text x="108" y="929" class="small muted">Search vessels…</text>
+  <rect x="833" y="903" width="238" height="42" rx="6" class="control"/><text x="847" y="929" class="small muted">Attention:</text><text x="908" y="929" class="small bold">All</text><use href="#down" x="1044" y="917" width="16" height="16" color="#607384"/>
+  <text x="1085" y="929" class="small muted">6 vessels</text>
+  <use href="#hints" x="64" y="968" width="1072" height="56"/>
+  <rect x="1200" y="824" width="360" height="218" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <path d="M1218 880H1542" stroke="#dce4ea"/>
+  <text x="1220" y="861" font-size="11" class="teal bold">All 6</text><text x="1276" y="861" font-size="11" class="muted">Available 3</text><text x="1369" y="861" font-size="11" class="muted">On a job 2</text><text x="1456" y="861" font-size="11" class="muted">Dry dock 1</text>
+  <path d="M1218 879H1256" stroke="#087f89" stroke-width="2"/>
+  <rect x="1218" y="895" width="324" height="42" rx="6" class="control"/><use href="#search" x="1231" y="908" width="17" height="17" color="#607384"/><text x="1262" y="921" class="small muted">Search vessels…</text>
+  <rect x="1218" y="947" width="214" height="42" rx="6" class="control"/><text x="1230" y="973" class="small muted">Attention:</text><text x="1291" y="973" class="small bold">All</text><use href="#down" x="1407" y="961" width="16" height="16" color="#607384"/>
+  <text x="1460" y="973" class="small muted">6 vessels</text>
+
+  <text x="40" y="1090" font-size="15" class="bold">My recommendation: Option 1 for your current six-vessel fleet.</text>
+  <text x="40" y="1118" class="body muted">It fixes the oversized-select appearance without hiding useful filters or competing with the metric cards above.</text>
+  <text x="40" y="1154" class="small muted">Mockups only · App unchanged · Mini vessel previews indicate content placement, not a proposed card redesign</text>
+</svg>

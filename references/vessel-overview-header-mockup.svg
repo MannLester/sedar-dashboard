@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1700" height="1210" viewBox="0 0 1700 1210">
+  <defs>
+    <style>
+      text{font-family:"Segoe UI",Arial,sans-serif;fill:#203344}
+      .muted{fill:#607384}.white{fill:#fff}.teal{fill:#087f89}.bold{font-weight:600}
+      .small{font-size:12px}.body{font-size:14px}
+      .eyebrow{fill:#fb603f;font-size:10px;font-weight:700;letter-spacing:1.4px}
+      .label{fill:#748796;font-size:10px;letter-spacing:.5px}
+      .surface{fill:#fff;stroke:#dce4ea}
+    </style>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#c9e3ef"/><stop offset="1" stop-color="#edf5f8"/></linearGradient>
+    <symbol id="vessel" viewBox="0 0 400 260">
+      <rect width="400" height="260" fill="url(#sky)"/><circle cx="337" cy="49" r="24" fill="#fff" opacity=".7"/>
+      <path d="M0 157Q50 147 100 157T200 157T300 157T400 157V260H0Z" fill="#accfdf"/>
+      <path d="M0 206Q50 196 100 206T200 206T300 206T400 206M0 236Q50 226 100 236T200 236T300 236T400 236" stroke="#e4eff4" fill="none"/>
+      <path d="M40 166H361L327 211H78Z" fill="#173b55"/><path d="M53 174H355L348 184H62Z" fill="#d7946b"/>
+      <rect x="122" y="113" width="157" height="53" rx="4" fill="#f8fafb"/>
+      <path d="M149 113V79H230L252 113Z" fill="#fff"/><path d="M161 91H178V105H161Z M185 91H202V105H185Z M209 91H225L241 105H209Z M135 126H158V145H135Z M168 126H191V145H168Z M201 126H224V145H201Z" fill="#527f94"/>
+      <path d="M191 79V36M180 49H211" stroke="#365e75" stroke-width="3"/><rect x="253" y="92" width="15" height="21" fill="#c88058"/>
+      <rect x="72" y="143" width="35" height="23" rx="3" fill="#4e7b8e"/>
+      <g fill="#122c3e"><circle cx="99" cy="188" r="10"/><circle cx="144" cy="188" r="10"/><circle cx="261" cy="188" r="10"/><circle cx="312" cy="188" r="10"/></g>
+    </symbol>
+    <symbol id="bell" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></g></symbol>
+    <symbol id="fuel" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h12M5 21V3h8v18M5 9h8M13 7h3l4 4v7a2 2 0 0 0 4 0V9l-4-4"/><path d="M20 7v4h4"/></g></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/></g></symbol>
+    <symbol id="crew" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M17 4a4 4 0 0 1 0 7M19 15a4 4 0 0 1 3 4v2"/></g></symbol>
+  </defs>
+  <rect width="1700" height="1210" fill="#e8eef3"/>
+  <text x="40" y="54" font-size="28" font-weight="700">Vessel overview / Header + metrics</text>
+  <text x="40" y="83" class="body muted">A clearer vessel identity, a dedicated particulars panel, and three compact operational summaries.</text>
+  <text x="40" y="124" class="small muted bold" letter-spacing="1.3">DESKTOP CONTENT AREA / SIDEBAR UNCHANGED</text>
+  <text x="1260" y="124" class="small muted bold" letter-spacing="1.3">MOBILE CONTENT AREA</text>
+
+  <!-- Desktop -->
+  <rect x="40" y="150" width="1180" height="930" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <text x="64" y="185" class="small muted">Workspace</text><text x="140" y="185" class="small muted">/</text><text x="156" y="185" class="small muted">Fleet</text><text x="194" y="185" class="small muted">/</text><text x="210" y="185" class="small bold">Sedar 1</text>
+  <use href="#bell" x="1163" y="164" width="23" height="23" color="#29475c"/><rect x="1177" y="157" width="23" height="18" rx="9" fill="#c8443c"/><text x="1182" y="170" font-size="10" class="white bold">10</text>
+  <text x="64" y="227" class="eyebrow">FLEET OPERATIONS · VESSEL WORKSPACE</text>
+  <text x="64" y="277" font-size="39" font-weight="750" letter-spacing="-1">M/TUG Sedar 1</text>
+  <rect x="369" y="250" width="99" height="28" rx="14" fill="#e5f3ed"/><circle cx="384" cy="264" r="3" fill="#398260"/><text x="397" y="269" font-size="11" fill="#276c51" font-weight="600">AVAILABLE</text>
+  <text x="64" y="305" class="body muted">Batangas Port <tspan fill="#a3b3bf">·</tspan> Harbor tug <tspan fill="#a3b3bf">·</tspan> Twin Z-drive</text>
+
+  <rect x="64" y="329" width="1132" height="258" rx="10" class="surface"/>
+  <clipPath id="desktop-photo"><path d="M75 330H408V586H75Q65 586 65 576V340Q65 330 75 330Z"/></clipPath>
+  <g clip-path="url(#desktop-photo)"><svg x="65" y="330" width="343" height="256" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice"><use href="#vessel" width="400" height="260"/></svg></g>
+  <text x="434" y="365" font-size="16" class="bold">Vessel particulars</text>
+  <path d="M434 385H1170" stroke="#e8edf1"/>
+  <g class="label"><text x="434" y="415">OFFICIAL NUMBER</text><text x="624" y="415">CALL SIGN</text><text x="814" y="415">YEAR BUILT</text><text x="1004" y="415">HOME PORT</text></g>
+  <g class="body bold"><text x="434" y="441">PH-000451</text><text x="624" y="441">DUA-451</text><text x="814" y="441">2008</text><text x="1004" y="441">Batangas</text></g>
+  <g class="label"><text x="434" y="493">GROSS TONNAGE</text><text x="624" y="493">LENGTH OVERALL</text><text x="814" y="493">MAIN ENGINES</text><text x="1004" y="493">BOLLARD PULL</text></g>
+  <g class="body bold"><text x="434" y="519">198 GT</text><text x="624" y="519">30.5 m</text><text x="814" y="519">2 × 1,600 HP</text><text x="1004" y="519">30 t</text></g>
+
+  <!-- Actual operational values, no invented percentages -->
+  <rect x="64" y="609" width="365" height="134" rx="9" fill="#102f49" stroke="#244a67"/>
+  <text x="84" y="638" font-size="10" font-weight="600" letter-spacing="1" fill="#b6ccdc">FUEL ON BOARD</text>
+  <text x="84" y="685" font-size="33" font-weight="750" class="white">8,200 <tspan font-size="18" font-weight="500">L</tspan></text>
+  <text x="84" y="719" class="small" fill="#c1d2de">Current recorded quantity</text>
+  <use href="#fuel" x="342" y="659" width="91" height="91" color="#aac8dc" opacity=".12"/>
+  <rect x="447" y="609" width="365" height="134" rx="9" class="surface"/>
+  <text x="467" y="638" class="label">MAIN ENGINE HOURS</text><text x="467" y="685" font-size="33" font-weight="750">12,480 <tspan font-size="18" font-weight="500" class="muted">h</tspan></text>
+  <text x="467" y="719" class="small muted">Port main engine</text><use href="#clock" x="739" y="673" width="79" height="79" color="#607384" opacity=".09"/>
+  <rect x="830" y="609" width="366" height="134" rx="9" class="surface"/>
+  <text x="850" y="638" class="label">CREW ASSIGNED</text><text x="850" y="685" font-size="33" font-weight="750">9 <tspan font-size="18" font-weight="500" class="muted">crew</tspan></text>
+  <text x="850" y="719" class="small muted">Currently assigned to this vessel</text><use href="#crew" x="1123" y="673" width="79" height="79" color="#607384" opacity=".09"/>
+
+  <!-- Context, not a lower-page redesign -->
+  <text x="64" y="784" font-size="11" class="muted bold" letter-spacing="1">CONTINUES INTO THE EXISTING VESSEL SECTIONS</text>
+  <rect x="64" y="802" width="1132" height="77" rx="8" class="surface"/>
+  <path d="M347 802V879M630 802V879M913 802V879" stroke="#e2e9ee"/>
+  <g class="body bold"><text x="84" y="832">Documents <tspan font-size="12" class="muted">14</tspan></text><text x="367" y="832">Crew <tspan font-size="12" class="muted">9</tspan></text><text x="650" y="832">Consumables <tspan font-size="12" class="muted">26</tspan></text><text x="933" y="832">Parts <tspan font-size="12" class="muted">18</tspan></text></g>
+  <g font-size="11" fill="#875717"><text x="84" y="858">3 need attention</text><text x="367" y="858">1 needs attention</text><text x="650" y="858">3 need attention</text><text x="933" y="858">1 needs attention</text></g>
+  <rect x="64" y="905" width="742" height="147" rx="9" fill="#eef2f5" stroke="#dde5eb" stroke-dasharray="5 5"/>
+  <rect x="824" y="905" width="372" height="147" rx="9" fill="#eef2f5" stroke="#dde5eb" stroke-dasharray="5 5"/>
+  <text x="88" y="941" class="body muted bold">Needs attention</text><text x="88" y="968" class="small muted">Existing action list continues here.</text>
+  <text x="848" y="941" class="body muted bold">Documents &amp; maintenance</text><text x="848" y="968" class="small muted">To refine in the next pass.</text>
+
+  <!-- Mobile: different hierarchy for useful first-screen information -->
+  <rect x="1260" y="150" width="400" height="930" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <text x="1280" y="185" font-size="11" class="muted">Workspace / Fleet / <tspan class="bold" fill="#203344">Sedar 1</tspan></text>
+  <use href="#bell" x="1610" y="164" width="23" height="23" color="#29475c"/><rect x="1624" y="157" width="23" height="18" rx="9" fill="#c8443c"/><text x="1629" y="170" font-size="10" class="white bold">10</text>
+  <text x="1280" y="227" class="eyebrow" style="font-size:8px;letter-spacing:1px">FLEET OPERATIONS · VESSEL WORKSPACE</text>
+  <text x="1280" y="267" font-size="31" font-weight="750" letter-spacing="-.7">M/TUG Sedar 1</text>
+  <rect x="1280" y="281" width="99" height="26" rx="13" fill="#e5f3ed"/><circle cx="1294" cy="294" r="3" fill="#398260"/><text x="1306" y="298" font-size="10" fill="#276c51" font-weight="600">AVAILABLE</text>
+  <text x="1391" y="299" class="small muted">Batangas Port</text>
+  <text x="1280" y="331" class="small muted">Harbor tug · Twin Z-drive</text>
+  <clipPath id="mobile-photo"><rect x="1280" y="352" width="360" height="190" rx="9"/></clipPath>
+  <g clip-path="url(#mobile-photo)"><svg x="1280" y="352" width="360" height="190" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice"><use href="#vessel" width="400" height="260"/></svg></g>
+  <rect x="1280" y="558" width="360" height="105" rx="8" fill="#102f49"/>
+  <text x="1296" y="583" font-size="9" letter-spacing="1" fill="#b6ccdc">FUEL ON BOARD</text><text x="1296" y="620" font-size="29" class="white bold">8,200 <tspan font-size="15">L</tspan></text>
+  <text x="1296" y="646" font-size="10" fill="#c1d2de">Current recorded quantity</text><use href="#fuel" x="1575" y="592" width="70" height="70" color="#aac8dc" opacity=".12"/>
+  <rect x="1280" y="675" width="174" height="105" rx="8" class="surface"/><rect x="1466" y="675" width="174" height="105" rx="8" class="surface"/>
+  <text x="1296" y="700" font-size="9" class="muted" letter-spacing=".5">MAIN ENGINE HOURS</text><text x="1296" y="735" font-size="24" class="bold">12,480 <tspan font-size="13" class="muted">h</tspan></text><text x="1296" y="761" font-size="10" class="muted">Port main engine</text>
+  <text x="1482" y="700" font-size="9" class="muted" letter-spacing=".5">CREW ASSIGNED</text><text x="1482" y="735" font-size="24" class="bold">9 <tspan font-size="13" class="muted">crew</tspan></text><text x="1482" y="761" font-size="10" class="muted">Assigned to this vessel</text>
+  <rect x="1280" y="798" width="360" height="169" rx="8" class="surface"/>
+  <text x="1296" y="826" font-size="14" class="bold">Vessel particulars</text><text x="1614" y="826" font-size="14" class="muted">⌄</text>
+  <text x="1296" y="858" font-size="10" class="muted">Official number</text><text x="1470" y="858" font-size="10" class="muted">Call sign</text>
+  <text x="1296" y="880" font-size="12" class="bold">PH-000451</text><text x="1470" y="880" font-size="12" class="bold">DUA-451</text>
+  <text x="1296" y="912" font-size="10" class="muted">Year built</text><text x="1470" y="912" font-size="10" class="muted">Home port</text>
+  <text x="1296" y="934" font-size="12" class="bold">2008</text><text x="1470" y="934" font-size="12" class="bold">Batangas</text>
+  <text x="1280" y="998" font-size="11" class="muted">Particulars expand to show all 8 fields.</text>
+  <path d="M1260 1023H1660V1070Q1660 1080 1650 1080H1270Q1260 1080 1260 1070Z" fill="#fff" stroke="#dce4ea"/>
+  <text x="1301" y="1045" font-size="16" class="muted">▦</text><text x="1294" y="1068" font-size="10" class="muted">Home</text>
+  <rect x="1366" y="1029" width="80" height="44" rx="5" fill="#edf7f7"/><text x="1398" y="1045" font-size="16" class="teal">≈</text><text x="1392" y="1068" font-size="10" class="teal bold">Boats</text>
+  <text x="1501" y="1045" font-size="16" class="muted">☷</text><text x="1494" y="1068" font-size="10" class="muted">To do</text><text x="1601" y="1045" font-size="16" class="muted">☰</text><text x="1594" y="1068" font-size="10" class="muted">Menu</text>
+
+  <text x="40" y="1127" class="body bold">Desktop: image + particulars, then metrics. Mobile: image + metrics first, expandable particulars below.</text>
+  <text x="40" y="1156" class="small muted">Crew means assigned crew, not verified onboard attendance. No fuel percentage is shown without a known tank capacity.</text>
+  <text x="40" y="1184" class="small muted">Mockup only · Existing sample values and illustrative artwork · Lower sections shown for context, not redesigned · App unchanged</text>
+</svg>

@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1110" viewBox="0 0 1600 1110">
+  <defs>
+    <style>
+      text{font-family:"Segoe UI",Arial,sans-serif;fill:#203344}
+      .muted{fill:#607384}.teal{fill:#087f89}.white{fill:#fff}
+      .small{font-size:12px}.body{font-size:14px}.bold{font-weight:600}
+      .spec-label{font-size:10px;font-weight:600;letter-spacing:1px;fill:#7a8c9b}
+      .title{font-size:25px;font-weight:750;letter-spacing:-.6px}
+    </style>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#c9e3ef"/><stop offset="1" stop-color="#ecf4f7"/></linearGradient>
+    <linearGradient id="water" x2="0" y2="1"><stop stop-color="#7eacbf"/><stop offset="1" stop-color="#bed6df"/></linearGradient>
+    <symbol id="art" viewBox="0 0 480 248">
+      <rect width="480" height="248" fill="url(#sky)"/>
+      <circle cx="390" cy="48" r="26" fill="#fff" opacity=".65"/>
+      <path d="M0 144 42 139 78 144 114 132 151 143 196 138 235 145 280 139 328 144 371 136 412 144 480 138V248H0Z" fill="url(#water)"/>
+      <path d="M0 195Q60 184 120 195T240 195T360 195T480 195M0 226Q60 215 120 226T240 226T360 226T480 226" stroke="#e5f0f4" fill="none" opacity=".65"/>
+      <path d="M62 160H423L384 207H106Z" fill="#193d54"/><path d="M75 168H417L409 177H84Z" fill="#d59572"/>
+      <rect x="153" y="104" width="170" height="56" rx="4" fill="#f6fafb"/>
+      <path d="M181 104V68H271L292 104Z" fill="#fff"/>
+      <path d="M195 80H212V95H195Z M219 80H236V95H219Z M243 80H261L277 95H243Z M167 117H192V137H167Z M203 117H228V137H203Z M239 117H264V137H239Z" fill="#527f94"/>
+      <path d="M230 68V31M218 42H250" stroke="#365e75" stroke-width="3"/>
+      <path d="M230 37l19 6-19 6Z" fill="#cc8767"/>
+      <rect x="294" y="83" width="16" height="21" fill="#c88058"/>
+      <rect x="98" y="138" width="39" height="22" rx="3" fill="#4e7b8e"/>
+      <path d="M326 132H374V160M332 132V160M347 132V160M362 132V160" fill="none" stroke="#527486" stroke-width="2"/>
+      <g fill="#112d40"><circle cx="127" cy="181" r="10"/><circle cx="176" cy="181" r="10"/><circle cx="307" cy="181" r="10"/><circle cx="365" cy="181" r="10"/></g>
+    </symbol>
+    <symbol id="status" viewBox="0 0 108 29">
+      <rect x=".5" y=".5" width="107" height="28" rx="14" fill="#e5f3ed" stroke="#cce3d7"/>
+      <circle cx="15" cy="15" r="3" fill="#398260"/>
+      <text x="26" y="19" font-size="11" font-weight="600" fill="#276c51">AVAILABLE</text>
+    </symbol>
+    <symbol id="arrow" viewBox="0 0 22 16"><path d="M2 8h17m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+  <rect width="1600" height="1110" fill="#e8eef3"/>
+  <text x="40" y="56" font-size="29" font-weight="700">Fleet / Photo-led vessel card concepts</text>
+  <text x="40" y="86" class="body muted">Borrowing the reference’s hierarchy—not the dark theme. Status on the image, stronger names, and compact vessel specifications.</text>
+
+  <text x="40" y="143" font-size="19" font-weight="700">01 / Classic photo-led</text>
+  <rect x="282" y="123" width="116" height="25" rx="12" fill="#dcefeb"/><text x="295" y="140" font-size="11" class="teal bold">RECOMMENDED</text>
+  <text x="40" y="172" class="small muted">Closest to your reference. White body, divided specs,</text><text x="40" y="191" class="small muted">quiet attention indicator, and a clean footer link.</text>
+  <text x="560" y="143" font-size="19" font-weight="700">02 / Soft framed</text>
+  <text x="560" y="172" class="small muted">Inset image, individual spec tiles, and a full-width</text><text x="560" y="191" class="small muted">teal action. More separation between sections.</text>
+  <text x="1080" y="143" font-size="19" font-weight="700">03 / Editorial details</text>
+  <text x="1080" y="172" class="small muted">Overlapping white name panel and stacked facts.</text><text x="1080" y="191" class="small muted">Roomier, with emphasis on reading the vessel details.</text>
+
+  <!-- Option 1 -->
+  <rect x="40" y="224" width="480" height="632" rx="13" fill="#fff" stroke="#cfdce5"/>
+  <clipPath id="clip-one"><rect x="41" y="225" width="478" height="247" rx="12"/></clipPath>
+  <g clip-path="url(#clip-one)"><use href="#art" x="40" y="224" width="480" height="248"/></g>
+  <use href="#status" x="392" y="242" width="108" height="29"/>
+  <text x="66" y="520" class="title">M/TUG Sedar 1</text>
+  <text x="66" y="547" class="body muted">Batangas Port</text>
+  <path d="M66 571H494" stroke="#e2e9ee"/>
+  <g text-anchor="middle">
+    <text x="137" y="601" class="spec-label">TYPE</text><text x="137" y="628" class="body bold">Harbor tug</text>
+    <text x="280" y="601" class="spec-label">ENGINES</text><text x="280" y="628" class="body bold teal">2 × 1,600 HP</text>
+    <text x="423" y="601" class="spec-label">YEAR BUILT</text><text x="423" y="628" class="body bold">2008</text>
+  </g>
+  <path d="M208 588V639M351 588V639" stroke="#e8edf1"/>
+  <circle cx="71" cy="682" r="3.5" fill="#b54d42"/><text x="84" y="687" font-size="13" fill="#a93930">8 outstanding items</text>
+  <path d="M40 752H520" stroke="#e2e9ee"/>
+  <text x="66" y="812" class="body bold teal">View full details</text><use href="#arrow" x="473" y="798" width="22" height="16" color="#087f89"/>
+
+  <!-- Option 2 -->
+  <rect x="560" y="224" width="480" height="632" rx="13" fill="#fff" stroke="#cfdce5"/>
+  <clipPath id="clip-two"><rect x="576" y="240" width="448" height="232" rx="9"/></clipPath>
+  <g clip-path="url(#clip-two)"><use href="#art" x="576" y="240" width="448" height="232"/></g>
+  <use href="#status" x="900" y="254" width="108" height="29"/>
+  <text x="584" y="520" class="title">M/TUG Sedar 1</text>
+  <text x="584" y="547" class="body muted">Batangas Port</text>
+  <g fill="#f4f7f9" stroke="#e7edf1"><rect x="584" y="572" width="137" height="80" rx="7"/><rect x="731" y="572" width="137" height="80" rx="7"/><rect x="878" y="572" width="138" height="80" rx="7"/></g>
+  <g text-anchor="middle">
+    <text x="653" y="598" class="spec-label">TYPE</text><text x="653" y="628" font-size="13" class="bold">Harbor tug</text>
+    <text x="800" y="598" class="spec-label">ENGINES</text><text x="800" y="628" font-size="13" class="bold teal">2 × 1,600 HP</text>
+    <text x="947" y="598" class="spec-label">YEAR BUILT</text><text x="947" y="628" font-size="13" class="bold">2008</text>
+  </g>
+  <rect x="584" y="673" width="432" height="45" rx="6" fill="#fcf0ee"/>
+  <circle cx="601" cy="696" r="3.5" fill="#b54d42"/><text x="614" y="701" font-size="13" fill="#a93930">8 outstanding items</text>
+  <rect x="584" y="767" width="432" height="49" rx="7" fill="#087f89"/>
+  <text x="603" y="797" class="body bold white">View full details</text><use href="#arrow" x="974" y="784" width="22" height="16" color="#fff"/>
+
+  <!-- Option 3 -->
+  <rect x="1080" y="224" width="480" height="632" rx="13" fill="#fff" stroke="#cfdce5"/>
+  <clipPath id="clip-three"><rect x="1081" y="225" width="478" height="259" rx="12"/></clipPath>
+  <g clip-path="url(#clip-three)"><use href="#art" x="1080" y="224" width="480" height="248"/><rect x="1081" y="472" width="478" height="12" fill="#bed6df"/></g>
+  <use href="#status" x="1432" y="242" width="108" height="29"/>
+  <rect x="1101" y="445" width="438" height="91" rx="9" fill="#10283b" opacity=".04"/>
+  <rect x="1100" y="441" width="440" height="91" rx="9" fill="#fff" stroke="#e2e9ee"/>
+  <text x="1120" y="478" class="title">M/TUG Sedar 1</text>
+  <text x="1120" y="506" class="small muted">Batangas Port</text>
+  <text x="1106" y="572" class="small muted">Vessel type</text><text x="1534" y="572" text-anchor="end" class="body bold">Harbor tug</text>
+  <path d="M1106 590H1534" stroke="#e8edf1"/>
+  <text x="1106" y="622" class="small muted">Main engines</text><text x="1534" y="622" text-anchor="end" class="body bold teal">2 × 1,600 HP</text>
+  <path d="M1106 640H1534" stroke="#e8edf1"/>
+  <text x="1106" y="672" class="small muted">Year built</text><text x="1534" y="672" text-anchor="end" class="body bold">2008</text>
+  <circle cx="1110" cy="717" r="3.5" fill="#b54d42"/><text x="1123" y="722" font-size="13" fill="#a93930">8 outstanding items</text>
+  <path d="M1080 752H1560" stroke="#e2e9ee"/>
+  <text x="1106" y="812" class="body bold teal">View full details</text><use href="#arrow" x="1513" y="798" width="22" height="16" color="#087f89"/>
+
+  <text x="40" y="910" font-size="18" font-weight="700">My recommendation: Option 1</text>
+  <text x="40" y="939" class="body muted">It follows your reference closely while staying consistent with the light ERP: photo → vessel identity → specs → attention → action.</text>
+  <text x="40" y="969" class="body muted">All three retain Available / On a job / In dry dock rather than introducing a new “Active” status.</text>
+  <rect x="40" y="999" width="1520" height="76" rx="8" fill="#f4f7f9" stroke="#d5e0e8"/>
+  <text x="60" y="1029" class="small bold">MOCKUP NOTES</text>
+  <text x="60" y="1053" class="small muted">Vessel art is illustrative. Specs shown use existing sample values, not verified vessel particulars. Existing images can be kept; real photos can be supplied later.</text>
+  <text x="40" y="1098" class="small muted">Visual concepts only · No application changes</text>
+</svg>

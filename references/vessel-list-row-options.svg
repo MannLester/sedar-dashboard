@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1190" viewBox="0 0 1600 1190">
+  <defs>
+    <style>
+      text{font-family:"Segoe UI",Arial,sans-serif;fill:#203344}
+      .muted{fill:#607384}.teal{fill:#087f89}.white{fill:#fff}.bold{font-weight:600}
+      .small{font-size:12px}.body{font-size:14px}.tiny{font-size:10px}
+      .surface{fill:#fff;stroke:#dce4ea}
+    </style>
+    <symbol id="thumb" viewBox="0 0 80 64">
+      <rect width="80" height="64" rx="6" fill="#c8e7f3"/><circle cx="65" cy="12" r="7" fill="#fff2c4"/>
+      <path d="M0 42Q20 38 40 42T80 42V64H0Z" fill="#6dacc8"/>
+      <path d="M8 40H73L64 53H19Z" fill="#173b55"/><path d="M11 44H70" stroke="#d7956f" stroke-width="2"/>
+      <path d="M29 26H53V40H29Z M34 17H46L51 26H34Z" fill="#fff"/><path d="M40 17V6" stroke="#355b70" stroke-width="1.5"/>
+      <path d="M37 21H45 M33 31H47" stroke="#567f94" stroke-width="3"/>
+      <circle cx="25" cy="47" r="3" fill="#0e293e"/><circle cx="58" cy="47" r="3" fill="#0e293e"/>
+    </symbol>
+    <symbol id="available" viewBox="0 0 100 27">
+      <rect x=".5" y=".5" width="99" height="26" rx="13" fill="#e5f3ed" stroke="#cce3d7"/>
+      <circle cx="14" cy="14" r="3" fill="#398260"/><text x="25" y="18" font-size="10" font-weight="600" fill="#276c51">AVAILABLE</text>
+    </symbol>
+    <symbol id="assigned" viewBox="0 0 100 27">
+      <rect x=".5" y=".5" width="99" height="26" rx="13" fill="#e9effb" stroke="#cddbf1"/>
+      <circle cx="14" cy="14" r="3" fill="#42639a"/><text x="25" y="18" font-size="10" font-weight="600" fill="#42639a">ON A JOB</text>
+    </symbol>
+    <symbol id="attention" viewBox="0 0 138 27">
+      <rect width="138" height="27" rx="13.5" fill="#a93930"/>
+      <path d="m14 7 6 11H8Z M14 11v3 M14 16h.01" fill="none" stroke="#fff" stroke-width="1" stroke-linecap="round"/>
+      <text x="27" y="18" font-size="11" class="white bold">8 need attention</text>
+    </symbol>
+    <symbol id="clear" viewBox="0 0 86 27">
+      <rect width="86" height="27" rx="13.5" fill="#276c51"/><circle cx="14" cy="14" r="5" fill="none" stroke="#fff"/><path d="m11 14 2 2 4-5" fill="none" stroke="#fff" stroke-linecap="round"/>
+      <text x="26" y="18" font-size="11" class="white bold">All clear</text>
+    </symbol>
+    <symbol id="arrow" viewBox="0 0 20 16"><path d="M2 8h15m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+  <rect width="1600" height="1190" fill="#e8eef3"/>
+  <text x="40" y="54" font-size="28" font-weight="700">Fleet / Compact list layout options</text>
+  <text x="40" y="83" class="body muted">Keep only vessel identity, location, operational status, attention, and the detail action. No technical specifications.</text>
+
+  <!-- Option 1 -->
+  <text x="40" y="137" font-size="19" font-weight="700">01 / Two clear groups</text>
+  <text x="40" y="164" class="small muted">Attach operational status to the vessel name. Keep the attention badge and action together on the right. Shorter rows, no floating middle badge.</text>
+  <rect x="40" y="185" width="1520" height="225" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <rect x="60" y="205" width="1480" height="82" rx="8" class="surface"/>
+  <use href="#thumb" x="76" y="219" width="68" height="54"/>
+  <text x="162" y="239" font-size="16" font-weight="700">M/TUG Sedar 1</text>
+  <use href="#available" x="322" y="219" width="100" height="27"/>
+  <text x="162" y="264" class="small muted">Batangas Port</text>
+  <use href="#attention" x="1191" y="232" width="138" height="27"/>
+  <path d="M1351 228V264" stroke="#e1e8ee"/>
+  <text x="1370" y="250" class="small teal bold">View details</text><use href="#arrow" x="1492" y="237" width="20" height="16" color="#087f89"/>
+  <rect x="60" y="299" width="1480" height="82" rx="8" class="surface"/>
+  <use href="#thumb" x="76" y="313" width="68" height="54"/>
+  <text x="162" y="333" font-size="16" font-weight="700">M/TUG Sedar 2</text><use href="#assigned" x="322" y="313" width="100" height="27"/>
+  <text x="162" y="358" class="small muted">Batangas Port</text>
+  <use href="#clear" x="1243" y="326" width="86" height="27"/><path d="M1351 322V358" stroke="#e1e8ee"/>
+  <text x="1370" y="344" class="small teal bold">View details</text><use href="#arrow" x="1492" y="331" width="20" height="16" color="#087f89"/>
+
+  <!-- Option 2 -->
+  <text x="40" y="471" font-size="19" font-weight="700">02 / Structured comparison list</text>
+  <rect x="371" y="451" width="116" height="25" rx="12" fill="#dcefeb"/><text x="384" y="468" font-size="11" class="teal bold">RECOMMENDED</text>
+  <text x="40" y="498" class="small muted">A shared header makes the spacing intentional. Smaller thumbnails and consistent columns help users scan all nine vessels quickly.</text>
+  <rect x="40" y="519" width="1520" height="292" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <rect x="60" y="539" width="1480" height="251" rx="8" class="surface"/>
+  <path d="M60 581H1540M60 651H1540M60 721H1540" stroke="#e2e9ee"/>
+  <g font-size="10" font-weight="600" letter-spacing="1" fill="#607384"><text x="78" y="565">VESSEL</text><text x="814" y="565">OPERATIONAL STATUS</text><text x="1095" y="565">ATTENTION</text><text x="1433" y="565">DETAILS</text></g>
+  <use href="#thumb" x="78" y="593" width="56" height="45"/><text x="150" y="611" class="body bold">M/TUG Sedar 1</text><text x="150" y="630" font-size="11" class="muted">Batangas Port</text>
+  <use href="#available" x="814" y="601" width="100" height="27"/><use href="#attention" x="1095" y="601" width="138" height="27"/>
+  <rect x="1435" y="596" width="40" height="38" rx="6" fill="#f4f8fa"/><use href="#arrow" x="1445" y="607" width="20" height="16" color="#087f89"/>
+  <use href="#thumb" x="78" y="663" width="56" height="45"/><text x="150" y="681" class="body bold">M/TUG Sedar 2</text><text x="150" y="700" font-size="11" class="muted">Batangas Port</text>
+  <use href="#assigned" x="814" y="671" width="100" height="27"/><use href="#clear" x="1095" y="671" width="86" height="27"/>
+  <rect x="1435" y="666" width="40" height="38" rx="6" fill="#f4f8fa"/><use href="#arrow" x="1445" y="677" width="20" height="16" color="#087f89"/>
+  <use href="#thumb" x="78" y="733" width="56" height="45"/><text x="150" y="751" class="body bold">M/TUG Sedar 3</text><text x="150" y="770" font-size="11" class="muted">Batangas Port</text>
+  <use href="#available" x="814" y="741" width="100" height="27"/>
+  <rect x="1095" y="741" width="135" height="27" rx="13.5" fill="#875717"/><text x="1108" y="759" font-size="11" class="white bold">1 needs attention</text>
+  <rect x="1435" y="736" width="40" height="38" rx="6" fill="#f4f8fa"/><use href="#arrow" x="1445" y="747" width="20" height="16" color="#087f89"/>
+
+  <!-- Option 3 -->
+  <text x="40" y="873" font-size="19" font-weight="700">03 / Two-column compact list</text>
+  <text x="40" y="900" class="small muted">Use the horizontal space for two vessels instead of stretching each row. A middle ground between the photo grid and the full-width list.</text>
+  <rect x="40" y="921" width="1520" height="154" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <rect x="60" y="941" width="730" height="114" rx="8" class="surface"/>
+  <use href="#thumb" x="76" y="958" width="80" height="64"/><text x="174" y="974" font-size="16" font-weight="700">M/TUG Sedar 1</text><text x="174" y="998" class="small muted">Batangas Port</text>
+  <use href="#available" x="174" y="1010" width="100" height="27"/>
+  <use href="#attention" x="630" y="958" width="138" height="27"/><text x="648" y="1023" class="small teal bold">View details</text><use href="#arrow" x="748" y="1010" width="20" height="16" color="#087f89"/>
+  <rect x="810" y="941" width="730" height="114" rx="8" class="surface"/>
+  <use href="#thumb" x="826" y="958" width="80" height="64"/><text x="924" y="974" font-size="16" font-weight="700">M/TUG Sedar 2</text><text x="924" y="998" class="small muted">Batangas Port</text>
+  <use href="#assigned" x="924" y="1010" width="100" height="27"/>
+  <use href="#clear" x="1432" y="958" width="86" height="27"/><text x="1398" y="1023" class="small teal bold">View details</text><use href="#arrow" x="1498" y="1010" width="20" height="16" color="#087f89"/>
+
+  <text x="40" y="1123" class="body bold">My pick: Option 2 for fast comparison; Option 1 if you prefer keeping individual rounded rows.</text>
+  <text x="40" y="1152" class="small muted">On mobile, rows stack their status and attention below the name; Option 3 becomes a single column. Existing search, sorting, and filters stay unchanged.</text>
+  <text x="40" y="1175" class="small muted">Mockups only · No application changes</text>
+</svg>

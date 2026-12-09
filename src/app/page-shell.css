@@ -1,0 +1,140 @@
+/* Unframed page headings replace the former global top bar. */
+.workspace-content {
+  position: relative;
+  min-height: calc(100vh - 50px);
+  padding: 32px;
+}
+.page-tools {
+  position: absolute;
+  top: 24px;
+  right: 32px;
+  z-index: 10;
+}
+.page-context-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  margin-bottom: 24px;
+}
+.page-context-row .page-tools {
+  position: static;
+  flex-shrink: 0;
+}
+.page-context-row .page-crumb {
+  margin: 0;
+  padding: 0;
+}
+.fleet-page .page-crumb .crumb-root {
+  display: flex !important;
+}
+.fleet-page .page-crumb .crumb-root + li::before {
+  content: "/";
+}
+.page-tools .alert-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #29475c;
+}
+.page-tools .alert-icon:hover {
+  background: #e8eff3;
+}
+.page-tools .alert-icon b {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--bg);
+  border-radius: 20px;
+  background: #c8443c;
+  color: #fff;
+  font-size: 10px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.alerts-popover {
+  inset: 82px 32px auto auto;
+  max-height: calc(100dvh - 106px);
+}
+.page-crumb {
+  margin-bottom: 24px;
+  padding: 4px 60px 4px 0;
+  font-size: 12px;
+}
+.workspace-content .page-heading {
+  padding-right: 60px;
+}
+.workspace-content > h1,
+.workspace-content > .coming h1,
+.workspace-content > .boat-hero .vessel-info h1 {
+  padding-right: 48px;
+}
+.workspace-content > .notice {
+  margin-right: 60px;
+}
+@media (min-width: 601px) and (max-width: 850px) {
+  .sidebar-reference .detail {
+    top: 0;
+  }
+}
+@media (max-width: 850px) {
+  .workspace-content {
+    padding: 24px 20px;
+  }
+  .page-tools {
+    right: 20px;
+    top: 20px;
+  }
+}
+@media (max-width: 600px) {
+  .workspace-content {
+    min-height: 100vh;
+    padding: 24px 16px 90px;
+  }
+  .page-tools {
+    right: 16px;
+    top: 20px;
+  }
+  .page-crumb {
+    display: block;
+    margin-bottom: 20px;
+  }
+  .page-crumb ol,
+  .page-crumb li {
+    gap: 7px;
+  }
+  .page-crumb .crumb-root {
+    display: none;
+  }
+  .page-crumb .crumb-root + li::before {
+    content: none;
+  }
+  .alerts-popover {
+    inset: 94px 16px auto auto;
+    max-height: calc(100dvh - 110px);
+  }
+  .sidebar-reference .detail {
+    top: 0;
+  }
+}
+@media print {
+  .page-tools {
+    display: none;
+  }
+  .workspace-content {
+    padding: 0;
+  }
+}

@@ -1,0 +1,646 @@
+.directory {
+  min-width: 0;
+}
+.heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 28px;
+}
+.heading h1 {
+  font-size: 42px;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -1px;
+}
+.heading .eyebrow {
+  margin: 0 0 8px;
+  color: #fb603f;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  line-height: 1.6;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0 0 24px;
+}
+.metric {
+  display: block;
+  position: relative;
+  min-width: 0;
+  min-height: 124px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-surface);
+  overflow: hidden;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.metrics .metric:hover {
+  transform: translateY(-2px);
+  border-color: #8db8c0;
+  background: #fbfdfd;
+  box-shadow: 0 5px 16px #10283b0d;
+}
+.metrics .metric[aria-pressed="true"] {
+  border-color: var(--teal);
+  box-shadow: inset 0 0 0 1px var(--teal);
+}
+.metrics .metric[data-metric="total"][aria-pressed="true"] {
+  border-color: #91bfd3;
+  box-shadow: inset 0 0 0 1px #91bfd3;
+}
+.metrics .metric[data-metric="total"]:hover {
+  background: #163c58;
+}
+.metricLabel {
+  display: block;
+  position: relative;
+  z-index: 1;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+.metricValue {
+  display: block;
+  position: relative;
+  z-index: 1;
+  margin: 12px 0 0;
+}
+.metricValue strong {
+  display: block;
+  font-size: 36px;
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -1px;
+  font-variant-numeric: tabular-nums;
+}
+.metricValue > span {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.metric > svg {
+  position: absolute;
+  right: -14px;
+  bottom: -12px;
+  width: 100px;
+  height: 100px;
+  opacity: 0.09;
+  pointer-events: none;
+}
+.metric[data-metric="total"] {
+  border-color: #244a67;
+  background: #102f49;
+  color: #fff;
+}
+.metric[data-metric="total"] .metricLabel {
+  color: #b6ccdc;
+}
+.metric[data-metric="total"] .metricValue {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.metric[data-metric="total"] .metricValue strong {
+  font-size: 46px;
+}
+.metric[data-metric="total"] .metricValue > span {
+  margin: 0;
+  color: #c1d2de;
+}
+.metric[data-metric="total"] > svg {
+  right: -14px;
+  bottom: -16px;
+  width: 120px;
+  height: 120px;
+  color: #aac8dc;
+}
+.metric[data-metric="available"] {
+  color: var(--success);
+}
+.metric[data-metric="assigned"] {
+  color: #42639a;
+}
+.metric[data-metric="attention"] {
+  color: var(--warning);
+}
+.toolbar {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) 160px 170px 180px auto;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--muted);
+}
+.search svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.search:focus-within,
+.filter:focus-within {
+  border-color: var(--teal);
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+.search input {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+}
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+.filterLabel {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.filter select {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.filter select:focus-visible {
+  outline: none;
+}
+.results {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.toolbarUtilities {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.viewToggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+.viewToggle button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+}
+.viewToggle button:hover {
+  background: var(--surface-hover);
+  color: var(--teal);
+}
+.viewToggle button[aria-pressed="true"] {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.viewToggle svg {
+  width: 16px;
+  height: 16px;
+}
+.filterSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -8px 0 16px;
+}
+.filterSummary p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.filterSummary button {
+  flex-shrink: 0;
+  padding: 5px 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--teal);
+  font-size: 12px;
+}
+.directory .grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+.directory .grid .card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-surface);
+  overflow: hidden;
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+.directory .grid .card:is(:hover, :focus-visible) {
+  transform: translateY(-4px);
+  border-color: #8db8c0;
+  box-shadow: 0 10px 26px #10283b14;
+}
+.image {
+  position: relative;
+  aspect-ratio: 2 / 1;
+  overflow: hidden;
+  background: #deebf0;
+}
+.image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 280ms ease;
+}
+.card:is(:hover, :focus-visible) .image img {
+  transform: scale(1.035);
+}
+.body {
+  flex: 1;
+  padding: 20px 18px;
+}
+.cardHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.cardHeading h2 {
+  font-size: 21px;
+  font-weight: 750;
+  letter-spacing: -0.4px;
+  line-height: 1.4;
+}
+.directory .card .operation {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid #cce3d7;
+  border-radius: 999px;
+  background: var(--success-bg);
+  color: var(--success);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  box-shadow: 0 2px 8px #10283b08;
+}
+.directory .card .operation::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  margin: 0;
+  border-radius: 50%;
+  background: currentColor;
+}
+.directory .operation[data-operation="On a job"] {
+  background: #e9effb;
+  border-color: #cddbf1;
+  color: #42639a;
+}
+.directory .operation[data-operation="In dry dock"] {
+  background: #edf1f4;
+  border-color: #d2dde5;
+  color: #52677a;
+}
+.location {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.attention {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: var(--success);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.attention > svg {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+  stroke-width: 1.8;
+}
+.attention strong {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.attention[data-attention="red"] {
+  background: var(--danger);
+  color: #fff;
+}
+.attention[data-attention="amber"] {
+  background: var(--warning);
+  color: #fff;
+}
+.cardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 62px;
+  padding: 14px 18px;
+  border-top: 1px solid var(--line);
+  color: var(--teal);
+  font-size: 11px;
+  font-weight: 600;
+}
+.viewDetails {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.viewDetails > span {
+  font-size: 18px;
+  font-weight: 400;
+  transition: transform 180ms ease;
+}
+.card:is(:hover, :focus-visible) .viewDetails > span {
+  transform: translateX(3px);
+}
+.footer {
+  margin-top: 20px;
+  font-size: 12px;
+}
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 56px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  text-align: center;
+}
+.empty > svg {
+  width: 28px;
+  height: 28px;
+  color: var(--muted);
+}
+.empty p {
+  max-width: 400px;
+  font-size: 14px;
+}
+.empty button {
+  margin-top: 8px;
+  color: var(--teal);
+  font-size: 13px;
+}
+.directory .grid.list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.directory .list .card {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) 120px 166px;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 18px;
+}
+.list .image {
+  grid-column: 1;
+  grid-row: 1;
+  width: 84px;
+  height: 66px;
+  aspect-ratio: auto;
+  border-radius: 6px;
+}
+.list .body {
+  grid-column: 2;
+  grid-row: 1;
+  padding: 0;
+}
+.list .cardHeading h2 {
+  font-size: 16px;
+}
+.list .location {
+  margin-top: 3px;
+  font-size: 11px;
+}
+.directory .list .operation {
+  position: static;
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: start;
+}
+.list .cardFooter {
+  grid-column: 4;
+  grid-row: 1;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 10px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
+@media (max-width: 1200px) {
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .toolbar {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .search {
+    grid-column: 1 / -1;
+  }
+  .toolbarUtilities {
+    grid-column: 2;
+    justify-self: end;
+  }
+  .sort {
+    grid-column: 1;
+  }
+  .directory .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+@media (min-width: 601px) and (max-width: 780px) {
+  .directory .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 1000px) {
+  .directory .list .card {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 10px 14px;
+    padding: 14px;
+  }
+  .list .image {
+    align-self: start;
+    width: 64px;
+    height: 56px;
+  }
+  .directory .list .operation {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .list .cardFooter {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    flex-direction: row;
+    align-items: center;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+}
+@media (max-width: 600px) {
+  .heading {
+    margin-bottom: 20px;
+  }
+  .heading h1 {
+    font-size: 36px;
+    letter-spacing: -0.8px;
+  }
+  .heading p {
+    font-size: 13px;
+  }
+  .heading .eyebrow {
+    font-size: 9px;
+    letter-spacing: 1px;
+  }
+  .metrics {
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .metric {
+    min-height: 122px;
+    padding: 14px;
+  }
+  .metricLabel {
+    font-size: 9px;
+    letter-spacing: 0.6px;
+  }
+  .metricValue > span {
+    font-size: 10px;
+  }
+  .metric[data-metric="total"] .metricValue {
+    display: block;
+  }
+  .metric[data-metric="total"] .metricValue strong {
+    font-size: 36px;
+  }
+  .metric[data-metric="total"] .metricValue > span {
+    margin-top: 6px;
+  }
+  .metric > svg {
+    width: 80px;
+    height: 80px;
+  }
+  .metric[data-metric="total"] > svg {
+    width: 96px;
+    height: 96px;
+  }
+  .toolbar {
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .filter {
+    gap: 4px;
+    padding-inline: 9px;
+  }
+  .filterLabel,
+  .filter select {
+    font-size: 11px;
+  }
+  .directory .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .metrics .metric,
+  .directory .grid .card,
+  .image img,
+  .viewDetails > span {
+    transition: none;
+  }
+  .directory .grid .card:is(:hover, :focus-visible),
+  .card:is(:hover, :focus-visible) .image img,
+  .card:is(:hover, :focus-visible) .viewDetails > span {
+    transform: none;
+  }
+  .metrics .metric:hover {
+    transform: none;
+  }
+}

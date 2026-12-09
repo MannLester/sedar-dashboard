@@ -1,10 +1,13 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
+import { ShellIcon } from "@/components/shell-icon";
+import { FleetDirectory } from "@/components/fleet-directory";
+import { VesselOverview } from "@/components/vessel-overview";
 import { saveAttachment, openAttachment } from "@/lib/attachments";
-import { boats, seed, status, label, RecordItem } from "@/lib/mock";
+import { boats, seed, status, label, RecordItem, sampleVesselParticulars, extendSavedFleet } from "@/lib/mock";
 const translations: Record<string, string> = {
   "Fuel on board": "Nakasakay na gasolina",
   "Main engine hours": "Oras ng pangunahing makina",
@@ -92,8 +95,16 @@ export default function Dashboard() {
   const [ready, setReady] = useState(false);
   const [lang, setLang] = useState("en");
   const [large, setLarge] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const workspacePopoverId = useId();
+  const alertsPopoverId = useId();
+  const alertsTitleId = useId();
+  const sidebarToggleRef = useRef<HTMLButtonElement>(null);
+  const sidebarToggleUsed = useRef(false);
+  useEffect(() => {
+    if (sidebarToggleUsed.current) sidebarToggleRef.current?.focus();
+  }, [sidebarCollapsed]);
   const [reminders, setReminders] = useState(true);
-  const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All");
   const [selected, setSelected] = useState<RecordItem | null>(null);
   const [action, setAction] = useState("");
@@ -120,9 +131,10 @@ export default function Dashboard() {
         const raw = localStorage.getItem("sedar-records");
         const parsed = raw ? JSON.parse(raw) : seed();
         if (!Array.isArray(parsed)) throw new Error("Invalid saved records");
-        setRecords(parsed);
+        setRecords(raw ? extendSavedFleet(parsed) : parsed);
         setLang(localStorage.getItem("sedar-language") || "en");
         setLarge(localStorage.getItem("sedar-large") === "true");
+        setSidebarCollapsed(localStorage.getItem("sedar-sidebar-collapsed") === "true");
         setReminders(localStorage.getItem("sedar-reminders") !== "false");
       } catch {
         setRecords(seed());
@@ -137,6 +149,7 @@ export default function Dashboard() {
         localStorage.setItem("sedar-records", JSON.stringify(records));
         localStorage.setItem("sedar-language", lang);
         localStorage.setItem("sedar-large", String(large));
+        localStorage.setItem("sedar-sidebar-collapsed", String(sidebarCollapsed));
         localStorage.setItem("sedar-reminders", String(reminders));
         document.documentElement.lang = lang;
       } catch {
@@ -148,11 +161,10 @@ export default function Dashboard() {
           ),
         );
       }
-  }, [records, ready, lang, large, reminders]);
+  }, [records, ready, lang, large, reminders, sidebarCollapsed]);
   useEffect(() => {
     queueMicrotask(() => {
       setFilter("All");
-      setQuery("");
       setSelected(null);
     });
   }, [path]);
@@ -434,14 +446,14 @@ export default function Dashboard() {
     </div>
   );
   const nav = [
-    ["◫", "Dashboard", "/"],
-    ["⚓", "Fleet", "/boats"],
-    ["▤", "All documents", "/documents"],
-    ["♙", "Crew", "/crew"],
-    ["▱", "Inventory", "/inventory"],
-    ["⚒", "Maintenance", "/maintenance"],
-    ["▥", "Reports", "/reports"],
-    ["\u2630", "Menu", "/menu"],
+    ["overview", "Dashboard", "/"],
+    ["fleet", "Fleet", "/boats"],
+    ["documents", "All documents", "/documents"],
+    ["crew", "Crew", "/crew"],
+    ["inventory", "Inventory", "/inventory"],
+    ["maintenance", "Maintenance", "/maintenance"],
+    ["reports", "Reports", "/reports"],
+    ["menu", "Menu", "/menu"],
   ];
   const isKnown =
     page === "home" ||
@@ -450,11 +462,6 @@ export default function Dashboard() {
     page === "menu";
   const list = records
     .filter((r) => r.boat === boat && r.section === section)
-    .filter(
-      (r) =>
-        !query ||
-        `${r.name} ${r.detail}`.toLowerCase().includes(query.toLowerCase()),
-    )
     .filter(
       (r) =>
         filter === "All" ||
@@ -471,28 +478,78 @@ export default function Dashboard() {
         { red: 0, amber: 1, green: 2 }[status(b)],
     );
   return (
-    <div className={large ? "app large" : "app"}>
-      <aside className="sidebar">
-        <Link href="/" className="brand">
-          <span>&#9875;</span>
-          <div>
-            SEDAR<small>Tug Services · Batangas</small>
-          </div>
-        </Link>
-        <nav>
+    <div className={`app sidebar-reference${large ? " large" : ""}${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
+      <a className="skip-link" href="#main-content">
+        {msg("Skip to content", "Lumaktaw sa nilalaman")}
+      </a>
+      <aside className="sidebar" aria-label={msg("Fleet operations sidebar", "Sidebar ng operasyon")}>
+        <div className="sidebar-brand-block">
+          {sidebarCollapsed ? (
+            <button
+              type="button"
+              ref={sidebarToggleRef}
+              className="sidebar-brand-expand"
+              disabled={!ready}
+              aria-label={msg("Expand sidebar", "Palawakin ang sidebar")}
+              aria-expanded={false}
+              onClick={() => {
+                sidebarToggleUsed.current = true;
+                setSidebarCollapsed(false);
+              }}
+              title={msg("Expand sidebar", "Palawakin ang sidebar")}
+            >
+              <Image src="/images/sedar-logo.png" alt="" width={48} height={36} />
+            </button>
+          ) : (
+            <Link href="/" className="sidebar-brand-link" aria-label="SEDAR">
+              <Image src="/images/sedar-logo.png" alt="" width={48} height={36} />
+              <strong>SEDAR</strong>
+            </Link>
+          )}
+          <button
+            type="button"
+            ref={sidebarCollapsed ? undefined : sidebarToggleRef}
+            className="sidebar-collapse-toggle"
+            disabled={!ready}
+            aria-label={msg("Collapse sidebar", "Paliitin ang sidebar")}
+            aria-expanded={!sidebarCollapsed}
+            onClick={() => {
+              sidebarToggleUsed.current = true;
+              setSidebarCollapsed(true);
+            }}
+          >
+            <ShellIcon name="panel" />
+          </button>
+        </div>
+        <nav aria-label={msg("Main navigation", "Pangunahing nabigasyon")}>
           {nav.map(([icon, name, url], i) => (
             <div key={url}>
-              <Link
+              {i === 0 && <p className="nav-label">{msg("Overview", "Pangkalahatan")}</p>}
+              {i === 1 && <p className="nav-label fleet-group-heading">{t("Fleet")}</p>}
+              {i === 2 && <p className="nav-label">{msg("Records & resources", "Mga tala at suplay")}</p>}
+              {i === 6 && <p className="nav-label">{msg("Insights", "Mga ulat")}</p>}
+              {i === 7 && <p className="nav-label">{msg("Workspace", "Workspace")}</p>}
+              {(i !== 1 || sidebarCollapsed) && <Link
                 className={path === url ? "active" : ""}
                 aria-current={path === url ? "page" : undefined}
                 href={url}
+                aria-label={t(name)}
+                title={sidebarCollapsed ? t(name) : undefined}
               >
-                <span>{icon}</span>
-                {t(name)}
-              </Link>
+                <span><ShellIcon name={icon} /></span>
+                <span className="sidebar-link-label">{t(name)}</span>
+              </Link>}
               {i === 1 && (
-                <div className="fleet-nav">
-                  {boats.map((b) => (
+                <div className="fleet-nav" aria-label={msg("Vessel shortcuts", "Mga shortcut ng bangka")}>
+                  {boats.map((b) => {
+                    const tasks = boatIssues(b);
+                    const vesselStatus = tasks.some((r) => status(r) === "red")
+                      ? "red"
+                      : tasks.length ? "amber" : "green";
+                    const taskLabel = tasks.length
+                      ? `${tasks.length} ${msg("outstanding tasks", "natitirang gawain")}${vesselStatus === "red" ? msg(" · Includes expired items", " · May mga pasong tala") : ""}`
+                      : t("All good");
+                    return (
                     <Link
                       href={`/boats/${b}`}
                       key={b}
@@ -501,83 +558,88 @@ export default function Dashboard() {
                         boat === b ? (section ? "location" : "page") : undefined
                       }
                     >
-                      Sedar {b}
-                      <span
-                        className={
-                          "mini " +
-                          (boatIssues(b).some((r) => status(r) === "red")
-                            ? "red"
-                            : boatIssues(b).length
-                              ? "amber"
-                              : "green")
-                        }
-                      >
-                        {boatIssues(b).length
-                          ? `${boatIssues(b).length} ${msg("to do", "gagawin")}`
-                          : t("All good")}
+                      <span className="fleet-vessel-name">
+                        <ShellIcon name="fleet" />
+                        <span>Sedar {b}</span>
                       </span>
+                      <span
+                        className="fleet-status-dot"
+                        data-status={vesselStatus}
+                        aria-hidden="true"
+                      />
+                      <span className="sr-only">{taskLabel}</span>
+                      <span className="fleet-tooltip" aria-hidden="true">{taskLabel}</span>
                     </Link>
-                  ))}
+                    );
+                  })}
+                  <Link
+                    className={`fleet-view-all${path === "/boats" ? " active" : ""}`}
+                    href="/boats"
+                    aria-current={path === "/boats" ? "page" : undefined}
+                  >
+                    <span>{msg("View all vessels", "Lahat ng bangka")} ({boats.length})</span>
+                    <span aria-hidden="true">→</span>
+                  </Link>
                 </div>
               )}
             </div>
           ))}
         </nav>
-        <div className="profile">
-          <span className="avatar">OP</span>
-          <div>
-            Operations<small>Office</small>
+        <div className="sidebar-footer-wrapper">
+          <button
+            type="button"
+            className="sidebar-workspace-trigger"
+            popoverTarget={workspacePopoverId}
+            aria-label={msg("Workspace options", "Mga opsyon ng workspace")}
+            title={sidebarCollapsed ? msg("Workspace options", "Mga opsyon ng workspace") : undefined}
+          >
+            <span className="sidebar-footer-avatar" aria-hidden="true">S</span>
+            <span className="sidebar-footer-copy">
+              <strong>SEDAR</strong>
+              <small>{msg("Fleet Operations ERP", "ERP ng Operasyon")}</small>
+            </span>
+            <ShellIcon name="chevron" />
+          </button>
+          <div id={workspacePopoverId} className="workspace-popover" popover="auto" aria-label={msg("Workspace options", "Mga opsyon ng workspace")}>
+            <p>{msg("Your workspace", "Iyong workspace")}</p>
+            <Link href="/menu" onClick={() => document.getElementById(workspacePopoverId)?.hidePopover()}>{msg("Preferences", "Mga kagustuhan")}</Link>
+            <Link href="/todo" onClick={() => document.getElementById(workspacePopoverId)?.hidePopover()}>{t("To do")} <span>{issues.length}</span></Link>
           </div>
         </div>
       </aside>
       <div className="workspace">
-        <header>
-          <div className="crumb">
-            {boat ? (
-              <>
-                <Link href="/boats">{t("Boats")}</Link>
-                <span> / </span>
-                <Link href={`/boats/${boat}`}>Sedar {boat}</Link>
-                {section && " / " + t(title(section))}
-              </>
-            ) : (
-              <strong>{t(page === "home" ? "Dashboard" : title(page))}</strong>
-            )}
-          </div>
-          <div className="mobile-brand">&#9875; SEDAR</div>
-          <div className="header-actions">
-            <label className="search">
-              <span>&#8250;</span>
-              <input
-                aria-label={t("Search boats, people or documents")}
-                placeholder={t("Search boats, people or documents")}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </label>
-            <div className="language">
-              <button
-                className={lang === "en" ? "chosen" : ""}
-                onClick={() => setLang("en")}
-              >
-                EN<span>GLISH</span>
-              </button>
-              <button
-                className={lang === "fil" ? "chosen" : ""}
-                onClick={() => setLang("fil")}
-              >
-                FIL<span>IPINO</span>
-              </button>
-            </div>
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className={`workspace-content${page === "boats" && !boat ? " fleet-page" : ""}`}
+        >
+          <div className={page === "boats" ? "page-context-row" : undefined}>
+          {page === "boats" && <nav className="crumb page-crumb" aria-label={msg("Breadcrumb", "Breadcrumb")}>
+            <ol>
+              <li className="crumb-root">
+                <Link href="/">{msg("Workspace", "Workspace")}</Link>
+              </li>
+                {boat > 0 ? <>
+                  <li><Link href="/boats">{t("Fleet")}</Link></li>
+                  <li>
+                    {section ? <Link href={`/boats/${boat}`}>Sedar {boat}</Link> : <span aria-current="page">Sedar {boat}</span>}
+                  </li>
+                  {section && <li><span aria-current="page">{t(title(section))}</span></li>}
+                </> : <li><span aria-current="page">{t("Fleet")}</span></li>}
+            </ol>
+          </nav>}
+          <div className="page-tools">
             <button
-              className="alert-link"
-              popoverTarget="alerts-popover"
+              className="alert-link alert-icon"
+              popoverTarget={alertsPopoverId}
+              aria-label={`${msg("Alerts", "Mga abiso")} ${issues.length}`}
+              title={msg("Alerts", "Mga abiso")}
               type="button"
             >
               <svg
                 aria-hidden="true"
-                width="18"
-                height="18"
+                width="23"
+                height="23"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -588,17 +650,18 @@ export default function Dashboard() {
                 <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
                 <path d="M10 21h4" />
               </svg>
-              {msg("Alerts", "Mga abiso")} <b>{issues.length}</b>
+              {issues.length > 0 && <b aria-hidden="true">{issues.length}</b>}
             </button>
             <section
-              id="alerts-popover"
+              id={alertsPopoverId}
+              className="alerts-popover"
               popover="auto"
               role="dialog"
-              aria-labelledby="alerts-title"
+              aria-labelledby={alertsTitleId}
             >
               <div className="alerts-heading">
                 <div>
-                  <h2 id="alerts-title">{msg("Alerts", "Mga abiso")}</h2>
+                  <h2 id={alertsTitleId}>{msg("Alerts", "Mga abiso")}</h2>
                   <p>
                     {issues.length
                       ? msg(
@@ -615,7 +678,7 @@ export default function Dashboard() {
                   className="close"
                   aria-label={msg("Close alerts", "Isara ang mga abiso")}
                   onClick={() =>
-                    document.getElementById("alerts-popover")?.hidePopover()
+                    document.getElementById(alertsPopoverId)?.hidePopover()
                   }
                 >
                   &#215;
@@ -629,7 +692,7 @@ export default function Dashboard() {
                       key={r.id}
                       onClick={() => {
                         document
-                          .getElementById("alerts-popover")
+                          .getElementById(alertsPopoverId)
                           ?.hidePopover();
                         open(r);
                       }}
@@ -665,17 +728,15 @@ export default function Dashboard() {
                 className="alerts-footer"
                 href="/todo"
                 onClick={() => {
-                  document.getElementById("alerts-popover")?.hidePopover();
+                  document.getElementById(alertsPopoverId)?.hidePopover();
                   setFilter("All");
-                  setQuery("");
                 }}
               >
                 {msg("View all tasks", "Tingnan ang lahat ng gawain")}
               </Link>
             </section>
           </div>
-        </header>
-        <main>
+          </div>
           {notice && (
             <div role="status" className="notice">
               {notice}
@@ -706,7 +767,14 @@ export default function Dashboard() {
                   </Link>
                 </div>
               ) : null}
-              {(page === "home" || (page === "boats" && !boat)) && (
+              {page === "boats" && !boat && (
+                <FleetDirectory
+                  records={records}
+                  lang={lang}
+                  t={t}
+                />
+              )}
+              {page === "home" && (
                 <>
                   <div className="page-heading">
                     <div>
@@ -736,25 +804,9 @@ export default function Dashboard() {
                       </span>
                     </div>
                   </div>
-                  <div
-                    className={
-                      page === "home" ? "dashboard-columns" : undefined
-                    }
-                  >
-                    <div
-                      className={
-                        page === "boats" ? "boat-grid" : "boat-list panel"
-                      }
-                    >
-                      {boats
-                        .filter(
-                          (b) =>
-                            !query ||
-                            `Sedar ${b}`
-                              .toLowerCase()
-                              .includes(query.toLowerCase()),
-                        )
-                        .map((b) => (
+                  <div className="dashboard-columns">
+                    <div className="boat-list panel">
+                      {boats.map((b) => (
                           <Link
                             className="boat-row"
                             href={`/boats/${b}`}
@@ -837,9 +889,10 @@ export default function Dashboard() {
               )}
               {boat > 0 && boats.includes(boat) && (
                 <>
-                  <div
-                    className={"boat-hero panel " + (section ? "compact" : "")}
-                  >
+                  {!section ? (
+                    <VesselOverview boat={boat} records={records} lang={lang} t={t} />
+                  ) : (
+                  <div className="boat-hero panel compact">
                     {art(boat, true)}
                     <div className="vessel-info">
                       <p className="eyebrow">
@@ -851,16 +904,16 @@ export default function Dashboard() {
                           {t("Available")} · Batangas Port
                         </span>
                       </h1>
-                      <p>Harbor tug · Twin Z-drive</p>
+                      <p>{sampleVesselParticulars.type} · Twin Z-drive</p>
                       <div className="specs">
                         {[
                           ["Official no.", "PH-000451"],
                           ["Call sign", "DUA-451"],
-                          ["Year built", "2008"],
+                          ["Year built", sampleVesselParticulars.yearBuilt],
                           ["Home port", "Batangas"],
                           ["Gross tonnage", "198 GT"],
                           ["Length overall", "30.5 m"],
-                          ["Main engines", "2 · 1,600 HP"],
+                          ["Main engines", sampleVesselParticulars.mainEngines],
                           ["Bollard pull", "30 t"],
                         ].map(([k, v]) => (
                           <div key={k}>
@@ -870,91 +923,7 @@ export default function Dashboard() {
                         ))}
                       </div>
                     </div>
-                    {!section && (
-                      <div className="vessel-metrics">
-                        <small>{t("Fuel on board")}</small>
-                        <h2>
-                          {records
-                            .find(
-                              (r) =>
-                                r.boat === boat && r.name === "Diesel fuel",
-                            )
-                            ?.quantity?.toLocaleString()}{" "}
-                          L
-                        </h2>
-                        <progress
-                          max={12000}
-                          value={
-                            records.find(
-                              (r) =>
-                                r.boat === boat && r.name === "Diesel fuel",
-                            )?.quantity
-                          }
-                        />
-                        <small>{t("Main engine hours")}</small>
-                        <h2>
-                          {records
-                            .find(
-                              (r) =>
-                                r.boat === boat &&
-                                r.name === "Port main engine",
-                            )
-                            ?.hours?.toLocaleString()}{" "}
-                          h
-                        </h2>
-                        <small>{t("Crew on board")}</small>
-                        <h2>
-                          {
-                            records.filter(
-                              (r) => r.boat === boat && r.section === "crew",
-                            ).length
-                          }{" "}
-                          assigned
-                        </h2>
-                      </div>
-                    )}
                   </div>
-                  {!section && (
-                    <div className="mobile-boat-summary">
-                      <div className="mobile-metric-grid">
-                        <div className="panel">
-                          <small>{t("Fuel on board")}</small>
-                          <h2>
-                            {records
-                              .find(
-                                (r) =>
-                                  r.boat === boat && r.name === "Diesel fuel",
-                              )
-                              ?.quantity?.toLocaleString()}{" "}
-                            L
-                          </h2>
-                        </div>
-                        <div className="panel">
-                          <small>{t("Main engine hours")}</small>
-                          <h2>
-                            {records
-                              .find(
-                                (r) =>
-                                  r.boat === boat &&
-                                  r.name === "Port main engine",
-                              )
-                              ?.hours?.toLocaleString()}{" "}
-                            h
-                          </h2>
-                        </div>
-                      </div>
-                      <details className="panel">
-                        <summary>
-                          {msg("Boat details", "Mga detalye ng bangka")}
-                        </summary>
-                        <p>
-                          Official no. PH-000451 ? Call sign DUA-451
-                          <br />
-                          Built 2008 ? 198 GT ? 30.5 m<br />2 x 1,600 HP ?
-                          Bollard pull 30 t
-                        </p>
-                      </details>
-                    </div>
                   )}
                   <div className="section-cards">
                     {sections.map((s, i) => (
@@ -1492,9 +1461,35 @@ export default function Dashboard() {
                     <p>Office · Sedar Tug Services</p>
                     {nav.slice(2).map(([i, n, u]) => (
                       <Link key={u} href={u}>
-                        {i} {t(n)} <span>&#8250;</span>
+                        <span className="menu-link-label"><ShellIcon name={i} /> {t(n)}</span><span>&#8250;</span>
                       </Link>
                     ))}
+                    <section className="settings-section" aria-labelledby="settings-title">
+                      <h2 id="settings-title">{msg("Settings", "Mga setting")}</h2>
+                      <div className="settings-language-row">
+                        <div>
+                          <strong>{msg("Language", "Wika")}</strong>
+                          <small>{msg("Choose your preferred language.", "Piliin ang iyong gustong wika.")}</small>
+                        </div>
+                        <div className="language settings-language" role="group" aria-label={msg("Language", "Wika")}>
+                          <button
+                            type="button"
+                            aria-pressed={lang === "en"}
+                            className={lang === "en" ? "chosen" : ""}
+                            onClick={() => setLang("en")}
+                          >
+                            ENGLISH
+                          </button>
+                          <button
+                            type="button"
+                            aria-pressed={lang === "fil"}
+                            className={lang === "fil" ? "chosen" : ""}
+                            onClick={() => setLang("fil")}
+                          >
+                            FILIPINO
+                          </button>
+                        </div>
+                      </div>
                     <button onClick={() => setLarge(!large)}>
                       {t("Text size")}{" "}
                       <strong>{t(large ? "Large" : "Standard")}</strong>
@@ -1503,32 +1498,13 @@ export default function Dashboard() {
                       {t("Reminders")}{" "}
                       <strong>{t(reminders ? "On" : "Off")}</strong>
                     </button>
+                    </section>
                     <Link href="/help">
                       {t("Help")} <span>&#8250;</span>
                     </Link>
                     <Link href="/sign-out">{t("Sign out")}</Link>
                   </div>
                 </>
-              )}
-              {query && page !== "boats" && (
-                <div className="panel search-results">
-                  <h2>{msg("Search results", "Mga resulta")}</h2>
-                  {records
-                    .filter((r) =>
-                      r.name.toLowerCase().includes(query.toLowerCase()),
-                    )
-                    .slice(0, 12)
-                    .map((r) => (
-                      <button
-                        className="task"
-                        key={r.id}
-                        onClick={() => open(r)}
-                      >
-                        <strong>{r.name}</strong>
-                        <span>Sedar {r.boat}</span>
-                      </button>
-                    ))}
-                </div>
               )}
             </>
           )}
@@ -1537,20 +1513,21 @@ export default function Dashboard() {
           SEDAR <span>&#8250;</span> Tug Services, Batangas
         </footer>
       </div>
-      <nav className="bottom-nav">
+      <nav className="bottom-nav" aria-label={msg("Mobile navigation", "Nabigasyon sa mobile")}>
         {[
-          ["◫", "Home", "/"],
-          ["⚓", "Boats", "/boats"],
-          ["☷", "To do", "/todo"],
-          ["☰", "Menu", "/menu"],
+          ["overview", "Home", "/"],
+          ["fleet", "Boats", "/boats"],
+          ["tasks", "To do", "/todo"],
+          ["menu", "Menu", "/menu"],
         ].map(([i, n, u]) => (
           <Link
             className={path === u || (u === "/boats" && boat) ? "active" : ""}
+            aria-current={path === u ? "page" : u === "/boats" && boat ? "location" : undefined}
             href={u}
             key={u}
           >
             <span>
-              {i}
+              <ShellIcon name={i} />
               {n === "To do" && <b>{issues.length}</b>}
             </span>
             {t(n)}

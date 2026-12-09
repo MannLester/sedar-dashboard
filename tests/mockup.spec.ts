@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { seed, status, label } from "../src/lib/mock";
+import { boats, seed, status, label, extendSavedFleet } from "../src/lib/mock";
 test("coherent sample data and warning boundaries", () => {
   const records = seed();
   expect(records.filter((r) => status(r) !== "green")).toHaveLength(10);
@@ -16,6 +16,19 @@ test("coherent sample data and warning boundaries", () => {
   expect(status({ ...r, days: 30 })).toBe("amber");
   expect(status({ ...r, days: 31 })).toBe("green");
   expect(label({ ...r, days: undefined })).toBe("No expiry");
+});
+test("nine-vessel fleet extends saved data without overwriting or duplicating records", () => {
+  expect(boats).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  const saved = seed().filter((r) => ![5, 8, 9].includes(r.boat));
+  saved[0].days = 1200;
+  const extended = extendSavedFleet(saved);
+  expect(extended[0]).toBe(saved[0]);
+  expect(extended[0].days).toBe(1200);
+  for (const boat of [5, 8, 9]) {
+    expect(extended.filter((r) => r.boat === boat)).toHaveLength(67);
+  }
+  expect(extendSavedFleet(extended)).toBe(extended);
+  expect(extended.every((r) => !r.name.includes("undefined"))).toBe(true);
 });
 test("certificate renewal archives old copy and persists", async ({ page }) => {
   await page.goto("/boats/1/documents");
@@ -114,11 +127,13 @@ test("mobile navigation, translation, coming soon and keyboard dialog", async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/boats");
-  await expect(page.locator(".boat-grid .boat-row")).toHaveCount(6);
+  await expect(page.locator(".boat-grid .boat-row")).toHaveCount(9);
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(390);
+  await page.goto("/menu");
   await page.locator(".language button").last().click();
+  await page.goto("/boats");
   await expect(
-    page.getByRole("heading", { name: "Lahat ng bangka" }),
+    page.getByRole("heading", { name: "Mga bangka", exact: true }),
   ).toBeVisible();
   await page.goto("/reports");
   await expect(page.getByRole("heading", { name: "Malapit na" })).toBeVisible();
@@ -211,5 +226,5 @@ test("sidebar highlights the boat across sections and browser navigation", async
   await expect(seven).toHaveClass("active");
   await fleet.click();
   await expect(fleet).toHaveAttribute("aria-current", "page");
-  await expect(sidebar.locator(".fleet-nav .active")).toHaveCount(0);
+  await expect(sidebar.locator(".fleet-nav .active:not(.fleet-view-all)")).toHaveCount(0);
 });

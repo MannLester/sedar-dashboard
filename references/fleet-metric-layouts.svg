@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1570" viewBox="0 0 1600 1570">
+  <defs>
+    <style>
+      text{font-family:"Segoe UI",Arial,sans-serif;fill:#203344}
+      .muted{fill:#607384}.teal{fill:#087f89}.white{fill:#fff}
+      .small{font-size:12px}.body{font-size:14px}.bold{font-weight:600}
+      .eyebrow{fill:#fb603f;font-size:10px;font-weight:700;letter-spacing:1.5px}
+      .metric-label{font-size:11px;letter-spacing:1px;font-weight:600;fill:#607384}
+      .number{font-size:36px;font-weight:750;letter-spacing:-1px}
+      .control{fill:#fff;stroke:#dce4ea}
+    </style>
+    <symbol id="ship" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15l8 6 8-6-8-3zM6 14V7h12v7M9 7V3h6v4M2 21c2-2 3 2 5 0s3 2 5 0 3 2 5 0 3 2 5 0"/></g>
+    </symbol>
+    <symbol id="check" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></g>
+    </symbol>
+    <symbol id="activity" viewBox="0 0 24 24">
+      <path d="M3 12h4l3-8 4 16 3-8h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="attention" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 10 18H2Z M12 9v5 M12 17h.01"/></g>
+    </symbol>
+    <symbol id="bell" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></g>
+    </symbol>
+    <symbol id="context" viewBox="0 0 1440 138">
+      <text x="0" y="20" class="small muted">Workspace</text><text x="77" y="20" class="small muted">/</text><text x="94" y="20" class="small bold">Fleet</text>
+      <use href="#bell" x="1401" y="1" width="23" height="23" color="#29475c"/>
+      <rect x="1415" y="-4" width="23" height="18" rx="9" fill="#c8443c"/><text x="1420" y="9" font-size="10" class="white bold">10</text>
+      <text x="0" y="62" class="eyebrow">FLEET OPERATIONS · VESSEL DIRECTORY</text>
+      <text x="0" y="111" font-size="40" font-weight="750" letter-spacing="-1">Fleet</text>
+    </symbol>
+    <symbol id="toolbar" viewBox="0 0 1440 44">
+      <rect x=".5" y=".5" width="629" height="43" rx="6" class="control"/><circle cx="23" cy="21" r="6" fill="none" stroke="#607384" stroke-width="1.5"/><path d="m27 26 4 4" stroke="#607384" stroke-width="1.5"/>
+      <text x="45" y="28" class="small muted">Search vessels by name…</text>
+      <rect x="642" y=".5" width="365" height="43" rx="6" class="control"/><text x="657" y="28" class="small">All operational statuses</text><path d="m979 19 4 4 4-4" fill="none" stroke="#607384" stroke-width="1.5"/>
+      <rect x="1019" y=".5" width="335" height="43" rx="6" class="control"/><text x="1034" y="28" class="small">All attention levels</text><path d="m1327 19 4 4 4-4" fill="none" stroke="#607384" stroke-width="1.5"/>
+      <text x="1383" y="28" class="small muted">6 results</text>
+    </symbol>
+  </defs>
+  <rect width="1600" height="1570" fill="#e8eef3"/>
+  <text x="40" y="54" font-size="28" font-weight="700">Fleet / Metric row concepts</text>
+  <text x="40" y="83" class="body muted">Inspired by your reference: clear labels, prominent numbers, restrained icons. Adapted to SEDAR’s light workspace.</text>
+
+  <!-- A: four equal cards -->
+  <text x="40" y="135" font-size="19" font-weight="700">01 / Balanced cards</text>
+  <text x="40" y="159" class="small muted">Four equal cards. Familiar ERP structure, consistent spacing, and an understated operational feel.</text>
+  <rect x="40" y="179" width="1520" height="365" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <use href="#context" x="80" y="202" width="1440" height="138"/>
+  <g transform="translate(80 338)">
+    <g class="control"><rect x=".5" y=".5" width="347" height="119" rx="9"/><rect x="364.5" y=".5" width="347" height="119" rx="9"/><rect x="728.5" y=".5" width="347" height="119" rx="9"/><rect x="1092.5" y=".5" width="347" height="119" rx="9"/></g>
+    <text x="20" y="29" class="metric-label">TOTAL VESSELS</text>
+    <text x="20" y="79" class="number">6</text><text x="20" y="102" class="small muted">Across the fleet</text>
+    <use href="#ship" x="303" y="20" width="22" height="22" color="#7f99aa"/>
+    <text x="384" y="29" class="metric-label">AVAILABLE</text><text x="384" y="79" class="number" style="fill:#276c51">3</text><text x="384" y="102" class="small muted">Currently available</text>
+    <use href="#check" x="667" y="20" width="22" height="22" color="#8cb7a6"/>
+    <text x="748" y="29" class="metric-label">ON A JOB</text><text x="748" y="79" class="number" style="fill:#42639a">2</text><text x="748" y="102" class="small muted">Currently assigned</text>
+    <use href="#activity" x="1031" y="20" width="22" height="22" color="#8ba3c1"/>
+    <text x="1112" y="29" class="metric-label">NEED ATTENTION</text><text x="1112" y="79" class="number" style="fill:#875717">3</text><text x="1112" y="102" class="small muted">Vessels with outstanding items</text>
+    <use href="#attention" x="1395" y="20" width="22" height="22" color="#c2a36e"/>
+  </g>
+  <use href="#toolbar" x="80" y="480" width="1440" height="44"/>
+
+  <!-- B: featured navy total -->
+  <text x="40" y="600" font-size="19" font-weight="700">02 / Featured fleet total</text>
+  <rect x="302" y="580" width="116" height="25" rx="12" fill="#dcefeb"/><text x="315" y="597" font-size="11" class="teal bold">RECOMMENDED</text>
+  <text x="40" y="624" class="small muted">A wider navy total card anchors the page. Three quieter white cards carry the operational details.</text>
+  <rect x="40" y="644" width="1520" height="365" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <use href="#context" x="80" y="667" width="1440" height="138"/>
+  <g transform="translate(80 803)">
+    <rect x=".5" y=".5" width="479" height="119" rx="9" fill="#102f49" stroke="#244a67"/>
+    <text x="20" y="29" font-size="11" font-weight="600" letter-spacing="1" fill="#a8c0d1">TOTAL VESSELS</text>
+    <text x="20" y="85" font-size="46" font-weight="750" letter-spacing="-1" class="white">6</text>
+    <text x="66" y="83" class="small" fill="#b8cbd9">Across the fleet</text>
+    <use href="#ship" x="374" y="32" width="91" height="91" color="#aac8dc" opacity=".12"/>
+    <g class="control"><rect x="496.5" y=".5" width="303" height="119" rx="9"/><rect x="816.5" y=".5" width="303" height="119" rx="9"/><rect x="1136.5" y=".5" width="303" height="119" rx="9"/></g>
+    <text x="516" y="29" class="metric-label">AVAILABLE</text><text x="516" y="80" class="number" style="fill:#276c51">3</text><text x="516" y="103" class="small muted">Currently available</text>
+    <use href="#check" x="741" y="61" width="43" height="43" color="#276c51" opacity=".12"/>
+    <text x="836" y="29" class="metric-label">ON A JOB</text><text x="836" y="80" class="number" style="fill:#42639a">2</text><text x="836" y="103" class="small muted">Currently assigned</text>
+    <use href="#activity" x="1061" y="61" width="43" height="43" color="#42639a" opacity=".12"/>
+    <text x="1156" y="29" class="metric-label">NEED ATTENTION</text><text x="1156" y="80" class="number" style="fill:#875717">3</text><text x="1156" y="103" class="small muted">Vessels with outstanding items</text>
+    <use href="#attention" x="1381" y="61" width="43" height="43" color="#875717" opacity=".12"/>
+  </g>
+  <use href="#toolbar" x="80" y="945" width="1440" height="44"/>
+
+  <!-- C: one continuous strip -->
+  <text x="40" y="1065" font-size="19" font-weight="700">03 / Integrated summary strip</text>
+  <text x="40" y="1089" class="small muted">The most compact option. A single surface with dividers keeps the focus on the vessel cards below.</text>
+  <rect x="40" y="1109" width="1520" height="325" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <use href="#context" x="80" y="1132" width="1440" height="138"/>
+  <g transform="translate(80 1268)">
+    <rect x=".5" y=".5" width="1439" height="79" rx="8" class="control"/>
+    <path d="M360 17V63M720 17V63M1080 17V63" stroke="#dce4ea"/>
+    <use href="#ship" x="22" y="27" width="24" height="24" color="#7f99aa"/><text x="63" y="32" class="metric-label">TOTAL VESSELS</text><text x="63" y="61" font-size="25" class="bold">6</text>
+    <use href="#check" x="382" y="27" width="24" height="24" color="#72a88f"/><text x="423" y="32" class="metric-label">AVAILABLE</text><text x="423" y="61" font-size="25" class="bold" style="fill:#276c51">3</text>
+    <use href="#activity" x="742" y="27" width="24" height="24" color="#7f9dba"/><text x="783" y="32" class="metric-label">ON A JOB</text><text x="783" y="61" font-size="25" class="bold" style="fill:#42639a">2</text>
+    <use href="#attention" x="1102" y="27" width="24" height="24" color="#b89b6d"/><text x="1143" y="32" class="metric-label">NEED ATTENTION</text><text x="1143" y="61" font-size="25" class="bold" style="fill:#875717">3</text>
+  </g>
+  <use href="#toolbar" x="80" y="1370" width="1440" height="44"/>
+
+  <text x="40" y="1480" class="body bold">My pick: Option 2 for stronger hierarchy; Option 3 if you prefer a denser ERP layout.</text>
+  <text x="40" y="1507" class="small muted">These replace the two small summary indicators—not the search, filters, or vessel cards. Mobile would use a 2 × 2 metric grid.</text>
+  <text x="40" y="1532" class="small muted">Attention overlaps operational status. Counts use current sample data; “Available” and “On a job” do not include the one vessel in dry dock.</text>
+  <text x="40" y="1554" class="small muted">Mockups only · No application changes</text>
+</svg>

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="930" viewBox="0 0 1000 930">
+  <defs>
+    <style>
+      text{font-family:"Segoe UI",Arial,sans-serif;fill:#203344}
+      .muted{fill:#607384}.teal{fill:#087f89}.bold{font-weight:600}
+      .label{font-size:11px;font-weight:600;letter-spacing:1px;fill:#7a8c9b}
+    </style>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#c9e3ef"/><stop offset="1" stop-color="#ecf4f7"/></linearGradient>
+    <linearGradient id="water" x2="0" y2="1"><stop stop-color="#7eacbf"/><stop offset="1" stop-color="#bed6df"/></linearGradient>
+    <clipPath id="image-clip"><path d="M204 151H796Q809 151 809 164V461H191V164Q191 151 204 151Z"/></clipPath>
+  </defs>
+  <rect width="1000" height="930" fill="#e8eef3"/>
+  <text x="40" y="54" font-size="28" font-weight="700">Option 1 / Refined attention placement</text>
+  <text x="40" y="83" font-size="14" class="muted">Remove the isolated status line. Pair the attention count with the footer action.</text>
+  <rect x="190" y="150" width="620" height="601" rx="14" fill="#fff" stroke="#cfdce5"/>
+  <g clip-path="url(#image-clip)">
+    <rect x="190" y="150" width="620" height="311" fill="url(#sky)"/>
+    <circle cx="704" cy="215" r="32" fill="#fff" opacity=".65"/>
+    <path d="M190 329 244 321 291 329 338 313 385 327 443 321 494 330 552 322 614 329 670 318 723 329 810 321V461H190Z" fill="url(#water)"/>
+    <path d="M190 393Q267 379 345 393T500 393T655 393T810 393M190 433Q267 419 345 433T500 433T655 433T810 433" stroke="#e5f0f4" fill="none" opacity=".65"/>
+    <path d="M270 350H736L686 411H327Z" fill="#193d54"/><path d="M287 360H728L718 372H298Z" fill="#d59572"/>
+    <rect x="388" y="278" width="220" height="72" rx="5" fill="#f6fafb"/>
+    <path d="M424 278V232H540L568 278Z" fill="#fff"/>
+    <path d="M442 248H464V267H442Z M473 248H495V267H473Z M504 248H527L548 267H504Z M406 295H438V321H406Z M453 295H485V321H453Z M499 295H531V321H499Z" fill="#527f94"/>
+    <path d="M488 232V184M473 198H514" stroke="#365e75" stroke-width="3"/>
+    <rect x="570" y="251" width="21" height="27" fill="#c88058"/>
+    <rect x="317" y="322" width="50" height="28" rx="4" fill="#4e7b8e"/>
+    <g fill="#112d40"><circle cx="354" cy="377" r="13"/><circle cx="417" cy="377" r="13"/><circle cx="586" cy="377" r="13"/><circle cx="661" cy="377" r="13"/></g>
+  </g>
+  <rect x="659" y="171" width="130" height="33" rx="16" fill="#e5f3ed" stroke="#cce3d7"/>
+  <circle cx="676" cy="188" r="3.5" fill="#398260"/><text x="689" y="193" font-size="12" font-weight="600" fill="#276c51">AVAILABLE</text>
+  <text x="220" y="511" font-size="30" font-weight="750" letter-spacing="-.7">M/TUG Sedar 1</text>
+  <text x="220" y="541" font-size="14" class="muted">Batangas Port</text>
+  <path d="M220 568H780" stroke="#e2e9ee"/>
+  <g text-anchor="middle">
+    <text x="313" y="600" class="label">TYPE</text><text x="313" y="630" font-size="16" class="bold">Harbor tug</text>
+    <text x="500" y="600" class="label">ENGINES</text><text x="500" y="630" font-size="16" class="bold teal">2 × 1,600 HP</text>
+    <text x="687" y="600" class="label">YEAR BUILT</text><text x="687" y="630" font-size="16" class="bold">2008</text>
+  </g>
+  <path d="M406 586V641M593 586V641" stroke="#e8edf1"/>
+  <path d="M190 668H810" stroke="#e2e9ee"/>
+  <text x="220" y="716" font-size="14" class="bold teal">View full details</text>
+  <path d="M337 711h17m-6-6 6 6-6 6" fill="none" stroke="#087f89" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="607" y="693" width="173" height="33" rx="6" fill="#fcf0ee" stroke="#f1dad6"/>
+  <text x="622" y="714" font-size="12" fill="#a93930"><tspan font-weight="700">8</tspan> outstanding items</text>
+  <text x="190" y="796" font-size="14" class="bold">One compact footer. No floating warning line.</text>
+  <text x="190" y="824" font-size="13" class="muted">Attention uses a quiet red badge; healthy vessels would show “All good.”</text>
+  <text x="190" y="849" font-size="13" class="muted">The main action remains on the left. The card is shorter and easier to scan.</text>
+  <text x="40" y="905" font-size="12" class="muted">Revised mockup only · Vessel artwork and particulars are sample content · App unchanged</text>
+</svg>

@@ -1,0 +1,276 @@
+.overview {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.eyebrow {
+  margin-bottom: 8px;
+  color: #fb603f;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  line-height: 1.6;
+}
+.titleRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.titleRow h1 {
+  font-size: 40px;
+  font-weight: 750;
+  letter-spacing: -1px;
+  line-height: 1.2;
+}
+.overview .operation {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid #cce3d7;
+  border-radius: 999px;
+  background: var(--success-bg);
+  color: var(--success);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.overview .operation::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  margin: 0;
+  border-radius: 50%;
+  background: currentColor;
+}
+.operation[data-operation="On a job"] {
+  border-color: #cddbf1;
+  background: #e9effb;
+  color: #42639a;
+}
+.operation[data-operation="In dry dock"] {
+  border-color: #d2dde5;
+  background: #edf1f4;
+  color: #52677a;
+}
+.subtitle {
+  margin-top: 10px;
+  font-size: 14px;
+}
+.subtitle > span {
+  padding-inline: 4px;
+  color: #9bafbd;
+}
+.profile {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.95fr) minmax(0, 2fr);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-surface);
+  overflow: hidden;
+}
+.photo {
+  position: relative;
+  min-height: 250px;
+  background: #deebf0;
+}
+.photo img {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.desktopParticulars {
+  padding: 22px 24px;
+  min-width: 0;
+}
+.desktopParticulars h2 {
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e8edf1;
+  font-size: 16px;
+}
+.specifications {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 26px 18px;
+  margin: 20px 0 0;
+}
+.specifications dt {
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.specifications dd {
+  margin: 7px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+}
+.metric {
+  position: relative;
+  min-width: 0;
+  min-height: 134px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-surface);
+  overflow: hidden;
+}
+.metric dt,
+.metric dd {
+  position: relative;
+  z-index: 1;
+}
+.metric dt {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.metric dd {
+  margin: 12px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.metric dd strong {
+  font-size: 32px;
+  font-weight: 750;
+  letter-spacing: -0.6px;
+  line-height: 1.2;
+}
+.unit {
+  color: var(--muted);
+  font-size: 16px;
+}
+.caption {
+  display: block;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.metric > svg {
+  position: absolute;
+  right: -12px;
+  bottom: -12px;
+  width: 85px;
+  height: 85px;
+  color: var(--muted);
+  opacity: 0.09;
+}
+.metric[data-vessel-metric="fuel"] {
+  border-color: #244a67;
+  background: #102f49;
+  color: #fff;
+}
+.metric[data-vessel-metric="fuel"] :is(dt, .caption, .unit) {
+  color: #c1d2de;
+}
+.metric[data-vessel-metric="fuel"] > svg {
+  width: 100px;
+  height: 100px;
+  color: #aac8dc;
+  opacity: 0.12;
+}
+.mobileParticulars {
+  display: none;
+}
+@media (max-width: 1300px) {
+  .specifications {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+}
+@media (max-width: 900px) {
+  .profile {
+    grid-template-columns: minmax(150px, 0.8fr) minmax(0, 1.2fr);
+  }
+  .desktopParticulars {
+    padding: 18px;
+  }
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .metric[data-vessel-metric="fuel"] {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 600px) {
+  .overview {
+    gap: 16px;
+  }
+  .eyebrow {
+    font-size: 9px;
+    letter-spacing: 1px;
+  }
+  .titleRow {
+    gap: 10px;
+  }
+  .titleRow h1 {
+    flex-basis: 100%;
+    font-size: 31px;
+    letter-spacing: -0.7px;
+  }
+  .subtitle {
+    font-size: 12px;
+  }
+  .profile {
+    display: block;
+  }
+  .photo {
+    min-height: 0;
+    height: 200px;
+  }
+  .desktopParticulars {
+    display: none;
+  }
+  .metric {
+    min-height: 114px;
+    padding: 14px;
+  }
+  .metric dt {
+    font-size: 9px;
+    letter-spacing: 0.5px;
+  }
+  .metric dd strong {
+    font-size: 25px;
+  }
+  .caption {
+    font-size: 10px;
+  }
+  .unit {
+    font-size: 13px;
+  }
+  .mobileParticulars {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+  }
+  .mobileParticulars summary {
+    padding: 16px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .mobileParticulars[open] summary {
+    border-bottom: 1px solid var(--line);
+  }
+  .mobileParticulars .specifications {
+    margin: 0;
+    padding: 16px;
+  }
+}

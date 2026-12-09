@@ -1,0 +1,182 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1170" viewBox="0 0 1800 1170">
+  <defs>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #203344; }
+      .muted { fill: #607384; }
+      .white { fill: #fff; }
+      .nav { fill: #c1d1df; font-size: 12px; }
+      .tiny { font-size: 10px; }
+      .small { font-size: 12px; }
+      .body { font-size: 14px; }
+      .bold { font-weight: 600; }
+      .teal { fill: #087f89; }
+      .label { fill: #93a7bb; font-size: 9px; letter-spacing: 1.4px; }
+      .control { fill: #fff; stroke: #dce4ea; }
+    </style>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#dcecf2"/><stop offset="1" stop-color="#edf5f7"/>
+    </linearGradient>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#94bbc8"/><stop offset="1" stop-color="#bfd6de"/>
+    </linearGradient>
+    <symbol id="vessel-art" viewBox="0 0 318 130">
+      <rect width="318" height="130" fill="url(#sky)"/>
+      <circle cx="264" cy="28" r="15" fill="#fff" opacity=".65"/>
+      <path d="M0 83L35 78 67 82 102 74 134 83 180 77 225 83 271 76 318 82V130H0Z" fill="url(#sea)"/>
+      <path d="M0 106Q40 102 80 106T160 106T240 106T320 106M0 121Q40 117 80 121T160 121T240 121T320 121" fill="none" stroke="#e4eff2" opacity=".6"/>
+      <path d="M59 84H258L237 108H87Z" fill="#173b55"/>
+      <path d="M68 88H252L248 93H74Z" fill="#df8e64"/>
+      <rect x="111" y="54" width="103" height="30" rx="3" fill="#f7fafb"/>
+      <path d="M128 54V34H185L197 54Z" fill="#fff"/>
+      <path d="M135 41H146V50H135Z M151 41H162V50H151Z M167 41H179L186 50H167Z M120 63H136V74H120Z M142 63H158V74H142Z M164 63H180V74H164Z" fill="#527f94"/>
+      <path d="M159 34V15M153 20H169" stroke="#37586c" stroke-width="2"/>
+      <rect x="202" y="40" width="10" height="14" fill="#d0835c"/>
+      <rect x="78" y="70" width="23" height="14" rx="2" fill="#4f788c"/>
+      <path d="M218 66H240V84M222 66V84M230 66V84M238 66V84" stroke="#527080" fill="none"/>
+      <g fill="#122c3e"><circle cx="98" cy="94" r="6"/><circle cx="128" cy="94" r="6"/><circle cx="202" cy="94" r="6"/><circle cx="232" cy="94" r="6"/></g>
+    </symbol>
+    <symbol id="search" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l5 5"/></g>
+    </symbol>
+    <symbol id="ship" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15l8 6 8-6-8-3zM6 14V7h12v7M9 7V3h6v4M2 21c2-2 3 2 5 0s3 2 5 0 3 2 5 0 3 2 5 0"/></g>
+    </symbol>
+    <symbol id="chevron" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="card-surface" viewBox="0 0 318 285">
+      <rect x=".5" y=".5" width="317" height="284" rx="9" fill="#fff" stroke="#dce4ea"/>
+      <svg x="1" y="1" width="316" height="130" viewBox="0 0 318 130"><use href="#vessel-art"/></svg>
+      <path d="M18 227H300" stroke="#e8edf1"/>
+      <text x="18" y="260" font-size="12" font-weight="600" fill="#087f89">View vessel</text>
+      <path d="M282 255h16m-5-5 5 5-5 5" stroke="#087f89" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </defs>
+  <rect width="1800" height="1170" fill="#e8eef3"/>
+  <text x="40" y="54" font-size="28" font-weight="700">Fleet / Vessel directory</text>
+  <text x="40" y="83" font-size="14" class="muted">Layout concept 01 · Existing SEDAR palette · No application changes</text>
+  <text x="40" y="119" class="tiny bold muted" letter-spacing="1.6">DESKTOP / 3-COLUMN DIRECTORY</text>
+  <text x="1340" y="119" class="tiny bold muted" letter-spacing="1.6">MOBILE / SINGLE-COLUMN DIRECTORY</text>
+
+  <!-- Desktop application frame -->
+  <rect x="40" y="135" width="1260" height="930" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <path d="M50 135H245V1065H50Q40 1065 40 1055V145Q40 135 50 135Z" fill="#082342"/>
+  <text x="61" y="180" font-size="27" fill="#97cbe2">≈</text>
+  <text x="100" y="179" class="white bold" font-size="22">SEDAR</text>
+  <rect x="218" y="163" width="11" height="14" rx="1" fill="none" stroke="#93a7bb"/>
+  <path d="M222 163V177M40 199H245" stroke="#ffffff16"/>
+  <text x="60" y="224" class="label">OVERVIEW</text>
+  <text x="61" y="252" class="nav">▦</text><text x="86" y="252" class="nav">Dashboard</text>
+  <text x="60" y="294" class="label">FLEET</text>
+  <g color="#799ab6"><use href="#ship" x="61" y="313" width="16" height="16"/><use href="#ship" x="61" y="349" width="16" height="16"/><use href="#ship" x="61" y="385" width="16" height="16"/><use href="#ship" x="61" y="421" width="16" height="16"/><use href="#ship" x="61" y="457" width="16" height="16"/><use href="#ship" x="61" y="493" width="16" height="16"/></g>
+  <g class="nav"><text x="86" y="326">Sedar 1</text><text x="86" y="362">Sedar 2</text><text x="86" y="398">Sedar 3</text><text x="86" y="434">Sedar 4</text><text x="86" y="470">Sedar 6</text><text x="86" y="506">Sedar 7</text></g>
+  <g><circle cx="222" cy="321" r="3.5" fill="#f29688"/><circle cx="222" cy="357" r="3.5" fill="#82c7ac"/><circle cx="222" cy="393" r="3.5" fill="#e6b66c"/><circle cx="222" cy="429" r="3.5" fill="#82c7ac"/><circle cx="222" cy="465" r="3.5" fill="#82c7ac"/><circle cx="222" cy="501" r="3.5" fill="#e6b66c"/></g>
+  <rect x="49" y="522" width="187" height="29" rx="5" fill="#173b60"/>
+  <text x="81" y="541" class="white tiny">View all vessels (6) →</text>
+  <text x="60" y="585" class="label">RECORDS &amp; RESOURCES</text>
+  <g class="nav"><text x="61" y="617">▤</text><text x="86" y="617">All documents</text><text x="61" y="657">♧</text><text x="86" y="657">Crew</text><text x="61" y="697">□</text><text x="86" y="697">Inventory</text><text x="61" y="737">⚒</text><text x="86" y="737">Maintenance</text></g>
+  <text x="60" y="779" class="label">INSIGHTS</text>
+  <text x="61" y="810" class="nav">▥</text><text x="86" y="810" class="nav">Reports</text>
+  <text x="60" y="852" class="label">WORKSPACE</text>
+  <text x="61" y="883" class="nav">☰</text><text x="86" y="883" class="nav">Menu</text>
+  <path d="M40 1007H245" stroke="#ffffff1a"/>
+  <circle cx="65" cy="1037" r="14" fill="#fb603f"/><text x="61" y="1042" class="white small bold">S</text>
+  <text x="88" y="1033" class="white tiny bold">SEDAR</text><text x="88" y="1049" font-size="9" fill="#a2b5c6">Fleet Operations ERP</text>
+  <path d="M245 135H1290Q1300 135 1300 145V191H245Z" fill="#fff"/>
+  <path d="M245 191H1300" stroke="#dce4ea"/>
+  <text x="277" y="169" class="small muted">Workspace</text><text x="352" y="169" class="small muted">/</text><text x="369" y="169" class="small bold">Fleet</text>
+  <rect x="814" y="150" width="250" height="27" rx="5" fill="#f7fafb" stroke="#dce4ea"/>
+  <use href="#search" x="824" y="156" width="16" height="16" color="#607384"/><text x="847" y="168" font-size="10" class="muted">Search boats, people or documents</text>
+  <text x="1091" y="168" class="tiny teal bold">EN</text><text x="1120" y="168" class="tiny muted">FIL</text>
+  <rect x="1171" y="150" width="96" height="28" rx="5" class="control"/>
+  <text x="1183" y="168" class="tiny">Alerts</text><rect x="1228" y="156" width="26" height="16" rx="4" fill="#fce9e7"/><text x="1235" y="168" font-size="10" fill="#a93930">10</text>
+
+  <!-- Page header and local toolbar -->
+  <text x="277" y="237" font-size="27" font-weight="700">Fleet</text>
+  <text x="277" y="262" class="body muted">Your vessels, operational status, and outstanding items.</text>
+  <text x="1063" y="239" class="small muted">6 vessels · 3 need attention</text>
+  <rect x="277" y="286" width="411" height="39" rx="6" class="control"/>
+  <use href="#search" x="291" y="298" width="17" height="17" color="#607384"/>
+  <text x="320" y="311" class="small muted">Search vessels by name…</text>
+  <rect x="700" y="286" width="241" height="39" rx="6" class="control"/><text x="714" y="311" class="small">All operational statuses</text><use href="#chevron" x="912" y="298" width="16" height="16" color="#607384"/>
+  <rect x="953" y="286" width="229" height="39" rx="6" class="control"/><text x="967" y="311" class="small">All attention levels</text><use href="#chevron" x="1154" y="298" width="16" height="16" color="#607384"/>
+  <text x="1210" y="311" class="small muted">6 results</text>
+
+  <!-- Vessel cards: operational status stays separate from attention -->
+  <g transform="translate(277 349)">
+    <use href="#card-surface" width="318" height="285"/>
+    <text x="18" y="162" font-size="18" class="bold">Sedar 1</text>
+    <rect x="222" y="143" width="78" height="24" rx="5" fill="#e5f3ed"/><text x="234" y="159" font-size="11" fill="#276c51">Available</text>
+    <text x="18" y="186" class="small muted">Batangas Port</text>
+    <circle cx="22" cy="208" r="3.5" fill="#b84d42"/><text x="34" y="212" class="small" fill="#a93930">8 outstanding items</text>
+  </g>
+  <g transform="translate(613 349)">
+    <use href="#card-surface" width="318" height="285"/>
+    <text x="18" y="162" font-size="18" class="bold">Sedar 2</text>
+    <rect x="222" y="143" width="78" height="24" rx="5" fill="#e9effb"/><text x="235" y="159" font-size="11" fill="#42639a">On a job</text>
+    <text x="18" y="186" class="small muted">Batangas Port</text>
+    <circle cx="22" cy="208" r="3.5" fill="#398260"/><text x="34" y="212" class="small" fill="#276c51">All good · No outstanding items</text>
+  </g>
+  <g transform="translate(949 349)">
+    <use href="#card-surface" width="318" height="285"/>
+    <text x="18" y="162" font-size="18" class="bold">Sedar 3</text>
+    <rect x="222" y="143" width="78" height="24" rx="5" fill="#e5f3ed"/><text x="234" y="159" font-size="11" fill="#276c51">Available</text>
+    <text x="18" y="186" class="small muted">Batangas Port</text>
+    <circle cx="22" cy="208" r="3.5" fill="#b48438"/><text x="34" y="212" class="small" fill="#875717">1 outstanding item</text>
+  </g>
+  <g transform="translate(277 654)">
+    <use href="#card-surface" width="318" height="285"/>
+    <text x="18" y="162" font-size="18" class="bold">Sedar 4</text>
+    <rect x="222" y="143" width="78" height="24" rx="5" fill="#e9effb"/><text x="235" y="159" font-size="11" fill="#42639a">On a job</text>
+    <text x="18" y="186" class="small muted">Batangas Port</text>
+    <circle cx="22" cy="208" r="3.5" fill="#398260"/><text x="34" y="212" class="small" fill="#276c51">All good · No outstanding items</text>
+  </g>
+  <g transform="translate(613 654)">
+    <use href="#card-surface" width="318" height="285"/>
+    <text x="18" y="162" font-size="18" class="bold">Sedar 6</text>
+    <rect x="222" y="143" width="78" height="24" rx="5" fill="#edf1f4"/><text x="232" y="159" font-size="11" fill="#52677a">In dry dock</text>
+    <text x="18" y="186" class="small muted">In dry dock until 15 Dec</text>
+    <circle cx="22" cy="208" r="3.5" fill="#398260"/><text x="34" y="212" class="small" fill="#276c51">All good · No outstanding items</text>
+  </g>
+  <g transform="translate(949 654)">
+    <use href="#card-surface" width="318" height="285"/>
+    <text x="18" y="162" font-size="18" class="bold">Sedar 7</text>
+    <rect x="222" y="143" width="78" height="24" rx="5" fill="#e5f3ed"/><text x="234" y="159" font-size="11" fill="#276c51">Available</text>
+    <text x="18" y="186" class="small muted">Batangas Port</text>
+    <circle cx="22" cy="208" r="3.5" fill="#b48438"/><text x="34" y="212" class="small" fill="#875717">1 outstanding item</text>
+  </g>
+  <text x="277" y="974" class="small muted">Showing all 6 vessels</text>
+  <text x="277" y="1035" class="tiny muted">SEDAR / Fleet Operations</text>
+  <text x="1104" y="1035" class="tiny muted">Search + filters stay local to Fleet</text>
+
+  <!-- Mobile screen -->
+  <rect x="1340" y="135" width="420" height="930" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <path d="M1350 135H1750Q1760 135 1760 145V199H1340V145Q1340 135 1350 135Z" fill="#082342"/>
+  <text x="1364" y="175" class="white bold" font-size="21">≈ SEDAR</text>
+  <rect x="1654" y="155" width="38" height="27" rx="5" fill="#fff"/><text x="1665" y="173" font-size="11" class="bold">EN</text><text x="1705" y="173" font-size="11" fill="#bdcede">FIL</text>
+  <text x="1364" y="239" font-size="27" font-weight="700">Fleet</text>
+  <text x="1364" y="265" class="small muted">6 vessels · 3 need attention</text>
+  <rect x="1364" y="285" width="372" height="40" rx="6" class="control"/><use href="#search" x="1377" y="297" width="17" height="17" color="#607384"/><text x="1406" y="310" class="small muted">Search vessels…</text>
+  <rect x="1364" y="335" width="181" height="39" rx="6" class="control"/><text x="1376" y="360" class="small">Operational status</text><use href="#chevron" x="1518" y="347" width="16" height="16" color="#607384"/>
+  <rect x="1555" y="335" width="181" height="39" rx="6" class="control"/><text x="1567" y="360" class="small">Attention level</text><use href="#chevron" x="1709" y="347" width="16" height="16" color="#607384"/>
+  <g transform="translate(1364 396)">
+    <rect x=".5" y=".5" width="371" height="283" rx="9" fill="#fff" stroke="#dce4ea"/>
+    <svg x="1" y="1" width="370" height="130" viewBox="0 0 318 130" preserveAspectRatio="xMidYMid slice"><use href="#vessel-art" width="318" height="130"/></svg>
+    <text x="18" y="162" font-size="18" class="bold">Sedar 1</text><rect x="276" y="143" width="78" height="24" rx="5" fill="#e5f3ed"/><text x="288" y="159" font-size="11" fill="#276c51">Available</text>
+    <text x="18" y="187" class="small muted">Batangas Port</text><circle cx="22" cy="209" r="3.5" fill="#b84d38"/><text x="34" y="213" class="small" fill="#a93930">8 outstanding items</text>
+    <path d="M18 229H354" stroke="#e8edf1"/><text x="18" y="260" class="small bold teal">View vessel</text><text x="338" y="260" font-size="19" class="teal">→</text>
+  </g>
+  <g transform="translate(1364 697)">
+    <rect x=".5" y=".5" width="371" height="283" rx="9" fill="#fff" stroke="#dce4ea"/>
+    <svg x="1" y="1" width="370" height="130" viewBox="0 0 318 130" preserveAspectRatio="xMidYMid slice"><use href="#vessel-art" width="318" height="130"/></svg>
+    <text x="18" y="162" font-size="18" class="bold">Sedar 2</text><rect x="276" y="143" width="78" height="24" rx="5" fill="#e9effb"/><text x="289" y="159" font-size="11" fill="#42639a">On a job</text>
+    <text x="18" y="187" class="small muted">Batangas Port</text><circle cx="22" cy="209" r="3.5" fill="#398260"/><text x="34" y="213" class="small" fill="#276c51">All good · No outstanding items</text>
+    <path d="M18 229H354" stroke="#e8edf1"/><text x="18" y="260" class="small bold teal">View vessel</text><text x="338" y="260" font-size="19" class="teal">→</text>
+  </g>
+  <path d="M1340 1006H1760V1055Q1760 1065 1750 1065H1350Q1340 1065 1340 1055Z" fill="#fff" stroke="#dce4ea"/>
+  <text x="1383" y="1030" font-size="16" class="muted">▦</text><text x="1377" y="1050" class="tiny muted">Home</text>
+  <rect x="1450" y="1013" width="80" height="44" rx="6" fill="#edf7f7"/><use href="#ship" x="1481" y="1017" width="18" height="18" color="#087f89"/><text x="1476" y="1050" class="tiny teal bold">Boats</text>
+  <text x="1590" y="1030" font-size="16" class="muted">☷</text><text x="1585" y="1050" class="tiny muted">To do</text><text x="1696" y="1030" font-size="16" class="muted">☰</text><text x="1690" y="1050" class="tiny muted">Menu</text>
+  <text x="40" y="1111" font-size="14" class="bold">What changes</text>
+  <text x="40" y="1137" font-size="13" class="muted">Cleaner cards · Local search and filters · Clear operational vs. attention status · Comfortable mobile layout</text>
+  <text x="1340" y="1111" class="small muted">Illustrations are placeholders.</text>
+  <text x="1340" y="1134" class="small muted">Current vessel images will be retained.</text>
+</svg>
