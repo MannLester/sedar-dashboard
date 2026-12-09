@@ -15,7 +15,7 @@ test("shared visual foundation preserves responsive pages and keyboard focus", a
       ).toBe(true);
       await expect(page.locator(".badge:visible").first()).toHaveCSS(
         "border-radius",
-        route === "/boats" || route === "/boats/1" ? "999px" : "5px",
+        route.startsWith("/boats") ? "999px" : "5px",
       );
     }
   }

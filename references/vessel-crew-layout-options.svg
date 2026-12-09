@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1650" viewBox="0 0 1600 1650">
+  <defs>
+    <style>
+      text{font-family:"Segoe UI",Arial,sans-serif;fill:#203344}
+      .muted{fill:#607384}.teal{fill:#087f89}.white{fill:#fff}.bold{font-weight:600}
+      .small{font-size:12px}.body{font-size:14px}.tiny{font-size:10px}
+      .surface{fill:#fff;stroke:#dce4ea}
+      .label{font-size:10px;fill:#748796;font-weight:600;letter-spacing:.8px}
+    </style>
+    <symbol id="search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l5 5"/></g></symbol>
+    <symbol id="review" viewBox="0 0 110 24"><rect width="110" height="24" rx="12" fill="#a93930"/><text x="13" y="16" font-size="10" class="white bold">NEEDS REVIEW</text></symbol>
+    <symbol id="no-flags" viewBox="0 0 123 24"><rect width="123" height="24" rx="12" fill="#e5f3ed"/><text x="11" y="16" font-size="10" fill="#276c51" font-weight="600">NO EXPIRY FLAGS</text></symbol>
+    <symbol id="title" viewBox="0 0 1440 61">
+      <text x="0" y="24" font-size="23" font-weight="700">Crew</text><text x="0" y="49" class="small muted">Sedar 1 · 9 assigned · 1 record needs review</text>
+      <rect x="1260" y="4" width="180" height="38" rx="6" fill="#087f89"/><text x="1277" y="28" class="small white bold">+ Add a crew member</text>
+    </symbol>
+    <symbol id="avatar-jd" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#e8eef3"/><text x="10" y="23" font-size="12" class="bold muted">JD</text></symbol>
+    <symbol id="avatar-rm" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#e8eef3"/><text x="7" y="23" font-size="12" class="bold muted">RM</text></symbol>
+    <symbol id="avatar-pr" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#e8eef3"/><text x="9" y="23" font-size="12" class="bold muted">PR</text></symbol>
+  </defs>
+  <rect width="1600" height="1650" fill="#e8eef3"/>
+  <text x="40" y="54" font-size="28" font-weight="700">Vessel crew / Roster workspace concepts</text>
+  <text x="40" y="83" class="body muted">Clearer crew identity and role, less repeated text, and expiry flags separated from actual qualification or manning approval.</text>
+
+  <!-- Option 1 -->
+  <text x="40" y="137" font-size="19" font-weight="700">01 / Clean crew roster</text>
+  <rect x="282" y="117" width="116" height="25" rx="12" fill="#dcefeb"/><text x="295" y="134" font-size="11" class="teal bold">RECOMMENDED</text>
+  <text x="40" y="163" class="small muted">Match the Documents workspace: search, counted filters, clear roles, and a compact open action. No oversized readiness banner.</text>
+  <rect x="40" y="183" width="1520" height="371" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <use href="#title" x="80" y="202" width="1440" height="61"/>
+  <rect x="80" y="277" width="538" height="40" rx="6" class="surface"/><use href="#search" x="93" y="289" width="17" height="17" color="#607384"/><text x="123" y="302" class="small muted">Search crew by name or role…</text>
+  <rect x="632" y="277" width="77" height="40" rx="6" fill="#102f49"/><text x="647" y="303" class="small white bold">All 9</text>
+  <text x="732" y="303" class="small">Needs review <tspan font-weight="600" fill="#a93930">1</tspan></text><text x="881" y="303" class="small">No expiry flags <tspan font-weight="600">8</tspan></text>
+  <rect x="1113" y="277" width="204" height="40" rx="6" class="surface"/><text x="1127" y="302" class="small muted">Role: <tspan fill="#203344">All roles</tspan></text><text x="1293" y="302" class="small muted">⌄</text>
+  <text x="1340" y="302" class="small muted">Sort: Needs review first ⌄</text>
+  <rect x="80" y="337" width="1440" height="197" rx="8" class="surface"/>
+  <path d="M80 375H1520M80 428H1520M80 481H1520" stroke="#e3eaf0"/>
+  <g class="label"><text x="98" y="362">CREW MEMBER</text><text x="734" y="362">ROLE</text><text x="1058" y="362">CREDENTIAL CHECK</text><text x="1441" y="362">OPEN</text></g>
+  <use href="#avatar-jd" x="98" y="384" width="36" height="36"/><text x="149" y="407" class="body bold">Jose Dela Cruz</text><text x="734" y="407" class="small">Oiler</text><use href="#review" x="1058" y="382" width="110" height="24"/><text x="1182" y="400" font-size="11" class="muted">Expiry flag: 5 days overdue</text>
+  <rect x="1442" y="385" width="32" height="32" rx="5" fill="#f0f5f7"/><text x="1452" y="407" font-size="18" class="teal">→</text>
+  <use href="#avatar-rm" x="98" y="437" width="36" height="36"/><text x="149" y="460" class="body bold">Capt. Ramon Mendoza</text><text x="734" y="460" class="small">Captain (Master)</text><use href="#no-flags" x="1058" y="443" width="123" height="24"/><rect x="1442" y="438" width="32" height="32" rx="5" fill="#f0f5f7"/><text x="1452" y="460" font-size="18" class="teal">→</text>
+  <use href="#avatar-pr" x="98" y="490" width="36" height="36"/><text x="149" y="513" class="body bold">Paolo Reyes</text><text x="734" y="513" class="small">Chief Mate</text><use href="#no-flags" x="1058" y="496" width="123" height="24"/><rect x="1442" y="491" width="32" height="32" rx="5" fill="#f0f5f7"/><text x="1452" y="513" font-size="18" class="teal">→</text>
+
+  <!-- Option 2 -->
+  <text x="40" y="614" font-size="19" font-weight="700">02 / Roster + selected crew profile</text>
+  <text x="40" y="640" class="small muted">Select a crew member to review the saved expiry record, upload a copy, move their assignment, and read their history without leaving the roster.</text>
+  <rect x="40" y="660" width="1520" height="430" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <use href="#title" x="80" y="679" width="1440" height="61"/>
+  <rect x="80" y="753" width="974" height="313" rx="8" class="surface"/>
+  <rect x="96" y="769" width="452" height="39" rx="6" class="surface"/><use href="#search" x="109" y="781" width="17" height="17" color="#607384"/><text x="139" y="794" class="small muted">Search crew by name or role…</text>
+  <text x="575" y="794" class="small teal bold">All 9</text><text x="655" y="794" class="small muted">Needs review 1</text><text x="809" y="794" class="small muted">No expiry flags 8</text>
+  <path d="M80 823H1054M80 892H1054M80 961H1054" stroke="#e3eaf0"/>
+  <rect x="81" y="824" width="972" height="67" fill="#edf7f7"/><path d="M81 824V891" stroke="#087f89" stroke-width="3"/>
+  <use href="#avatar-jd" x="98" y="840" width="36" height="36"/><text x="149" y="855" class="body bold">Jose Dela Cruz</text><text x="149" y="876" font-size="11" class="muted">Oiler</text><use href="#review" x="908" y="844" width="110" height="24"/>
+  <use href="#avatar-rm" x="98" y="909" width="36" height="36"/><text x="149" y="924" class="body bold">Capt. Ramon Mendoza</text><text x="149" y="945" font-size="11" class="muted">Captain (Master)</text><use href="#no-flags" x="895" y="913" width="123" height="24"/>
+  <use href="#avatar-pr" x="98" y="978" width="36" height="36"/><text x="149" y="993" class="body bold">Paolo Reyes</text><text x="149" y="1014" font-size="11" class="muted">Chief Mate</text><use href="#no-flags" x="895" y="982" width="123" height="24"/>
+  <text x="98" y="1047" class="tiny muted">9 assigned crew · Selection remains highlighted</text>
+  <rect x="1072" y="753" width="448" height="313" rx="8" class="surface"/>
+  <text x="1092" y="779" class="label">SELECTED CREW MEMBER</text><text x="1491" y="779" class="small muted">×</text>
+  <use href="#avatar-jd" x="1092" y="798" width="42" height="42"/><text x="1149" y="816" font-size="18" class="bold">Jose Dela Cruz</text><text x="1149" y="837" class="small muted">Oiler · Sedar 1</text>
+  <rect x="1092" y="856" width="408" height="66" rx="6" fill="#fcf0ee"/>
+  <text x="1106" y="879" class="small bold" fill="#a93930">Expiry flag: 5 days overdue</text><text x="1106" y="902" font-size="11" class="muted">Credential type is not specified in this record.</text>
+  <rect x="1092" y="938" width="408" height="38" rx="6" fill="#087f89"/><text x="1233" y="962" class="small white bold">Upload new copy</text>
+  <rect x="1092" y="986" width="408" height="38" rx="6" class="surface"/><text x="1232" y="1010" class="small">Move to another boat</text>
+  <text x="1092" y="1050" class="small teal">Assignment &amp; record history →</text>
+
+  <!-- Option 3 -->
+  <text x="40" y="1150" font-size="19" font-weight="700">03 / Role-grouped roster</text>
+  <text x="40" y="1176" class="small muted">Browse by working group rather than a single long list. Helpful for reviewing assignments, but it is not a minimum-safe-manning assessment.</text>
+  <rect x="40" y="1196" width="1520" height="288" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <use href="#title" x="80" y="1215" width="1440" height="61"/>
+  <rect x="80" y="1288" width="468" height="172" rx="8" class="surface"/><rect x="566" y="1288" width="468" height="172" rx="8" class="surface"/><rect x="1052" y="1288" width="468" height="172" rx="8" class="surface"/>
+  <text x="98" y="1318" font-size="15" class="bold">Deck</text><text x="503" y="1318" class="small muted">5</text><path d="M98 1333H530" stroke="#e8edf1"/>
+  <text x="98" y="1359" class="small bold">Capt. Ramon Mendoza</text><text x="98" y="1378" font-size="11" class="muted">Captain (Master)</text><text x="98" y="1404" class="small bold">Paolo Reyes</text><text x="98" y="1423" font-size="11" class="muted">Chief Mate</text><text x="98" y="1447" class="small teal">View all 5 →</text>
+  <text x="584" y="1318" font-size="15" class="bold">Engineering</text><text x="989" y="1318" class="small muted">3</text><path d="M584 1333H1016" stroke="#e8edf1"/>
+  <text x="584" y="1359" class="small bold">Arnel Villanueva</text><text x="584" y="1378" font-size="11" class="muted">Chief Engineer</text><text x="584" y="1404" class="small bold">Jose Dela Cruz</text><text x="584" y="1423" font-size="11" class="muted">Oiler</text><use href="#review" x="888" y="1392" width="110" height="24"/><text x="584" y="1447" class="small teal">View all 3 →</text>
+  <text x="1070" y="1318" font-size="15" class="bold">Galley</text><text x="1475" y="1318" class="small muted">1</text><path d="M1070 1333H1502" stroke="#e8edf1"/>
+  <text x="1070" y="1359" class="small bold">Fe Aquino</text><text x="1070" y="1378" font-size="11" class="muted">Cook</text><text x="1070" y="1447" class="small teal">View crew member →</text>
+
+  <text x="40" y="1531" class="body bold">Recommended: Option 1 with Option 2’s selected-member panel, matching Documents.</text>
+  <text x="40" y="1559" class="small muted">Remove “8 cleared · 7 needed” until required roles, certificates, and vessel-specific manning requirements are actually recorded and checked.</text>
+  <text x="40" y="1587" class="small muted">Mobile: stacked roster rows and a full-width profile panel. The current data supports one expiry flag per person—not a complete credential checklist.</text>
+  <text x="40" y="1622" class="small muted">Mockups only · Existing sample crew and roles · No new compliance claims or app changes</text>
+</svg>

@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+  <defs>
+    <style>
+      text{font-family:"Segoe UI",Arial,sans-serif;fill:#203344}
+      .muted{fill:#607384}.teal{fill:#087f89}.white{fill:#fff}.bold{font-weight:600}
+      .small{font-size:12px}.body{font-size:14px}.tiny{font-size:10px}
+      .surface{fill:#fff;stroke:#dce4ea}
+    </style>
+    <symbol id="overview" viewBox="0 0 20 20"><path d="M2 2h6v6H2zM12 2h6v6h-6zM2 12h6v6H2zM12 12h6v6h-6z" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="documents" viewBox="0 0 20 20"><path d="M11 2H4v16h12V7zM11 2v5h5M7 10h6M7 13h6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+    <symbol id="crew" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="6" r="3"/><path d="M2 18v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M14 3a3 3 0 0 1 0 6M16 12a4 4 0 0 1 2 4v2"/></g></symbol>
+    <symbol id="maintenance" viewBox="0 0 20 20"><path d="M12 4a4 4 0 0 0-5 5l-5 5 3 3 5-5a4 4 0 0 0 5-5l-3 3-3-3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+    <symbol id="inventory" viewBox="0 0 20 20"><path d="m2 6 8-4 8 4v9l-8 4-8-4zM2 6l8 4 8-4M10 10v9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+  </defs>
+  <rect width="1600" height="1000" fill="#e8eef3"/>
+  <text x="40" y="54" font-size="28" font-weight="700">Option 1 / Balanced full-width tabs</text>
+  <text x="40" y="83" class="body muted">Five compact buttons fill the row evenly. No leftover line, no empty trailing area, no tall summary panels.</text>
+  <rect x="40" y="124" width="1520" height="470" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <text x="80" y="161" class="small muted">Workspace / Fleet / <tspan class="bold" fill="#203344">Sedar 1</tspan></text>
+  <text x="80" y="203" font-size="10" font-weight="700" letter-spacing="1.4" fill="#fb603f">FLEET OPERATIONS · VESSEL WORKSPACE</text>
+  <text x="80" y="248" font-size="36" font-weight="750" letter-spacing="-.8">M/TUG Sedar 1</text>
+  <rect x="365" y="224" width="96" height="27" rx="13" fill="#e5f3ed"/><circle cx="379" cy="238" r="3" fill="#398260"/><text x="391" y="242" font-size="10" fill="#276c51">AVAILABLE</text>
+  <text x="80" y="277" class="small muted">Batangas Port · Harbor tug · Twin Z-drive</text>
+
+  <!-- Equal width, compact, explicitly interactive -->
+  <rect x="80" y="303" width="281.6" height="46" rx="7" fill="#102f49" stroke="#244a67"/>
+  <use href="#overview" x="100" y="317" width="17" height="17" color="#fff"/>
+  <text x="130" y="331" font-size="13" class="white bold">Overview</text>
+  <path d="m329 325 4 4 7-8" stroke="#b7d8e8" fill="none" stroke-width="1.6" stroke-linecap="round"/>
+
+  <rect x="369.6" y="303" width="281.6" height="46" rx="7" class="surface"/>
+  <use href="#documents" x="389.6" y="317" width="17" height="17" color="#718b9e"/>
+  <text x="419.6" y="331" font-size="13" class="bold">Documents</text>
+  <rect x="590" y="315" width="26" height="22" rx="5" fill="#eef3f6"/><text x="597" y="330" class="tiny muted">14</text><circle cx="631" cy="326" r="3" fill="#a93930"/>
+
+  <rect x="659.2" y="303" width="281.6" height="46" rx="7" class="surface"/>
+  <use href="#crew" x="679.2" y="317" width="17" height="17" color="#718b9e"/>
+  <text x="709.2" y="331" font-size="13" class="bold">Crew</text>
+  <rect x="880" y="315" width="26" height="22" rx="5" fill="#eef3f6"/><text x="889" y="330" class="tiny muted">9</text><circle cx="921" cy="326" r="3" fill="#a93930"/>
+
+  <rect x="948.8" y="303" width="281.6" height="46" rx="7" class="surface"/>
+  <use href="#maintenance" x="968.8" y="317" width="17" height="17" color="#718b9e"/>
+  <text x="998.8" y="331" font-size="13" class="bold">Maintenance</text>
+  <rect x="1170" y="315" width="26" height="22" rx="5" fill="#eef3f6"/><text x="1177" y="330" class="tiny muted">18</text><circle cx="1211" cy="326" r="3" fill="#b48438"/>
+
+  <rect x="1238.4" y="303" width="281.6" height="46" rx="7" class="surface"/>
+  <use href="#inventory" x="1258.4" y="317" width="17" height="17" color="#718b9e"/>
+  <text x="1288.4" y="331" font-size="13" class="bold">Inventory</text>
+  <rect x="1460" y="315" width="26" height="22" rx="5" fill="#eef3f6"/><text x="1467" y="330" class="tiny muted">26</text><circle cx="1501" cy="326" r="3" fill="#b48438"/>
+
+  <!-- Context below tabs -->
+  <rect x="80" y="371" width="1440" height="188" rx="9" class="surface"/>
+  <path d="M89 372H410V558H89Q81 558 81 550V380Q81 372 89 372Z" fill="#d6eaf2"/>
+  <circle cx="364" cy="409" r="18" fill="#fff4d0"/>
+  <path d="M81 491H410V558H81Z" fill="#a9cddc"/>
+  <path d="M112 488H382L355 522H144Z" fill="#244d64"/><rect x="195" y="445" width="109" height="43" fill="#fff"/><path d="M214 445V422H266L284 445Z" fill="#fff"/><path d="M239 422V398" stroke="#557e93" stroke-width="2"/><path d="M205 457h84" stroke="#7fabbc" stroke-width="9"/>
+  <text x="436" y="406" font-size="16" class="bold">Vessel particulars</text><path d="M436 425H1495" stroke="#e8edf1"/>
+  <g class="tiny muted"><text x="436" y="458">OFFICIAL NUMBER</text><text x="714" y="458">CALL SIGN</text><text x="992" y="458">YEAR BUILT</text><text x="1270" y="458">HOME PORT</text></g>
+  <g class="body bold"><text x="436" y="484">PH-000451</text><text x="714" y="484">DUA-451</text><text x="992" y="484">2008</text><text x="1270" y="484">Batangas</text></g>
+  <text x="436" y="530" class="small muted">The selected section’s content starts here.</text>
+
+  <!-- Hover and mobile detail -->
+  <text x="40" y="647" font-size="19" font-weight="700">Interaction details</text>
+  <text x="40" y="674" class="small muted">The active tab is unmistakable; inactive tabs still look like things you can click.</text>
+  <text x="40" y="718" class="tiny muted bold" letter-spacing="1">HOVER / KEYBOARD FOCUS</text>
+  <rect x="40" y="737" width="281.6" height="46" rx="7" fill="#edf7f7" stroke="#7fb0b6" stroke-width="1.5"/>
+  <use href="#documents" x="60" y="751" width="17" height="17" color="#087f89"/>
+  <text x="90" y="765" font-size="13" class="teal bold">Documents</text>
+  <rect x="261" y="749" width="26" height="22" rx="5" fill="#dceced"/><text x="268" y="764" class="tiny teal">14</text><circle cx="302" cy="760" r="3" fill="#a93930"/>
+  <text x="40" y="809" class="small muted">Soft teal feedback, without competing with the navy active tab.</text>
+
+  <text x="810" y="718" class="tiny muted bold" letter-spacing="1">MOBILE / SCROLLABLE BUTTON ROW</text>
+  <rect x="810" y="737" width="570" height="116" rx="9" fill="#f4f7f9" stroke="#cedae3"/>
+  <clipPath id="mobile-clip"><rect x="826" y="748" width="538" height="94"/></clipPath>
+  <g clip-path="url(#mobile-clip)">
+    <rect x="826" y="753" width="148" height="44" rx="6" fill="#102f49"/><use href="#overview" x="840" y="767" width="16" height="16" color="#fff"/><text x="866" y="780" class="small white bold">Overview</text>
+    <rect x="982" y="753" width="170" height="44" rx="6" class="surface"/><use href="#documents" x="996" y="767" width="16" height="16" color="#718b9e"/><text x="1022" y="780" class="small bold">Documents</text><text x="1110" y="780" class="tiny muted">14</text><circle cx="1135" cy="775" r="3" fill="#a93930"/>
+    <rect x="1160" y="753" width="148" height="44" rx="6" class="surface"/><use href="#crew" x="1174" y="767" width="16" height="16" color="#718b9e"/><text x="1200" y="780" class="small bold">Crew</text><text x="1268" y="780" class="tiny muted">9</text><circle cx="1291" cy="775" r="3" fill="#a93930"/>
+    <rect x="1316" y="753" width="185" height="44" rx="6" class="surface"/><text x="1330" y="780" class="small bold">Maintenance</text>
+  </g>
+  <text x="826" y="827" class="tiny muted">Swipe to reach all five sections. Selected tab stays visible.</text>
+
+  <text x="40" y="902" class="body bold">Why this is different from the previous strip</text>
+  <text x="40" y="930" class="body muted">Compact height + separate button outlines + a solid selected state. No secondary descriptions, large blocks, or unused trailing divider.</text>
+  <text x="40" y="974" class="small muted">Revised mockup only · App unchanged · Counts and warning dots remain tied to each section’s records</text>
+</svg>

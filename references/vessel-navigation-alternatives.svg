@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1570" viewBox="0 0 1600 1570">
+  <defs>
+    <style>
+      text{font-family:"Segoe UI",Arial,sans-serif;fill:#203344}
+      .muted{fill:#607384}.teal{fill:#087f89}.white{fill:#fff}.bold{font-weight:600}
+      .small{font-size:12px}.body{font-size:14px}.tiny{font-size:10px}
+      .surface{fill:#fff;stroke:#dce4ea}
+    </style>
+    <symbol id="heading" viewBox="0 0 1440 114">
+      <text x="0" y="16" class="small muted">Workspace / Fleet / <tspan class="bold" fill="#203344">Sedar 1</tspan></text>
+      <text x="0" y="48" font-size="10" font-weight="700" letter-spacing="1.4" fill="#fb603f">FLEET OPERATIONS · VESSEL WORKSPACE</text>
+      <text x="0" y="87" font-size="33" font-weight="750" letter-spacing="-.7">M/TUG Sedar 1</text>
+      <rect x="262" y="65" width="91" height="25" rx="12" fill="#e5f3ed"/><circle cx="275" cy="78" r="3" fill="#398260"/><text x="286" y="82" font-size="10" fill="#276c51">AVAILABLE</text>
+      <text x="0" y="112" class="small muted">Batangas Port · Harbor tug · Twin Z-drive</text>
+      <g fill="none" stroke="#29475c" stroke-width="1.6" stroke-linecap="round"><path d="M1417 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M1409 21h4"/></g>
+      <rect x="1416" y="-1" width="22" height="17" rx="8" fill="#c8443c"/><text x="1421" y="11" font-size="9" class="white bold">10</text>
+    </symbol>
+    <symbol id="profile" viewBox="0 0 1440 124">
+      <rect x=".5" y=".5" width="1439" height="123" rx="8" class="surface"/>
+      <path d="M9 1H240V123H9Q1 123 1 115V9Q1 1 9 1Z" fill="#d7eaf1"/>
+      <circle cx="206" cy="26" r="13" fill="#fff4d0"/>
+      <path d="M1 91H240V123H1Z" fill="#accfdf"/>
+      <path d="M18 80H225L206 103H42Z" fill="#244d64"/><rect x="80" y="50" width="92" height="30" fill="#fff"/><path d="M98 50V33H143L154 50Z" fill="#fff"/><path d="M119 33V17" stroke="#557e93" stroke-width="2"/><path d="M91 59h65" stroke="#7fabbc" stroke-width="7"/>
+      <text x="262" y="30" class="body bold">Vessel particulars</text><path d="M262 45H1414" stroke="#e8edf1"/>
+      <g class="tiny muted"><text x="262" y="70">OFFICIAL NUMBER</text><text x="535" y="70">CALL SIGN</text><text x="808" y="70">YEAR BUILT</text><text x="1081" y="70">HOME PORT</text></g>
+      <g class="small bold"><text x="262" y="96">PH-000451</text><text x="535" y="96">DUA-451</text><text x="808" y="96">2008</text><text x="1081" y="96">Batangas</text></g>
+    </symbol>
+    <symbol id="overview" viewBox="0 0 20 20"><path d="M2 2h6v6H2zM12 2h6v6h-6zM2 12h6v6H2zM12 12h6v6h-6z" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="document" viewBox="0 0 20 20"><path d="M11 2H4v16h12V7zM11 2v5h5M7 10h6M7 13h6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+    <symbol id="crew" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="6" r="3"/><path d="M2 18v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M14 3a3 3 0 0 1 0 6M16 12a4 4 0 0 1 2 4v2"/></g></symbol>
+    <symbol id="maintenance" viewBox="0 0 20 20"><path d="M12 4a4 4 0 0 0-5 5l-5 5 3 3 5-5a4 4 0 0 0 5-5l-3 3-3-3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+    <symbol id="inventory" viewBox="0 0 20 20"><path d="m2 6 8-4 8 4v9l-8 4-8-4zM2 6l8 4 8-4M10 10v9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+  </defs>
+  <rect width="1600" height="1570" fill="#e8eef3"/>
+  <text x="40" y="54" font-size="28" font-weight="700">Vessel navigation / Three lighter alternatives</text>
+  <text x="40" y="83" class="body muted">Same five destinations. Navigation stays immediately after the vessel identity, before the selected section’s content.</text>
+
+  <!-- 1: evenly distributed underline tabs -->
+  <text x="40" y="137" font-size="19" font-weight="700">01 / Full-width underline tabs</text>
+  <rect x="343" y="117" width="116" height="25" rx="12" fill="#dcefeb"/><text x="356" y="134" font-size="11" class="teal bold">RECOMMENDED</text>
+  <text x="40" y="163" class="small muted">Five equal-width destinations. No separate cards: a light active background, darker text, and a clear teal underline define selection.</text>
+  <rect x="40" y="183" width="1520" height="350" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <use href="#heading" x="80" y="202" width="1440" height="114"/>
+  <path d="M80 385H1520" stroke="#d5e0e8"/>
+  <rect x="80" y="337" width="288" height="47" rx="5" fill="#e9f3f4"/>
+  <use href="#overview" x="164" y="352" width="16" height="16" color="#087f89"/><text x="190" y="366" font-size="13" class="teal bold">Overview</text>
+  <path d="M80 384H368" stroke="#087f89" stroke-width="3"/>
+  <use href="#document" x="441" y="352" width="16" height="16" color="#718b9e"/><text x="467" y="366" font-size="13" class="bold">Documents</text><rect x="550" y="349" width="25" height="22" rx="4" fill="#e7eef3"/><text x="556" y="364" class="tiny muted">14</text><circle cx="588" cy="360" r="3" fill="#a93930"/>
+  <use href="#crew" x="758" y="352" width="16" height="16" color="#718b9e"/><text x="784" y="366" font-size="13" class="bold">Crew</text><rect x="828" y="349" width="21" height="22" rx="4" fill="#e7eef3"/><text x="835" y="364" class="tiny muted">9</text><circle cx="862" cy="360" r="3" fill="#a93930"/>
+  <use href="#maintenance" x="1001" y="352" width="16" height="16" color="#718b9e"/><text x="1027" y="366" font-size="13" class="bold">Maintenance</text><rect x="1122" y="349" width="25" height="22" rx="4" fill="#e7eef3"/><text x="1128" y="364" class="tiny muted">18</text><circle cx="1160" cy="360" r="3" fill="#b48438"/>
+  <use href="#inventory" x="1305" y="352" width="16" height="16" color="#718b9e"/><text x="1331" y="366" font-size="13" class="bold">Inventory</text><rect x="1400" y="349" width="25" height="22" rx="4" fill="#e7eef3"/><text x="1406" y="364" class="tiny muted">26</text><circle cx="1438" cy="360" r="3" fill="#b48438"/>
+  <use href="#profile" x="80" y="403" width="1440" height="124"/>
+
+  <!-- 2: one soft segmented surface -->
+  <text x="40" y="592" font-size="19" font-weight="700">02 / Light segmented navigation</text>
+  <text x="40" y="618" class="small muted">A continuous soft-gray track with five equal segments. The active white pill has a subtle shadow and teal text, not a dark fill.</text>
+  <rect x="40" y="638" width="1520" height="350" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <use href="#heading" x="80" y="657" width="1440" height="114"/>
+  <rect x="80" y="792" width="1440" height="48" rx="9" fill="#e6edf2"/>
+  <rect x="85" y="798" width="279" height="38" rx="6" fill="#10283b" opacity=".07"/>
+  <rect x="85" y="797" width="279" height="38" rx="6" fill="#fff" stroke="#d8e6e8"/>
+  <use href="#overview" x="164" y="808" width="16" height="16" color="#087f89"/><text x="190" y="822" font-size="13" class="teal bold">Overview</text>
+  <use href="#document" x="441" y="808" width="16" height="16" color="#718b9e"/><text x="467" y="822" font-size="13" class="bold">Documents</text><rect x="550" y="805" width="25" height="22" rx="4" fill="#f4f7f9"/><text x="556" y="820" class="tiny muted">14</text><circle cx="588" cy="816" r="3" fill="#a93930"/>
+  <use href="#crew" x="758" y="808" width="16" height="16" color="#718b9e"/><text x="784" y="822" font-size="13" class="bold">Crew</text><rect x="828" y="805" width="21" height="22" rx="4" fill="#f4f7f9"/><text x="835" y="820" class="tiny muted">9</text><circle cx="862" cy="816" r="3" fill="#a93930"/>
+  <use href="#maintenance" x="1001" y="808" width="16" height="16" color="#718b9e"/><text x="1027" y="822" font-size="13" class="bold">Maintenance</text><rect x="1122" y="805" width="25" height="22" rx="4" fill="#f4f7f9"/><text x="1128" y="820" class="tiny muted">18</text><circle cx="1160" cy="816" r="3" fill="#b48438"/>
+  <use href="#inventory" x="1305" y="808" width="16" height="16" color="#718b9e"/><text x="1331" y="822" font-size="13" class="bold">Inventory</text><rect x="1400" y="805" width="25" height="22" rx="4" fill="#f4f7f9"/><text x="1406" y="820" class="tiny muted">26</text><circle cx="1438" cy="816" r="3" fill="#b48438"/>
+  <use href="#profile" x="80" y="858" width="1440" height="124"/>
+
+  <!-- 3: local vertical menu -->
+  <text x="40" y="1047" font-size="19" font-weight="700">03 / Local vertical menu</text>
+  <text x="40" y="1073" class="small muted">A compact left-hand section menu inside the vessel workspace. Clear selection, but less room for content beside the global sidebar.</text>
+  <rect x="40" y="1093" width="1520" height="350" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <use href="#heading" x="80" y="1112" width="1440" height="114"/>
+  <rect x="80" y="1249" width="230" height="176" rx="8" class="surface"/>
+  <rect x="87" y="1256" width="216" height="29" rx="5" fill="#edf7f7"/><path d="M88 1258V1283" stroke="#087f89" stroke-width="3"/>
+  <use href="#overview" x="100" y="1263" width="14" height="14" color="#087f89"/><text x="124" y="1276" class="small teal bold">Overview</text>
+  <use href="#document" x="100" y="1295" width="14" height="14" color="#718b9e"/><text x="124" y="1308" class="small">Documents</text><text x="262" y="1308" class="tiny muted">14</text><circle cx="290" cy="1304" r="3" fill="#a93930"/>
+  <use href="#crew" x="100" y="1327" width="14" height="14" color="#718b9e"/><text x="124" y="1340" class="small">Crew</text><text x="266" y="1340" class="tiny muted">9</text><circle cx="290" cy="1336" r="3" fill="#a93930"/>
+  <use href="#maintenance" x="100" y="1359" width="14" height="14" color="#718b9e"/><text x="124" y="1372" class="small">Maintenance</text><text x="262" y="1372" class="tiny muted">18</text><circle cx="290" cy="1368" r="3" fill="#b48438"/>
+  <use href="#inventory" x="100" y="1391" width="14" height="14" color="#718b9e"/><text x="124" y="1404" class="small">Inventory</text><text x="262" y="1404" class="tiny muted">26</text><circle cx="290" cy="1400" r="3" fill="#b48438"/>
+  <svg x="330" y="1249" width="1190" height="124" viewBox="0 0 1440 124"><use href="#profile" width="1440" height="124"/></svg>
+
+  <text x="40" y="1490" class="body bold">My pick: 01 for a clean enterprise look, or 02 if you want a more polished, app-like control.</text>
+  <text x="40" y="1518" class="small muted">Mobile: horizontally scrollable tabs for 01–02; a labeled section dropdown for 03. Warning dots would have accessible descriptions.</text>
+  <text x="40" y="1546" class="small muted">Mockups only · Simplified content previews · No application changes</text>
+</svg>

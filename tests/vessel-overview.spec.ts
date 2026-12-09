@@ -13,7 +13,7 @@ test("vessel overview shows organized particulars and record-based metrics", asy
   await expect(overview.locator('[data-vessel-metric="crew"] strong')).toHaveText("9");
   await expect(overview.locator('[data-vessel-metric="crew"]')).toContainText("Crew assigned");
   await expect(overview.locator("progress")).toHaveCount(0);
-  await expect(page.locator(".section-cards a")).toHaveCount(4);
+  await expect(page.locator("[data-vessel-navigation] a")).toHaveCount(5);
   await expect(page.locator(".overview-columns .urgent")).toBeVisible();
 });
 

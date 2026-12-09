@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 test("new vessels have working detail pages and seeded records", async ({ page }) => {
   for (const boat of [5, 8, 9]) {
     await page.goto(`/boats/${boat}/documents`);
-    await expect(page.locator(".vessel-info h1:visible")).toContainText(`Sedar ${boat}`);
+    await expect(page.getByRole("heading", { name: `M/TUG Sedar ${boat}`, exact: true })).toBeVisible();
     await expect(page.locator(".record-row:visible")).toHaveCount(14);
   }
 });

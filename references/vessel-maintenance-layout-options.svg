@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1630" viewBox="0 0 1600 1630">
+<defs>
+<style>
+text{font-family:"Segoe UI",Arial,sans-serif;fill:#203344}
+.muted{fill:#607384}.teal{fill:#087f89}.white{fill:white}.bold{font-weight:600}.small{font-size:12px}.body{font-size:14px}.surface{fill:white;stroke:#dce4ea}.label{font-size:10px;fill:#748796;letter-spacing:.7px;font-weight:600}
+</style>
+<symbol id="heading" viewBox="0 0 1440 60">
+<text y="24" font-size="23" font-weight="700">Maintenance</text><text y="49" class="small muted">Sedar 1 · 18 equipment records · 1 service due soon</text>
+<rect x="1100" y="3" width="145" height="39" rx="6" class="surface"/><text x="1135" y="28" class="small">Enter hours</text>
+<rect x="1257" y="3" width="183" height="39" rx="6" fill="#087f89"/><text x="1293" y="28" class="small white bold">+ Log a service</text>
+</symbol>
+<symbol id="toolbar" viewBox="0 0 1440 42">
+<rect x=".5" y=".5" width="459" height="40" rx="6" class="surface"/><text x="16" y="26" class="small muted">⌕  Search equipment or model…</text>
+<rect x="477" y="1" width="82" height="40" rx="6" fill="#102f49"/><text x="494" y="26" class="small white bold">All 18</text>
+<text x="581" y="26" class="small">Due now 0</text><text x="704" y="26" class="small">Due soon 1</text><text x="838" y="26" class="small">Not due 17</text>
+<text x="1257" y="26" class="small muted">Sort: Hours remaining ⌄</text>
+</symbol>
+<symbol id="soon" viewBox="0 0 95 24"><rect width="95" height="24" rx="12" fill="#875717"/><text x="13" y="16" font-size="10" class="white bold">DUE SOON</text></symbol>
+<symbol id="notdue" viewBox="0 0 90 24"><rect width="90" height="24" rx="12" fill="#e5f3ed"/><text x="16" y="16" font-size="10" fill="#276c51" font-weight="600">NOT DUE</text></symbol>
+</defs>
+<rect width="1600" height="1630" fill="#e8eef3"/>
+<text x="40" y="54" font-size="28" font-weight="700">Vessel maintenance / Equipment workspace concepts</text>
+<text x="40" y="83" class="body muted">Put equipment, running hours, and the next service threshold in focus. Keep service actions close to the selected equipment.</text>
+
+<text x="40" y="137" font-size="19" class="bold">01 / Clean equipment table</text>
+<rect x="323" y="117" width="116" height="25" rx="12" fill="#dcefeb"/><text x="336" y="134" font-size="11" class="teal bold">RECOMMENDED</text>
+<text x="40" y="163" class="small muted">Match Documents and Crew: local search, counted filters, clear hour columns, and compact row actions. Remove the tall hours banner.</text>
+<rect x="40" y="183" width="1520" height="392" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+<use href="#heading" x="80" y="202" width="1440" height="60"/>
+<use href="#toolbar" x="80" y="278" width="1440" height="42"/>
+<rect x="80" y="339" width="1440" height="213" rx="8" class="surface"/>
+<path d="M80 379H1520M80 437H1520M80 495H1520" stroke="#e3eaf0"/>
+<g class="label"><text x="98" y="364">EQUIPMENT / MODEL</text><text x="747" y="364">RUNNING HOURS</text><text x="935" y="364">NEXT SERVICE AT</text><text x="1131" y="364">REMAINING / STATUS</text><text x="1440" y="364">OPEN</text></g>
+<text x="98" y="404" class="body bold">Port main engine</text><text x="98" y="424" font-size="11" class="muted">Yanmar 6EY · 1,600 HP</text><text x="747" y="413" class="body bold">12,480 h</text><text x="935" y="413" class="small">12,520 h</text><text x="1131" y="413" class="small bold" fill="#875717">40 h left</text><use href="#soon" x="1240" y="397" width="95" height="24"/><text x="1452" y="414" font-size="19" class="teal">→</text>
+<text x="98" y="462" class="body bold">Starboard main engine</text><text x="98" y="482" font-size="11" class="muted">Yanmar 6EY · 1,600 HP</text><text x="747" y="471" class="body bold">12,455 h</text><text x="935" y="471" class="small">12,520 h</text><text x="1131" y="471" class="small">65 h left</text><use href="#notdue" x="1240" y="455" width="90" height="24"/><text x="1452" y="472" font-size="19" class="teal">→</text>
+<text x="98" y="520" class="body bold">Generator 2</text><text x="98" y="540" font-size="11" class="muted">Equipment service schedule</text><text x="747" y="529" class="body bold">5,980 h</text><text x="935" y="529" class="small">6,250 h</text><text x="1131" y="529" class="small">270 h left</text><use href="#notdue" x="1240" y="513" width="90" height="24"/><text x="1452" y="530" font-size="19" class="teal">→</text>
+
+<text x="40" y="635" font-size="19" class="bold">02 / Equipment roster + service panel</text>
+<text x="40" y="661" class="small muted">Select equipment to enter hours, log a service, plan work, and review history without leaving the roster. Same interaction as Documents and Crew.</text>
+<rect x="40" y="681" width="1520" height="445" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+<use href="#heading" x="80" y="700" width="1440" height="60"/>
+<use href="#toolbar" x="80" y="775" width="1440" height="42"/>
+<rect x="80" y="835" width="972" height="266" rx="8" class="surface"/>
+<g class="label"><text x="98" y="861">EQUIPMENT</text><text x="636" y="861">RUNNING / NEXT AT</text><text x="856" y="861">REMAINING</text></g>
+<path d="M80 877H1052M80 950H1052M80 1023H1052" stroke="#e3eaf0"/>
+<rect x="81" y="878" width="970" height="71" fill="#edf7f7"/><path d="M81 878V949" stroke="#087f89" stroke-width="3"/>
+<text x="98" y="907" class="body bold">Port main engine</text><text x="98" y="928" font-size="11" class="muted">Yanmar 6EY · 1,600 HP</text><text x="636" y="907" class="small bold">12,480 h</text><text x="636" y="928" font-size="11" class="muted">Next at 12,520 h</text><text x="856" y="907" class="small bold" fill="#875717">40 h left</text><text x="856" y="928" font-size="10" fill="#875717">DUE SOON</text>
+<text x="98" y="980" class="body bold">Starboard main engine</text><text x="98" y="1001" font-size="11" class="muted">Yanmar 6EY · 1,600 HP</text><text x="636" y="980" class="small bold">12,455 h</text><text x="636" y="1001" font-size="11" class="muted">Next at 12,520 h</text><text x="856" y="980" class="small">65 h left</text>
+<text x="98" y="1053" class="body bold">Generator 2</text><text x="98" y="1074" font-size="11" class="muted">Equipment service schedule</text><text x="636" y="1053" class="small bold">5,980 h</text><text x="636" y="1074" font-size="11" class="muted">Next at 6,250 h</text><text x="856" y="1053" class="small">270 h left</text>
+<rect x="1070" y="835" width="450" height="266" rx="8" class="surface"/>
+<text x="1090" y="861" class="label">SELECTED EQUIPMENT</text><text x="1492" y="861" class="small muted">×</text>
+<text x="1090" y="892" font-size="18" class="bold">Port main engine</text><text x="1090" y="914" class="small muted">Yanmar 6EY · 1,600 HP</text>
+<rect x="1090" y="930" width="410" height="45" rx="6" fill="#fff4df"/><text x="1104" y="958" class="small bold" fill="#875717">40 h left · Next service at 12,520 h</text>
+<rect x="1090" y="989" width="198" height="37" rx="6" fill="#087f89"/><text x="1148" y="1013" class="small white bold">Log a service</text>
+<rect x="1300" y="989" width="200" height="37" rx="6" class="surface"/><text x="1365" y="1013" class="small">Enter hours</text>
+<text x="1090" y="1052" class="small teal">Plan service →</text><text x="1090" y="1080" font-size="11" class="muted">History · 10 Oct · Oil change + fuel filters</text>
+
+<text x="40" y="1186" font-size="19" class="bold">03 / Urgency-first maintenance queue</text>
+<text x="40" y="1212" class="small muted">Prioritize service work instead of scanning the whole equipment list. Useful for daily checks; less compact for comparing running-hour readings.</text>
+<rect x="40" y="1232" width="1520" height="241" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+<use href="#heading" x="80" y="1251" width="1440" height="60"/>
+<rect x="80" y="1325" width="467" height="124" rx="8" class="surface"/><rect x="566" y="1325" width="467" height="124" rx="8" class="surface"/><rect x="1052" y="1325" width="468" height="124" rx="8" class="surface"/>
+<text x="98" y="1353" class="body bold">Due now</text><text x="508" y="1353" class="small muted">0</text><text x="98" y="1385" class="small muted">No equipment at or beyond its service threshold.</text><text x="98" y="1425" font-size="11" class="muted">Based on saved running hours only</text>
+<text x="584" y="1353" class="body bold">Due soon</text><text x="994" y="1353" class="small muted">1</text><text x="584" y="1385" class="small bold">Port main engine</text><text x="584" y="1406" font-size="11" fill="#875717">40 h remaining · 12,480 / 12,520 h</text><text x="584" y="1429" class="small teal">Review service →</text>
+<text x="1070" y="1353" class="body bold">Not due</text><text x="1473" y="1353" class="small muted">17</text><text x="1070" y="1385" class="small muted">Next: Starboard main engine · 65 h left</text><text x="1070" y="1429" class="small teal">Browse all equipment →</text>
+
+<text x="40" y="1520" class="body bold">Recommended: Option 1 with Option 2’s selected-equipment panel.</text>
+<text x="40" y="1548" class="small muted">Due now: 0 h or less remaining · Due soon: 1–50 h remaining · Not due: more than 50 h · Missing readings should show “Not recorded.”</text>
+<text x="40" y="1576" class="small muted">Mobile: stacked equipment rows and a full-width service panel. No percentage gauges without a recorded service-interval baseline.</text>
+<text x="40" y="1604" class="small muted">Mockups only · Sample running-hour records · No verified “last entered” timestamp or calendar service date inferred · App unchanged</text>
+</svg>

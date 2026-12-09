@@ -84,7 +84,7 @@ test("stock validation and delivery update all task counts", async ({
     .getByRole("dialog")
     .getByRole("button", { name: "Save", exact: true })
     .click();
-  await expect(page.locator(".detail h1")).toContainText("220");
+  await expect(page.locator("[data-stock-quantity]")).toContainText("220");
   await expect(page.locator(".alert-link b")).toHaveText("9");
 });
 test("logging service deducts stock and removes due task", async ({ page }) => {
@@ -102,7 +102,7 @@ test("logging service deducts stock and removes due task", async ({ page }) => {
   await expect(page.locator(".alert-link b")).toHaveText("9");
   await page.goto("/boats/1/consumables");
   await expect(
-    page.getByRole("button", { name: /Lube oil SAE 40/ }),
+    page.getByRole("row").filter({ hasText: "Lube oil SAE 40" }),
   ).toContainText("60 L");
 });
 test("crew transfer changes assignment counts", async ({ page }) => {
@@ -144,9 +144,10 @@ test("mobile navigation, translation, coming soon and keyboard dialog", async ({
   await page
     .getByRole("button", { name: "Mag-upload ng bagong kopya" })
     .click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  const uploadDialog = page.getByRole("dialog", { name: "Mag-upload ng bagong kopya", exact: true });
+  await expect(uploadDialog).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(uploadDialog).toBeHidden();
 });
 
 test("healthy boats show success rather than warning cues", async ({
@@ -217,7 +218,7 @@ test("sidebar highlights the boat across sections and browser navigation", async
   await expect(seven).toHaveClass("active");
   await expect(seven).toHaveAttribute("aria-current", "page");
   await expect(fleet).not.toHaveClass("active");
-  await page.locator('.section-cards a[href="/boats/7/documents"]').click();
+  await page.locator('[data-vessel-navigation] a[href="/boats/7/documents"]').click();
   await expect(seven).toHaveAttribute("aria-current", "location");
   await sidebar.locator('a[href="/boats/1"]').click();
   await expect(sidebar.locator('a[href="/boats/1"]')).toHaveClass("active");

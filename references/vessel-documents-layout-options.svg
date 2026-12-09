@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1770" viewBox="0 0 1600 1770">
+  <defs>
+    <style>
+      text{font-family:"Segoe UI",Arial,sans-serif;fill:#203344}
+      .muted{fill:#607384}.teal{fill:#087f89}.white{fill:#fff}.bold{font-weight:600}
+      .small{font-size:12px}.body{font-size:14px}.tiny{font-size:10px}
+      .surface{fill:#fff;stroke:#dce4ea}
+      .label{font-size:10px;fill:#748796;font-weight:600;letter-spacing:.8px}
+    </style>
+    <symbol id="search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l5 5"/></g></symbol>
+    <symbol id="file" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7zM14 2v5h5M8 12h8M8 16h6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+    <symbol id="expired" viewBox="0 0 82 24"><rect width="82" height="24" rx="12" fill="#a93930"/><text x="16" y="16" font-size="10" class="white bold">EXPIRED</text></symbol>
+    <symbol id="soon" viewBox="0 0 92 24"><rect width="92" height="24" rx="12" fill="#875717"/><text x="12" y="16" font-size="10" class="white bold">DUE SOON</text></symbol>
+    <symbol id="valid" viewBox="0 0 66 24"><rect width="66" height="24" rx="12" fill="#276c51"/><text x="16" y="16" font-size="10" class="white bold">VALID</text></symbol>
+    <symbol id="title" viewBox="0 0 1440 61">
+      <text x="0" y="24" font-size="23" font-weight="700">Documents</text><text x="0" y="49" class="small muted">Sedar 1 · 14 documents · 3 need attention</text>
+      <rect x="1272" y="4" width="168" height="38" rx="6" fill="#087f89"/><text x="1290" y="28" class="small white bold">+ Add a document</text>
+    </symbol>
+    <symbol id="filters" viewBox="0 0 1440 41">
+      <rect x=".5" y=".5" width="479" height="39" rx="6" class="surface"/><use href="#search" x="13" y="12" width="17" height="17" color="#607384"/><text x="43" y="25" class="small muted">Search documents or issuers…</text>
+      <rect x="500" y="1" width="97" height="39" rx="6" fill="#102f49"/><text x="516" y="26" class="small white bold">All <tspan fill="#bdd0de">14</tspan></text>
+      <text x="621" y="26" class="small">Expired <tspan font-weight="600" fill="#a93930">1</tspan></text>
+      <text x="737" y="26" class="small">Expiring soon <tspan font-weight="600" fill="#875717">2</tspan></text>
+      <text x="895" y="26" class="small">Valid <tspan font-weight="600">10</tspan></text>
+      <text x="995" y="26" class="small">No expiry <tspan font-weight="600">1</tspan></text>
+      <text x="1308" y="26" class="small muted">Sort: Expiry soonest ⌄</text>
+    </symbol>
+  </defs>
+  <rect width="1600" height="1770" fill="#e8eef3"/>
+  <text x="40" y="54" font-size="28" font-weight="700">Vessel documents / Workspace concepts</text>
+  <text x="40" y="83" class="body muted">Clearer document identity, meaningful expiry information, compact status labels, and fewer repeated “View” buttons.</text>
+
+  <!-- Option 1 -->
+  <text x="40" y="137" font-size="19" font-weight="700">01 / Clean operational table</text>
+  <rect x="338" y="117" width="116" height="25" rx="12" fill="#dcefeb"/><text x="351" y="134" font-size="11" class="teal bold">RECOMMENDED</text>
+  <text x="40" y="163" class="small muted">Keep the familiar list. Add local search, status counts, explicit expiry dates, and a clear row action. Issuer sits beneath each document name.</text>
+  <rect x="40" y="183" width="1520" height="413" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <use href="#title" x="80" y="202" width="1440" height="61"/>
+  <use href="#filters" x="80" y="278" width="1440" height="41"/>
+  <rect x="80" y="339" width="1440" height="233" rx="8" class="surface"/>
+  <path d="M80 379H1520M80 443H1520M80 507H1520" stroke="#e3eaf0"/>
+  <g class="label"><text x="98" y="364">DOCUMENT / ISSUER</text><text x="906" y="364">EXPIRY DATE</text><text x="1170" y="364">STATUS</text><text x="1440" y="364">OPEN</text></g>
+  <use href="#file" x="100" y="396" width="22" height="24" color="#8c6470"/><text x="137" y="404" class="body bold">Fire extinguisher service certificate</text><text x="137" y="424" font-size="11" class="muted">Fire equipment contractor</text>
+  <text x="906" y="404" class="small">04 Dec 2026</text><text x="906" y="424" font-size="11" fill="#a93930">3 days overdue</text><use href="#expired" x="1170" y="397" width="82" height="24"/>
+  <rect x="1442" y="392" width="34" height="34" rx="5" fill="#f0f5f7"/><text x="1452" y="415" font-size="18" class="teal">→</text>
+  <use href="#file" x="100" y="460" width="22" height="24" color="#8b8470"/><text x="137" y="468" class="body bold">Ship station license (radio)</text><text x="137" y="488" font-size="11" class="muted">NTC</text>
+  <text x="906" y="468" class="small">19 Dec 2026</text><text x="906" y="488" font-size="11" fill="#875717">12 days left</text><use href="#soon" x="1170" y="461" width="92" height="24"/>
+  <rect x="1442" y="456" width="34" height="34" rx="5" fill="#f0f5f7"/><text x="1452" y="479" font-size="18" class="teal">→</text>
+  <use href="#file" x="100" y="524" width="22" height="24" color="#8b8470"/><text x="137" y="532" class="body bold">Hull and machinery insurance</text><text x="137" y="552" font-size="11" class="muted">Insurer</text>
+  <text x="906" y="532" class="small">03 Jan 2027</text><text x="906" y="552" font-size="11" fill="#875717">27 days left</text><use href="#soon" x="1170" y="525" width="92" height="24"/>
+  <rect x="1442" y="520" width="34" height="34" rx="5" fill="#f0f5f7"/><text x="1452" y="543" font-size="18" class="teal">→</text>
+
+  <!-- Option 2 -->
+  <text x="40" y="656" font-size="19" font-weight="700">02 / Split-view document workspace</text>
+  <text x="40" y="682" class="small muted">Select a document on the left; review its expiry and upload a new copy on the right. Useful for processing several renewals in one session.</text>
+  <rect x="40" y="702" width="1520" height="443" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <use href="#title" x="80" y="721" width="1440" height="61"/>
+  <rect x="80" y="797" width="978" height="324" rx="8" class="surface"/>
+  <rect x="96" y="813" width="481" height="37" rx="5" class="surface"/><use href="#search" x="108" y="824" width="17" height="17" color="#607384"/><text x="138" y="837" class="small muted">Search documents…</text>
+  <text x="600" y="837" class="small teal bold">All 14</text><text x="679" y="837" class="small muted">Expired 1</text><text x="782" y="837" class="small muted">Due soon 2</text><text x="899" y="837" class="small muted">More ⌄</text>
+  <path d="M80 865H1058M80 939H1058M80 1013H1058" stroke="#e3eaf0"/>
+  <rect x="81" y="866" width="976" height="72" fill="#edf7f7"/><path d="M81 866V938" stroke="#087f89" stroke-width="3"/>
+  <use href="#file" x="100" y="887" width="22" height="24" color="#087f89"/><text x="137" y="894" class="body bold">Fire extinguisher service certificate</text><text x="137" y="915" font-size="11" class="muted">Fire equipment contractor</text><use href="#expired" x="916" y="889" width="82" height="24"/>
+  <use href="#file" x="100" y="961" width="22" height="24" color="#7a8c9b"/><text x="137" y="968" class="body bold">Ship station license (radio)</text><text x="137" y="989" font-size="11" class="muted">NTC · 12 days left</text><use href="#soon" x="906" y="963" width="92" height="24"/>
+  <use href="#file" x="100" y="1035" width="22" height="24" color="#7a8c9b"/><text x="137" y="1042" class="body bold">Hull and machinery insurance</text><text x="137" y="1063" font-size="11" class="muted">Insurer · 27 days left</text><use href="#soon" x="906" y="1037" width="92" height="24"/>
+  <text x="98" y="1102" class="tiny muted">14 documents · Selected document stays highlighted</text>
+  <rect x="1076" y="797" width="444" height="324" rx="8" class="surface"/>
+  <text x="1096" y="824" class="label">SELECTED DOCUMENT</text><text x="1490" y="824" class="small muted">×</text>
+  <text x="1096" y="855" font-size="17" class="bold">Fire extinguisher</text><text x="1096" y="878" font-size="17" class="bold">service certificate</text>
+  <use href="#expired" x="1096" y="895" width="82" height="24"/><text x="1191" y="911" class="small muted">3 days overdue</text>
+  <path d="M1096 935H1500" stroke="#e3eaf0"/>
+  <text x="1096" y="962" class="small muted">Expiry date</text><text x="1330" y="962" class="small bold">04 Dec 2026</text>
+  <text x="1096" y="991" class="small muted">Issuer</text><text x="1330" y="991" class="small bold">Fire equipment contractor</text>
+  <rect x="1096" y="1020" width="404" height="39" rx="6" fill="#087f89"/><text x="1226" y="1045" class="small white bold">Upload new copy</text>
+  <text x="1096" y="1091" class="small teal">Copies &amp; history →</text>
+
+  <!-- Option 3 -->
+  <text x="40" y="1205" font-size="19" font-weight="700">03 / Expiry-first groups</text>
+  <text x="40" y="1231" class="small muted">Group records by what needs action. Expired and expiring-soon documents are prominent; valid and non-expiring records can stay collapsed.</text>
+  <rect x="40" y="1251" width="1520" height="374" rx="10" fill="#f4f7f9" stroke="#cedae3"/>
+  <use href="#title" x="80" y="1270" width="1440" height="61"/>
+  <rect x="80" y="1344" width="1440" height="37" rx="6" class="surface"/><use href="#search" x="93" y="1354" width="17" height="17" color="#607384"/><text x="123" y="1368" class="small muted">Search all documents…</text>
+  <rect x="80" y="1395" width="707" height="134" rx="8" class="surface"/><rect x="805" y="1395" width="715" height="134" rx="8" class="surface"/>
+  <rect x="81" y="1396" width="4" height="132" rx="2" fill="#a93930"/>
+  <text x="99" y="1422" class="small bold" fill="#a93930">⌄ Expired</text><rect x="184" y="1407" width="23" height="20" rx="5" fill="#fce9e7"/><text x="192" y="1421" class="tiny bold" fill="#a93930">1</text>
+  <path d="M98 1437H769" stroke="#e8edf1"/><text x="99" y="1461" class="small bold">Fire extinguisher service certificate</text><text x="99" y="1482" font-size="11" class="muted">Expired 3 days ago · Fire equipment contractor</text><text x="99" y="1511" class="small teal bold">Review document →</text>
+  <rect x="806" y="1396" width="4" height="132" rx="2" fill="#b48438"/>
+  <text x="824" y="1422" class="small bold" fill="#875717">⌄ Expiring soon</text><rect x="945" y="1407" width="23" height="20" rx="5" fill="#fff1d9"/><text x="953" y="1421" class="tiny bold" fill="#875717">2</text>
+  <path d="M824 1437H1502" stroke="#e8edf1"/><text x="824" y="1461" class="small bold">Ship station license (radio)</text><text x="1373" y="1461" class="small muted">12 days left →</text><path d="M824 1474H1502" stroke="#edf1f4"/><text x="824" y="1500" class="small bold">Hull and machinery insurance</text><text x="1373" y="1500" class="small muted">27 days left →</text>
+  <rect x="80" y="1543" width="707" height="50" rx="7" class="surface"/><text x="99" y="1574" class="small bold">› Valid documents</text><text x="735" y="1574" class="small muted">10</text>
+  <rect x="805" y="1543" width="715" height="50" rx="7" class="surface"/><text x="824" y="1574" class="small bold">› No expiry</text><text x="1474" y="1574" class="small muted">1</text>
+
+  <text x="40" y="1671" class="body bold">My recommendation: Option 1, with Option 2’s detail panel when a row is selected.</text>
+  <text x="40" y="1699" class="small muted">Mobile: stacked document rows; selected details open as a full-width panel. Search and all status filters remain available.</text>
+  <text x="40" y="1727" class="small muted">Valid and No expiry are shown as separate groups here. Mock expiry dates are derived from the existing sample date (7 Dec 2026), not verified certificate dates.</text>
+  <text x="40" y="1755" class="small muted">Visual concepts only · App unchanged · No bulk actions or new compliance claims introduced</text>
+</svg>

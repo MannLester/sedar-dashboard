@@ -1,0 +1,47 @@
+.inventory table th:nth-child(2),
+.inventory table th:nth-child(3) {
+  width: 16%;
+}
+.inventory table th:nth-child(4) {
+  width: 20%;
+}
+.inventory table th:last-child {
+  width: 48px;
+}
+.inventory .onHand {
+  margin: 0 0 4px;
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.quantityLabel {
+  margin-bottom: 16px;
+  font-size: 11px;
+}
+.requested {
+  color: var(--teal);
+}
+.mobileLabel {
+  display: none;
+}
+@media (min-width: 1201px) and (max-width: 1450px) {
+  .inventory .split table th:nth-child(2),
+  .inventory .split table th:nth-child(3) {
+    width: 95px;
+  }
+  .inventory .split table th:nth-child(4) {
+    width: 115px;
+  }
+}
+@media (max-width: 600px) {
+  .mobileLabel {
+    display: inline;
+    color: var(--muted);
+  }
+  .inventory .quantity,
+  .inventory .threshold,
+  .inventory .stock {
+    grid-column: 1 / 3;
+  }
+}

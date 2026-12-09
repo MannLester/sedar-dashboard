@@ -3,17 +3,19 @@
 import { useId } from "react";
 import Image from "next/image";
 import { ShellIcon } from "@/components/shell-icon";
+import { VesselNavigation } from "@/components/vessel-navigation";
 import { getVesselOperation, sampleVesselParticulars as particulars, type RecordItem } from "@/lib/mock";
 import styles from "./vessel-overview.module.css";
 
 type VesselOverviewProps = {
   boat: number;
+  section?: string;
   records: RecordItem[];
   lang: string;
   t: (text: string) => string;
 };
 
-export function VesselOverview({ boat, records, lang, t }: VesselOverviewProps) {
+export function VesselOverview({ boat, section = "", records, lang, t }: VesselOverviewProps) {
   const titleId = useId();
   const msg = (en: string, fil: string) => lang === "fil" ? fil : en;
   const operation = getVesselOperation(boat);
@@ -61,6 +63,9 @@ export function VesselOverview({ boat, records, lang, t }: VesselOverviewProps) 
         </p>
       </div>
 
+      <VesselNavigation boat={boat} section={section} records={records} lang={lang} t={t} />
+
+      {!section && <>
       <div className={styles.profile}>
         <div className={styles.photo}>
           <Image
@@ -94,6 +99,7 @@ export function VesselOverview({ boat, records, lang, t }: VesselOverviewProps) 
         <summary>{msg("Vessel particulars", "Mga detalye ng bangka")}</summary>
         {details}
       </details>
+      </>}
     </section>
   );
 }

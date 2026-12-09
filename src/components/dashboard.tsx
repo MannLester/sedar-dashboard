@@ -6,8 +6,12 @@ import Image from "next/image";
 import { ShellIcon } from "@/components/shell-icon";
 import { FleetDirectory } from "@/components/fleet-directory";
 import { VesselOverview } from "@/components/vessel-overview";
+import { VesselDocuments } from "@/components/vessel-documents";
+import { VesselCrew } from "@/components/vessel-crew";
+import { VesselMaintenance } from "@/components/vessel-maintenance";
+import { VesselInventory } from "@/components/vessel-inventory";
 import { saveAttachment, openAttachment } from "@/lib/attachments";
-import { boats, seed, status, label, RecordItem, sampleVesselParticulars, extendSavedFleet } from "@/lib/mock";
+import { boats, seed, status, label, RecordItem, extendSavedFleet } from "@/lib/mock";
 const translations: Record<string, string> = {
   "Fuel on board": "Nakasakay na gasolina",
   "Main engine hours": "Oras ng pangunahing makina",
@@ -72,6 +76,7 @@ const translations: Record<string, string> = {
   "Order more": "Umorder pa",
   "Record usage": "Itala ang paggamit",
   "Enter hours": "Ilagay ang oras",
+  "Plan service": "Magplano ng serbisyo",
   "Move to another boat": "Ilipat sa ibang bangka",
   "Print history": "I-print ang kasaysayan",
   "Current and past copies": "Kasalukuyan at nakaraang kopya",
@@ -84,6 +89,8 @@ const translations: Record<string, string> = {
 };
 const sections = ["documents", "crew", "consumables", "parts"];
 const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const sectionLabel = (section: string) =>
+  section === "parts" ? "Maintenance" : section === "consumables" ? "Inventory" : title(section);
 export default function Dashboard() {
   const path = usePathname();
   const router = useRouter();
@@ -177,6 +184,7 @@ export default function Dashboard() {
         (a.days ?? 999) - (b.days ?? 999),
     );
   const boatIssues = (b: number) => issues.filter((r) => r.boat === b);
+  const RecordWorkspace = section === "crew" ? VesselCrew : VesselDocuments;
   const current = selected
     ? records.find((r) => r.id === selected.id) || selected
     : null;
@@ -196,7 +204,7 @@ export default function Dashboard() {
   useEffect(() => {
     if (!action) return;
     const previous = document.activeElement as HTMLElement;
-    const modal = document.querySelector<HTMLElement>("[role=dialog]");
+    const modal = document.querySelector<HTMLElement>(".modal[role=dialog]");
     const controls = () =>
       Array.from(
         modal?.querySelectorAll<HTMLElement>(
@@ -239,6 +247,18 @@ export default function Dashboard() {
     setError("");
     setFile("");
     setUpload(null);
+  }
+  function selectWorkspaceRecord(record: RecordItem) {
+    setSelected(record);
+    const url = new URL(window.location.href);
+    url.searchParams.set("record", record.id);
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  }
+  function closeWorkspaceRecord() {
+    setSelected(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("record");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
   }
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -316,7 +336,6 @@ export default function Dashboard() {
           name: String(d.get("name")),
           detail: "Assigned 7 Dec 2026",
           role: String(d.get("role")),
-          days: 365,
           history: [`Sedar ${boat} · assigned today`],
         },
       ]);
@@ -342,6 +361,10 @@ export default function Dashboard() {
         }
         update(current.id, { hours: n });
       } else if (action === "Record usage" || action === "Record a delivery") {
+        if (!Number.isFinite(current.quantity) || current.quantity! < 0) {
+          setError(msg("Current stock quantity is not recorded. Confirm the opening balance before recording a movement.", "Hindi nakatala ang kasalukuyang dami. Kumpirmahin muna ang panimulang balanse."));
+          return;
+        }
         const q =
           (current.quantity || 0) + (action === "Record usage" ? -n : n);
         if (q < 0) {
@@ -361,6 +384,10 @@ export default function Dashboard() {
           ],
         });
       } else if (action === "Log a service") {
+        if (!Number.isFinite(current.hours)) {
+          setError(msg("Enter running hours before logging a service.", "Ilagay muna ang oras ng paggamit bago itala ang serbisyo."));
+          return;
+        }
         const oil = records.find(
           (r) =>
             r.boat === boat &&
@@ -624,7 +651,7 @@ export default function Dashboard() {
                   <li>
                     {section ? <Link href={`/boats/${boat}`}>Sedar {boat}</Link> : <span aria-current="page">Sedar {boat}</span>}
                   </li>
-                  {section && <li><span aria-current="page">{t(title(section))}</span></li>}
+                   {section && <li><span aria-current="page">{t(sectionLabel(section))}</span></li>}
                 </> : <li><span aria-current="page">{t("Fleet")}</span></li>}
             </ol>
           </nav>}
@@ -889,92 +916,7 @@ export default function Dashboard() {
               )}
               {boat > 0 && boats.includes(boat) && (
                 <>
-                  {!section ? (
-                    <VesselOverview boat={boat} records={records} lang={lang} t={t} />
-                  ) : (
-                  <div className="boat-hero panel compact">
-                    {art(boat, true)}
-                    <div className="vessel-info">
-                      <p className="eyebrow">
-                        {msg("YOUR FLEET", "IYONG MGA BANGKA")}
-                      </p>
-                      <h1>
-                        Sedar {boat}{" "}
-                        <span className="badge green">
-                          {t("Available")} · Batangas Port
-                        </span>
-                      </h1>
-                      <p>{sampleVesselParticulars.type} · Twin Z-drive</p>
-                      <div className="specs">
-                        {[
-                          ["Official no.", "PH-000451"],
-                          ["Call sign", "DUA-451"],
-                          ["Year built", sampleVesselParticulars.yearBuilt],
-                          ["Home port", "Batangas"],
-                          ["Gross tonnage", "198 GT"],
-                          ["Length overall", "30.5 m"],
-                          ["Main engines", sampleVesselParticulars.mainEngines],
-                          ["Bollard pull", "30 t"],
-                        ].map(([k, v]) => (
-                          <div key={k}>
-                            <small>{t(k)}</small>
-                            <strong>{v}</strong>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                  )}
-                  <div className="section-cards">
-                    {sections.map((s, i) => (
-                      <Link
-                        className={
-                          "panel section-card " +
-                          (section === s ? "selected" : "")
-                        }
-                        key={s}
-                        href={`/boats/${boat}/${s}`}
-                      >
-                        <span className="section-icon">
-                          {["▤", "♙", "♧", "⚙"][i]}
-                        </span>
-                        <div>
-                          <h2>
-                            {t(title(s))}
-                            <span className="section-total">
-                              {
-                                records.filter(
-                                  (r) => r.boat === boat && r.section === s,
-                                ).length
-                              }
-                            </span>
-                          </h2>
-                          <p>
-                            {
-                              records.filter(
-                                (r) => r.boat === boat && r.section === s,
-                              ).length
-                            }{" "}
-                            {msg("on file", "nakatala")}
-                          </p>
-                          <span
-                            className={
-                              "badge " +
-                              (boatIssues(boat).some((r) => r.section === s)
-                                ? "amber"
-                                : "green")
-                            }
-                          >
-                            {boatIssues(boat).filter((r) => r.section === s)
-                              .length || t("All good")}
-                            {boatIssues(boat).some((r) => r.section === s)
-                              ? " " + msg("need action", "may gagawin")
-                              : ""}
-                          </span>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
+                  <VesselOverview boat={boat} section={section} records={records} lang={lang} t={t} />
                   {!section ? (
                     <div className="overview-columns">
                       <div className="panel urgent">
@@ -1057,11 +999,63 @@ export default function Dashboard() {
                           ))}
                       </div>
                     </div>
+                  ) : section === "consumables" ? (
+                    <VesselInventory
+                      key={`${boat}-consumables`}
+                      boat={boat}
+                      records={records}
+                      selected={current?.boat === boat && current.section === "consumables" ? current : null}
+                      lang={lang}
+                      modalOpen={Boolean(action)}
+                      t={t}
+                      onSelect={selectWorkspaceRecord}
+                      onClose={closeWorkspaceRecord}
+                      onAction={(action, record) => {
+                        selectWorkspaceRecord(record);
+                        start(action, record);
+                      }}
+                    />
+                  ) : section === "parts" ? (
+                    <VesselMaintenance
+                      key={`${boat}-parts`}
+                      boat={boat}
+                      records={records}
+                      selected={current?.boat === boat && current.section === "parts" ? current : null}
+                      lang={lang}
+                      modalOpen={Boolean(action)}
+                      t={t}
+                      onSelect={selectWorkspaceRecord}
+                      onClose={closeWorkspaceRecord}
+                      onAction={(action, record) => {
+                        selectWorkspaceRecord(record);
+                        start(action, record);
+                      }}
+                    />
+                  ) : section === "documents" || section === "crew" ? (
+                    <RecordWorkspace
+                      key={`${boat}-${section}`}
+                      boat={boat}
+                      records={records}
+                      selected={current?.boat === boat && current.section === section ? current : null}
+                      lang={lang}
+                      modalOpen={Boolean(action)}
+                      t={t}
+                      onSelect={selectWorkspaceRecord}
+                      onClose={closeWorkspaceRecord}
+                      onAdd={() => start(section === "crew" ? "Add a crew member" : "Add a document")}
+                      onUpload={() => start("Upload new copy")}
+                      onMove={() => start("Move to another boat")}
+                      onRenew={(record) => {
+                        update(record.id, { renewal: true });
+                        setNotice(t("Saved"));
+                      }}
+                      onNotice={setNotice}
+                    />
                   ) : sections.includes(section) ? (
                     <div className="panel records-panel">
                       <div className="panel-title">
                         <h2>
-                          {t(title(section))} · Sedar {boat}
+                          {t(sectionLabel(section))} · Sedar {boat}
                         </h2>
                         <button
                           className="primary"
@@ -1110,36 +1104,6 @@ export default function Dashboard() {
                           </button>
                         ))}
                       </div>
-                      {section === "crew" && (
-                        <div className="summary-strip">
-                          {msg("Crew readiness", "Kahandaan ng mga tauhan")}:{" "}
-                          <strong>
-                            {
-                              records.filter(
-                                (r) =>
-                                  r.boat === boat &&
-                                  r.section === "crew" &&
-                                  status(r) === "green",
-                              ).length
-                            }{" "}
-                            {msg(
-                              "cleared · 7 needed",
-                              "handa · 7 ang kailangan",
-                            )}
-                          </strong>
-                        </div>
-                      )}
-                      {section === "parts" && (
-                        <div className="summary-strip">
-                          {msg(
-                            "Running hours last entered: Today, 6:00 AM",
-                            "Huling tala ng oras: Ngayon, 6:00 AM",
-                          )}
-                          <button onClick={() => start("Enter hours", list[0])}>
-                            {t("Enter hours")}
-                          </button>
-                        </div>
-                      )}
                       <div
                         className={
                           "records-layout " + (current ? "has-detail" : "")
@@ -1148,7 +1112,7 @@ export default function Dashboard() {
                         <div>
                           <div className="table-head">
                             <span>
-                              {t(section === "crew" ? "Crew" : title(section))}
+                              {t(sectionLabel(section))}
                             </span>
                             <span>{msg("Details", "Mga detalye")}</span>
                             <span>{msg("Status", "Kalagayan")}</span>
@@ -1569,7 +1533,7 @@ export default function Dashboard() {
                   )}
                 </p>
                 <button className="primary" onClick={() => setAction("")}>
-                  {msg("Back to Documents", "Bumalik sa mga dokumento")}
+                  {section === "crew" ? msg("Back to Crew", "Bumalik sa mga tauhan") : msg("Back to Documents", "Bumalik sa mga dokumento")}
                 </button>
                 <button
                   onClick={() => {
@@ -1693,6 +1657,7 @@ export default function Dashboard() {
                             ? msg("Current running hours", "Kasalukuyang oras")
                             : msg("Quantity", "Dami")}
                         <input
+                          key={action === "Enter hours" ? current?.id : action}
                           autoFocus
                           name="quantity"
                           type="number"
@@ -1707,24 +1672,24 @@ export default function Dashboard() {
                         />
                       </label>
                       {(action === "Record a delivery" ||
+                        action === "Enter hours" ||
                         action === "Log a service") && (
                         <label>
                           {msg("Record", "Tala")}
                           <select
                             value={current?.id || ""}
-                            onChange={(e) =>
-                              setSelected(
-                                records.find((r) => r.id === e.target.value) ||
-                                  null,
-                              )
-                            }
+                            onChange={(e) => {
+                              const record = records.find((r) => r.id === e.target.value);
+                              if (record && (section === "parts" || section === "consumables")) selectWorkspaceRecord(record);
+                              else setSelected(record || null);
+                            }}
                           >
                             {records
                               .filter(
                                 (r) =>
                                   r.boat === boat &&
                                   r.section ===
-                                    (action === "Log a service"
+                                    (action === "Log a service" || action === "Enter hours"
                                       ? "parts"
                                       : "consumables"),
                               )
