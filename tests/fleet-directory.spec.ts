@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 test("new vessels have working detail pages and seeded records", async ({ page }) => {
   for (const boat of [5, 8, 9]) {

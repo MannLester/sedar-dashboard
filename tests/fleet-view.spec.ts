@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 test("grid/list toggle keeps filters, sorting, records, and navigation", async ({ page }) => {
   await page.goto("/boats");

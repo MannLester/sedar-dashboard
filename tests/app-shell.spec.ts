@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 test("breadcrumbs identify the current section and navigate to its vessel", async ({
   page,
@@ -17,6 +17,7 @@ test("skip link reaches content and language controls expose selection", async (
   page,
 }) => {
   await page.goto("/");
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
   await page.keyboard.press("Enter");

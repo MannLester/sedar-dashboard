@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { seed } from "../src/lib/mock";
 import { maintenanceGroup, remainingHours } from "../src/lib/maintenance";
 

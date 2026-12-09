@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 test("shared visual foundation preserves responsive pages and keyboard focus", async ({
   page,
@@ -22,6 +22,7 @@ test("shared visual foundation preserves responsive pages and keyboard focus", a
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeVisible();
   await page.keyboard.press("Tab");
   const focused = page.locator(":focus");
   await expect(focused).toHaveCSS("outline-style", "solid");

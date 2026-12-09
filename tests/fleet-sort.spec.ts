@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { compareFleetVessels } from "../src/lib/fleet-sort";
 import type { RecordItem } from "../src/lib/mock";
 

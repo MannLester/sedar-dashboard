@@ -1,4 +1,6 @@
 import { defineConfig } from "@playwright/test";
+import { loadEnvConfig } from "@next/env";
+loadEnvConfig(process.cwd());
 export default defineConfig({
   testDir: "./tests",
   use: { baseURL: "http://localhost:3000" },

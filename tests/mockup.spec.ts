@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { boats, seed, status, label, extendSavedFleet } from "../src/lib/mock";
 test("coherent sample data and warning boundaries", () => {
   const records = seed();

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 test("vessel navigation groups existing workflows without changing their data", async ({ page }) => {
   await page.goto("/boats/1");

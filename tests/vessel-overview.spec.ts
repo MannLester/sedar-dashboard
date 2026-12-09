@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 test("vessel overview shows organized particulars and record-based metrics", async ({ page }) => {
   await page.goto("/boats/1");
