@@ -31,7 +31,7 @@ test("nine-vessel fleet extends saved data without overwriting or duplicating re
   expect(extended.every((r) => !r.name.includes("undefined"))).toBe(true);
 });
 test("certificate renewal archives old copy and persists", async ({ page }) => {
-  await page.goto("/boats/1/documents");
+  await page.goto("/documents?boat=1");
   await page
     .getByRole("button", { name: /Fire extinguisher service certificate/ })
     .click();
@@ -60,7 +60,7 @@ test("certificate renewal archives old copy and persists", async ({ page }) => {
 test("stock validation and delivery update all task counts", async ({
   page,
 }) => {
-  await page.goto("/boats/1/consumables");
+  await page.goto("/inventory?boat=1");
   await page.getByRole("button", { name: /Lube oil SAE 40/ }).click();
   await page.getByRole("button", { name: "Record usage", exact: true }).click();
   await page.getByRole("dialog").locator("input[name=quantity]").fill("121");
@@ -100,13 +100,13 @@ test("logging service deducts stock and removes due task", async ({ page }) => {
     .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect(page.locator(".alert-link b")).toHaveText("9");
-  await page.goto("/boats/1/consumables");
+  await page.goto("/inventory?boat=1");
   await expect(
     page.getByRole("row").filter({ hasText: "Lube oil SAE 40" }),
   ).toContainText("60 L");
 });
 test("crew transfer changes assignment counts", async ({ page }) => {
-  await page.goto("/boats/1/crew");
+  await page.goto("/crew?boat=1");
   await page.getByRole("button", { name: /Jose Dela Cruz/ }).click();
   await page.getByRole("button", { name: "Move to another boat" }).click();
   await page.getByRole("dialog").locator("select").selectOption("2");
@@ -136,8 +136,8 @@ test("mobile navigation, translation, coming soon and keyboard dialog", async ({
     page.getByRole("heading", { name: "Mga bangka", exact: true }),
   ).toBeVisible();
   await page.goto("/reports");
-  await expect(page.getByRole("heading", { name: "Malapit na" })).toBeVisible();
-  await page.goto("/boats/1/documents");
+  await expect(page.getByRole("heading", { name: "Mga ulat" })).toBeVisible();
+  await page.goto("/documents?boat=1");
   await page
     .getByRole("button", { name: /Fire extinguisher service certificate/ })
     .click();
@@ -167,7 +167,7 @@ test("healthy boats show success rather than warning cues", async ({
       .locator(".overview-columns .urgent")
       .getByRole("heading", { name: "Needs attention" }),
   ).toBeVisible();
-  await page.goto("/boats/1/documents");
+  await page.goto("/documents?boat=1");
   await expect(
     page.getByRole("button", { name: "Add a document" }),
   ).not.toContainText("\u26a0");

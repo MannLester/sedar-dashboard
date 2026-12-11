@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, replaceTestFleet } from "./fixtures";
 import { seed } from "../src/lib/mock";
 import { maintenanceGroup, remainingHours } from "../src/lib/maintenance";
 
@@ -64,7 +64,7 @@ test("hours entry selects equipment, prevents decreases, and persists the correc
 test("missing readings stay neutral and mobile service dialogs restore focus", async ({ page }) => {
   const records = seed();
   delete records.find((record) => record.id === "1-p0")!.hours;
-  await page.addInitScript((records) => localStorage.setItem("sedar-records", JSON.stringify(records)), records);
+  await replaceTestFleet(records);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/boats/1/parts");
   const filters = page.getByRole("group", { name: "Service status" });
