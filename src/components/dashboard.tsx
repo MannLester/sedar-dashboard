@@ -14,8 +14,9 @@ import { VesselDocuments } from "@/components/vessel-documents";
 import { VesselCrew } from "@/components/vessel-crew";
 import { VesselMaintenance } from "@/components/vessel-maintenance";
 import { VesselInventory } from "@/components/vessel-inventory";
+import { loadFleet, saveFleet, type FleetRow } from "@/app/fleet-actions";
 import { saveAttachment, openAttachment } from "@/lib/attachments";
-import { boats, seed, status, label, RecordItem, extendSavedFleet } from "@/lib/mock";
+import { boats, status, label, RecordItem } from "@/lib/mock";
 const translations: Record<string, string> = {
   "Fuel on board": "Nakasakay na gasolina",
   "Main engine hours": "Oras ng pangunahing makina",
@@ -105,6 +106,8 @@ export default function Dashboard({ email }: { email: string }) {
   const section = segments[2] || "";
   const page = segments[0] || "home";
   const [records, setRecords] = useState<RecordItem[]>([]);
+  const [revisions, setRevisions] = useState(new Map<string, number>());
+  const [loadError, setLoadError] = useState(false);
   const [ready, setReady] = useState(false);
   const [lang, setLang] = useState("en");
   const [large, setLarge] = useState(false);
@@ -141,25 +144,38 @@ export default function Dashboard({ email }: { email: string }) {
   useEffect(() => {
     queueMicrotask(() => {
       try {
-        const raw = localStorage.getItem("sedar-records");
-        const parsed = raw ? JSON.parse(raw) : seed();
-        if (!Array.isArray(parsed)) throw new Error("Invalid saved records");
-        setRecords(raw ? extendSavedFleet(parsed) : parsed);
+
         setLang(localStorage.getItem("sedar-language") || "en");
         setLarge(localStorage.getItem("sedar-large") === "true");
         setSidebarCollapsed(localStorage.getItem("sedar-sidebar-collapsed") === "true");
         setReminders(localStorage.getItem("sedar-reminders") !== "false");
       } catch {
-        setRecords(seed());
-        setNotice("Browser storage unavailable. Changes last for this visit.");
+
+        setNotice("Browser storage unavailable. Display preferences last for this visit.");
       }
-      setReady(true);
+
     });
   }, []);
+  function acceptRows(rows: FleetRow[]) {
+    setRevisions(new Map(rows.map(r=>[r.id,r.revision])));
+    setRecords(rows.map(r=>r.data)); setReady(true); setLoadError(false);
+  }
+  useEffect(() => {
+    let active=true;
+    const refresh=async()=>{try {const rows=await loadFleet(); if(active) acceptRows(rows);} catch {if(active){setLoadError(true);setNotice("Unable to load fleet data. Check your connection and reload.");}}};
+    void refresh();
+    const timer=setInterval(()=>{if(!document.hidden && !action && !busy) void refresh();},10000);
+    window.addEventListener("focus",refresh);
+    return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",refresh);};
+  }, [action,busy,path]);
+  async function persist(next: RecordItem[]) {
+    const changes=next.filter(r=>JSON.stringify(r)!==JSON.stringify(records.find(old=>old.id===r.id))).map(data=>({id:data.id,data,revision:revisions.get(data.id)||0}));
+    if(changes.length) acceptRows(await saveFleet(changes));
+  }
   useEffect(() => {
     if (ready)
       try {
-        localStorage.setItem("sedar-records", JSON.stringify(records));
+
         localStorage.setItem("sedar-language", lang);
         localStorage.setItem("sedar-large", String(large));
         localStorage.setItem("sedar-sidebar-collapsed", String(sidebarCollapsed));
@@ -246,10 +262,10 @@ export default function Dashboard({ email }: { email: string }) {
   async function update(id: string, change: Partial<RecordItem>) {
     const record = records.find(r => r.id === id);
     try { if (!record || !await authorizeEdits([sectionKey(record.section)])) { setNotice("You have read-only access."); return; } } catch { setNotice("Unable to verify edit permission. Please try again."); return; }
-    setRecords((old) =>
-      old.map((r) => (r.id === id ? { ...r, ...change } : r)),
-    );
+    try { await persist(records.map(r=>r.id===id?{...r,...change}:r)); setNotice(t("Saved")); }
+    catch {setNotice("Unable to save. The record may have changed; reload and try again.");}
   }
+
   function start(a: string, r?: RecordItem) {
     if (!mayEdit(access, sectionKey(section))) { setNotice("You have read-only access."); return; }
     if (r) setSelected(r);
@@ -273,6 +289,9 @@ export default function Dashboard({ email }: { email: string }) {
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
+    let draft=records;
+    const setRecords=(change: (rs: RecordItem[])=>RecordItem[])=>{draft=change(draft);};
+    const update=(id:string,change:Partial<RecordItem>)=>{draft=draft.map(r=>r.id===id?{...r,...change}:r);};
     const d = new FormData(e.currentTarget);
     const n = Number(d.get("quantity"));
     const note = String(d.get("note") || "");
@@ -304,7 +323,7 @@ export default function Dashboard({ email }: { email: string }) {
       setBusy(true);
       let attachment: string;
       try {
-        attachment = await saveAttachment(upload!);
+        attachment = await saveAttachment(upload!, boat, section);
       } catch {
         setBusy(false);
         setError(
@@ -453,6 +472,9 @@ export default function Dashboard({ email }: { email: string }) {
           history: [`Service planned · ${note}`, ...current.history],
         });
     }
+    setBusy(true);
+    try { await persist(draft); }
+    catch {setError("Unable to save. Reload the latest record and try again.");setBusy(false);return;}
     setBusy(false);
     setAction(
       action === "Upload new copy" || action === "Add a document"
@@ -1597,9 +1619,9 @@ export default function Dashboard({ email }: { email: string }) {
                         onChange={(e) => {
                           const f = e.target.files?.[0];
                           if (f) {
-                            if (f.size > 5000000) {
+                            if (f.size > 3000000) {
                               setError(
-                                "Please choose an image smaller than 5 MB.",
+                                "Please choose an image smaller than 3 MB.",
                               );
                               return;
                             }
