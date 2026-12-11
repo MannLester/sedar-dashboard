@@ -13,6 +13,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   return (
     <main className={styles.page}>
       <DashboardLoader key={mode} opening />
+      {pending && <DashboardLoader />}
       <section className={styles.card} aria-labelledby="auth-title">
         <div className={styles.brand}>
           <Image src="/images/sedar-logo.png" width={52} height={52} alt="" />

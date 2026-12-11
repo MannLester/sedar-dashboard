@@ -9,6 +9,7 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import { watchAccess } from "@/lib/access-refresh";
 import { landing, mayAccess, type Access } from "@/lib/permissions";
+import { DashboardLoader } from "./dashboard-loader";
 
 const Context = createContext<Access | null>(null);
 export function useAccess() {
@@ -59,6 +60,6 @@ export function AccessProvider({
       </main>
     );
   if (!mayAccess(access, path))
-    return <main className="auth-loading">Updating access…</main>;
+    return <DashboardLoader />;
   return <Context value={access}>{children}</Context>;
 }

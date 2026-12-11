@@ -1,26 +1,19 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import styles from "./dashboard-loader.module.css";
 
 export function DashboardLoader({ opening = false }: { opening?: boolean }) {
   const [visible, setVisible] = useState(true);
-  const alreadyShown = useSyncExternalStore(
-    () => () => {},
-    () => window.sessionStorage.getItem("sedar-opening-shown") === "true",
-    () => false,
-  );
 
   useEffect(() => {
-    if (!opening || alreadyShown) return;
-    // One opening animation per browser tab, not on each dashboard navigation.
-    window.sessionStorage.setItem("sedar-opening-shown", "true");
+    if (!opening) return;
     const timer = window.setTimeout(() => setVisible(false), 1400);
     return () => window.clearTimeout(timer);
-  }, [opening, alreadyShown]);
+  }, [opening]);
 
-  if (!visible || alreadyShown) return null;
+  if (!visible) return null;
 
   return (
     <div className={styles.screen} role="status" aria-label="Loading Sedar">

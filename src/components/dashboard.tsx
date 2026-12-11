@@ -8,6 +8,7 @@ import { useAccess } from "./access-provider";
 import { mayAccess, mayEdit, sectionKey, vesselLanding, landing } from "@/lib/permissions";
 import { authorizeEdits } from "@/app/access-actions";
 import { ShellIcon } from "@/components/shell-icon";
+import { DashboardLoader } from "@/components/dashboard-loader";
 import { FleetDirectory } from "@/components/fleet-directory";
 import { VesselOverview } from "@/components/vessel-overview";
 import { VesselDocuments } from "@/components/vessel-documents";
@@ -835,9 +836,7 @@ export default function Dashboard({ email }: { email: string }) {
             </div>
           )}
           {!ready ? (
-            <div className="panel">
-              {loadError ? <><p>Unable to load fleet data.</p><button onClick={()=>window.location.reload()}>Retry</button></> : msg("Loading your fleet...", "Kinakarga ang mga bangka...")}
-            </div>
+            loadError ? <div className="panel"><p>Unable to load fleet data.</p><button onClick={()=>window.location.reload()}>Retry</button></div> : <DashboardLoader />
           ) : (
             <>
               {page === "chief-engineer" && <EngineerWorkspace />}

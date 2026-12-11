@@ -17,6 +17,7 @@ import { ChiefEngineerPmsExecutePage } from "@/engineer/pages/chief-engineer/Chi
 import { ChiefEngineerPmsReviewPage } from "@/engineer/pages/chief-engineer/ChiefEngineerPmsReviewPage";
 import { useEngineRoom } from "@/engineer/context/engineRoomStore";
 import { useAccess } from "./access-provider";
+import { DashboardLoader } from "./dashboard-loader";
 import { mayEdit } from "@/lib/permissions";
 import "@/engineer/scoped.css";
 type HistoryRecord = {
@@ -188,7 +189,7 @@ export default function EngineerWorkspace() {
   useEffect(() => {
     queueMicrotask(() => setMounted(true));
   }, []);
-  if (!mounted) return <p>Loading console...</p>;
+  if (!mounted) return <DashboardLoader />;
   return (
     <div className="engineer-workspace">
       <label>

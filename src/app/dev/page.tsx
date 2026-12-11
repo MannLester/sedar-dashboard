@@ -4,6 +4,7 @@ import { accountsRequest } from "@/lib/auth";
 import { getAccess } from "@/lib/access";
 import { defaultPermissions, normalizePermissions } from "@/lib/permissions";
 import { DeveloperDashboard } from "@/components/developer-dashboard";
+import { DashboardLoader } from "@/components/dashboard-loader";
 
 async function DeveloperPage() {
   const session = await getAccess();
@@ -19,5 +20,5 @@ async function DeveloperPage() {
   return <DeveloperDashboard initialUsers={users} />;
 }
 export default function Page() {
-  return <Suspense fallback={<main className="auth-loading">Loading…</main>}><DeveloperPage /></Suspense>;
+  return <Suspense fallback={<DashboardLoader />}><DeveloperPage /></Suspense>;
 }

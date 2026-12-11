@@ -2,7 +2,7 @@
 import { getAccess } from "@/lib/access";
 import { dataset, supabase } from "@/lib/fleet-store";
 import { mayAccess, mayEdit, sectionKey } from "@/lib/permissions";
-import type { RecordItem } from "@/lib/mock";
+import { seed, type RecordItem } from "@/lib/mock";
 export type FleetRow = { id: string; data: RecordItem; revision: number };
 async function rows(): Promise<FleetRow[]> {
   return (
@@ -14,6 +14,10 @@ async function rows(): Promise<FleetRow[]> {
 export async function loadFleet() {
   const access = await getAccess();
   if (!access) throw new Error("Please sign in.");
+  if (process.env.NODE_ENV === "development" && access.id === "local-demo" &&
+      (!process.env.SUPABASE_URL || !process.env.SUPABASE_SECRET_KEY)) {
+    return seed().map((data) => ({ id: data.id, data, revision: 0 }));
+  }
   return (await rows()).filter((r) =>
     mayAccess(access, `/boats/${r.data.boat}/${r.data.section}`) || mayAccess(access, `/${({consumables:"inventory",parts:"maintenance"} as Record<string,string>)[r.data.section] || r.data.section}`),
   );
@@ -21,6 +25,7 @@ export async function loadFleet() {
 export async function saveFleet(changes: FleetRow[]) {
   const access = await getAccess();
   if (!access) throw new Error("Please sign in.");
+  if (access.id === "local-demo") throw new Error("The local demo is read-only.");
   if (!Array.isArray(changes) || !changes.length || changes.length > 10)
     throw new Error("Invalid update.");
   const existing = await rows();
