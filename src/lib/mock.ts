@@ -11,6 +11,7 @@ export type RecordItem = {
   next?: number;
   role?: string;
   history: string[];
+  issues?: string[];
   attachments?: string[];
   renewal?: boolean;
   ordered?: boolean;
@@ -33,6 +34,7 @@ export function getVesselOperation(boat: number) {
 }
 export const today = new Date("2026-12-07T12:00:00");
 export function status(r: RecordItem): "red" | "amber" | "green" {
+  if(r.issues?.length) return "amber";
   if (r.days !== undefined)
     return r.days < 0 ? "red" : r.days <= 30 ? "amber" : "green";
   if (r.quantity !== undefined)
@@ -42,6 +44,7 @@ export function status(r: RecordItem): "red" | "amber" | "green" {
   return "green";
 }
 export function label(r: RecordItem) {
+  if(r.issues?.length)return `${r.issues.length} outstanding finding${r.issues.length===1?"":"s"}`;
   if (r.section === "documents" && r.days === undefined) return "No expiry";
   if (r.days !== undefined)
     return r.days < 0 ? `Expired ${-r.days} days ago` : `${r.days} days left`;

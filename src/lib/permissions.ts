@@ -4,6 +4,7 @@ export const permissionGroups = [
     ["crew", "Crew"], ["inventory", "Inventory"], ["maintenance", "Maintenance"],
     ["reports", "Reports"], ["todo", "To do"], ["menu", "Menu"],
   ] },
+  {name:"Chief Engineer",tabs:[["engineer","Console"],["engineer-log","Daily Engine Log"],["engineer-pms","PMS Console"],["engineer-history","History"]]},
   { name: "Vessel tabs · all boats", tabs: [
     ["vessel-overview", "Overview"], ["vessel-documents", "Documents"],
     ["vessel-crew", "Crew"], ["vessel-inventory", "Inventory"], ["vessel-maintenance", "Maintenance"],
