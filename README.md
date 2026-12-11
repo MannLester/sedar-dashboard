@@ -13,6 +13,8 @@ npm run dev
 
 Open http://localhost:3000.
 
+Without Supabase configuration, local development automatically opens a read-only demo dashboard at `/` (including when visiting `/login`). This shortcut is disabled in production. To use real accounts, configure the environment variables below.
+
 Configure `.env.local` with `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (a server-side database service-role key), and a random `SESSION_SECRET`. The SQL migration in `supabase/migrations/` creates `demo_accounts`. These values must also be configured in Vercel. Keep them private; none use a `NEXT_PUBLIC_` prefix.
 
 ## Checks and production

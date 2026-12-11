@@ -11,5 +11,5 @@ async function Content({ mode }: { mode: "login" | "signup" }) {
 }
 
 export function AuthPage({ mode }: { mode: "login" | "signup" }) {
-  return <Suspense fallback={<main className="auth-loading">Loading…</main>}><Content mode={mode} /></Suspense>;
+  return <Suspense fallback={null}><Content mode={mode} /></Suspense>;
 }

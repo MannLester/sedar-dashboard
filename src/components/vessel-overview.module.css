@@ -64,13 +64,165 @@
   padding-inline: 4px;
   color: #9bafbd;
 }
+.attention {
+  padding: clamp(18px, 2vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 8px 28px #10283b08;
+}
+.attentionHeading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+.attentionHeading h2 {
+  font-size: 21px;
+  letter-spacing: -0.35px;
+}
+.attentionHeading p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.reviewAll {
+  color: var(--teal);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.attentionGroups {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 22px;
+}
+.attentionGroup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 82px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f8fafb;
+  color: var(--ink);
+  transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
+}
+.attentionGroup:hover {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+  transform: translateY(-2px);
+}
+.groupCopy {
+  min-width: 0;
+}
+.attentionGroup strong,
+.attentionGroup small {
+  display: block;
+}
+.attentionGroup strong {
+  font-size: 14px;
+}
+.attentionGroup small {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.groupIcon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  height: 38px;
+  border-radius: 8px;
+  background: #eaf2f4;
+  color: var(--teal);
+}
+.groupIcon svg {
+  width: 19px;
+  height: 19px;
+}
+.groupCount {
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  margin-left: auto;
+  padding-inline: 5px;
+  border-radius: 7px;
+  background: #e6f0f1;
+  color: #087580;
+  font-size: 12px;
+  font-weight: 700;
+}
+.attentionGroup[data-severity="red"] .groupCount {
+  background: #fce9e7;
+  color: var(--danger);
+}
+.attentionGroup[data-severity="amber"] .groupCount {
+  background: #fff1d9;
+  color: var(--warning);
+}
+.groupArrow {
+  color: var(--teal);
+  font-size: 18px;
+}
+.priorityAction {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  margin-top: 16px;
+  padding: 15px 17px;
+  border: 1px solid #d6e9ea;
+  border-radius: 10px;
+  background: var(--teal-soft);
+  color: var(--ink);
+}
+.priorityAction:hover {
+  background: #dceff1;
+}
+.priorityAction > span:nth-child(2) {
+  min-width: 0;
+}
+.priorityAction strong,
+.priorityAction small {
+  display: block;
+}
+.priorityAction strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.priorityAction small {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.priorityAction > span:last-child {
+  color: var(--teal);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.priorityDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+.priorityDot[data-severity="red"] {
+  background: var(--danger);
+}
 .profile {
   display: grid;
   grid-template-columns: minmax(220px, 0.95fr) minmax(0, 2fr);
   border: 1px solid var(--line);
-  border-radius: var(--radius-panel);
+  border-radius: 14px;
   background: var(--surface);
-  box-shadow: var(--shadow-surface);
+  box-shadow: 0 8px 28px #10283b08;
   overflow: hidden;
 }
 .photo {
@@ -125,9 +277,9 @@
   min-height: 134px;
   padding: 18px 20px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-panel);
+  border-radius: 12px;
   background: var(--surface);
-  box-shadow: var(--shadow-surface);
+  box-shadow: 0 6px 22px #10283b08;
   overflow: hidden;
 }
 .metric dt,
@@ -208,6 +360,9 @@
   .metric[data-vessel-metric="fuel"] {
     grid-column: 1 / -1;
   }
+  .attentionGroups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @media (max-width: 600px) {
   .overview {
@@ -227,6 +382,24 @@
   }
   .subtitle {
     font-size: 12px;
+  }
+  .attention {
+    padding: 18px;
+  }
+  .attentionHeading {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .attentionGroups {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .attentionGroup { min-height: 68px; }
+  .priorityAction {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .priorityAction > span:last-child {
+    grid-column: 2;
   }
   .profile {
     display: block;
@@ -274,4 +447,8 @@
     margin: 0;
     padding: 16px;
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .attentionGroup { transition: none; }
+  .attentionGroup:hover { transform: none; }
 }

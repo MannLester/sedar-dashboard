@@ -5,12 +5,14 @@ import Link from "next/link";
 import Image from "next/image";
 import { signIn, signUp, type AuthState } from "@/app/auth-actions";
 import styles from "./auth-form.module.css";
+import { DashboardLoader } from "./dashboard-loader";
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const signup = mode === "signup";
   const [state, action, pending] = useActionState<AuthState, FormData>(signup ? signUp : signIn, {});
   return (
     <main className={styles.page}>
+      <DashboardLoader key={mode} opening />
       <section className={styles.card} aria-labelledby="auth-title">
         <div className={styles.brand}>
           <Image src="/images/sedar-logo.png" width={52} height={52} alt="" />

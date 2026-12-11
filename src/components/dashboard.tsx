@@ -525,7 +525,7 @@ export default function Dashboard({ email }: { email: string }) {
         { red: 0, amber: 1, green: 2 }[status(b)],
     );
   return (
-    <div className={`app sidebar-reference${large ? " large" : ""}${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
+    <div className={`app sidebar-reference${ready ? " sidebar-ready" : ""}${large ? " large" : ""}${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
       <a className="skip-link" href="#main-content">
         {msg("Skip to content", "Lumaktaw sa nilalaman")}
       </a>
@@ -939,89 +939,7 @@ export default function Dashboard({ email }: { email: string }) {
               {boat > 0 && boats.includes(boat) && (
                 <>
                   <VesselOverview boat={boat} section={section} records={records} lang={lang} t={t} />
-                  {!section ? (
-                    <div className="overview-columns">
-                      <div className="panel urgent">
-                        <div className="panel-title">
-                          <h2
-                            className={
-                              boatIssues(boat).length
-                                ? undefined
-                                : "healthy-heading"
-                            }
-                          >
-                            <span aria-hidden="true">
-                              {boatIssues(boat).length ? "\u26a0" : "\u2713"}
-                            </span>{" "}
-                            {t(
-                              boatIssues(boat).length
-                                ? "Needs attention"
-                                : "All good",
-                            )}
-                          </h2>
-                          {boatIssues(boat).length > 0 && (
-                            <span>
-                              {boatIssues(boat).length} {t("To do")}
-                            </span>
-                          )}
-                        </div>
-                        {boatIssues(boat).length ? (
-                          boatIssues(boat).map((r) => (
-                            <button
-                              className="task"
-                              key={r.id}
-                              onClick={() => open(r)}
-                            >
-                              {badge(r)}
-                              <div>
-                                <strong>{r.name}</strong>
-                                <p>{r.detail}</p>
-                              </div>
-                              <span>&#8250;</span>
-                            </button>
-                          ))
-                        ) : (
-                          <div className="empty healthy-empty">
-                            {msg(
-                              "No outstanding tasks for this boat.",
-                              "Walang natitirang gawain para sa bangkang ito.",
-                            )}
-                          </div>
-                        )}
-                      </div>
-                      <div className="panel health">
-                        <h2>{t("Documents")}</h2>
-                        <div className="ring">
-                          {
-                            visibleRecords.filter(
-                              (r) =>
-                                r.boat === boat && r.section === "documents",
-                            ).length
-                          }
-                        </div>
-                        <p>
-                          {msg("Documents on file", "Mga dokumentong nakatala")}
-                        </p>
-                        <hr />
-                        <h2>{t("Service soon")}</h2>
-                        {records
-                          .filter(
-                            (r) => r.boat === boat && r.section === "parts",
-                          )
-                          .slice(0, 3)
-                          .map((r) => (
-                            <div className="service-summary" key={r.id}>
-                              <strong>{r.name}</strong>
-                              <p>{label(r)}</p>
-                              <progress
-                                max={250}
-                                value={250 - ((r.next || 0) - (r.hours || 0))}
-                              />
-                            </div>
-                          ))}
-                      </div>
-                    </div>
-                  ) : section === "consumables" ? (
+                  {section === "consumables" ? (
                     <VesselInventory
                       key={`${boat}-consumables`}
                       boat={boat}

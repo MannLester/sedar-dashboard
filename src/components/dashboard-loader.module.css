@@ -1,0 +1,23 @@
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  background: #091728;
+  color: #fff;
+}
+
+.logo {
+  width: 140px;
+  height: 140px;
+  object-fit: contain;
+  animation: breathe 2s ease-in-out infinite;
+}
+
+@keyframes breathe { 50% { opacity: .7; transform: scale(1.06); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .logo { animation: none; }
+}

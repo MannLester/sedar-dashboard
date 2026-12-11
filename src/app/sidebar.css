@@ -11,7 +11,16 @@
   border-right: 0;
   color: #dce5ee;
   background: var(--sidebar-background);
-  transition: width 220ms ease;
+  /* Do not animate width on route remount: the stored collapsed state is
+     restored after hydration and would otherwise look like an open/close. */
+  transition: none;
+}
+/* Route changes remount the dashboard before its saved sidebar preference is
+   restored. Keep the shell hidden until that preference has been read. */
+.sidebar-reference:not(.sidebar-ready) .sidebar,
+.sidebar-reference:not(.sidebar-ready) .workspace {
+  visibility: hidden;
+  transition: none;
 }
 .sidebar-brand-block {
   height: 72px;
@@ -300,7 +309,7 @@
 @media (min-width: 601px) {
   .sidebar-reference .workspace {
     margin-left: var(--sidebar-expanded-width);
-    transition: margin-left 220ms ease;
+    transition: none;
   }
   .sidebar-reference.sidebar-collapsed .sidebar {
     width: var(--sidebar-collapsed-width);
