@@ -6,6 +6,7 @@ export function remainingHours(record: RecordItem): number | undefined {
 }
 
 export function maintenanceGroup(record: RecordItem) {
+  if(record.issues?.length)return "Issue found";
   const remaining = remainingHours(record);
   if (remaining === undefined) return "Not recorded";
   if (remaining <= 0) return "Due now";

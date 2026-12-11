@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { signOut } from "@/app/auth-actions";
 import { useAccess } from "./access-provider";
@@ -14,8 +14,11 @@ import { VesselDocuments } from "@/components/vessel-documents";
 import { VesselCrew } from "@/components/vessel-crew";
 import { VesselMaintenance } from "@/components/vessel-maintenance";
 import { VesselInventory } from "@/components/vessel-inventory";
+import { loadFleet, saveFleet, type FleetRow } from "@/app/fleet-actions";
+import EngineerWorkspace from "./engineer-workspace";
+import { FleetPages } from "./fleet-pages";
 import { saveAttachment, openAttachment } from "@/lib/attachments";
-import { boats, seed, status, label, RecordItem, extendSavedFleet } from "@/lib/mock";
+import { boats, status, label, RecordItem } from "@/lib/mock";
 const translations: Record<string, string> = {
   "Fuel on board": "Nakasakay na gasolina",
   "Main engine hours": "Oras ng pangunahing makina",
@@ -101,10 +104,15 @@ export default function Dashboard({ email }: { email: string }) {
   const path = usePathname();
   const router = useRouter();
   const segments = path.split("/").filter(Boolean);
-  const boat = segments[0] === "boats" ? Number(segments[1]) : 0;
-  const section = segments[2] || "";
+  const query = useSearchParams();
   const page = segments[0] || "home";
+  const workSection = ({documents:"documents",crew:"crew",inventory:"consumables",maintenance:"parts"} as Record<string,string>)[page];
+  const workspace = Boolean(workSection && query.get("boat"));
+  const boat = segments[0] === "boats" ? Number(segments[1]) : workspace ? Number(query.get("boat")) : 0;
+  const section = workspace ? workSection : segments[2] || "";
   const [records, setRecords] = useState<RecordItem[]>([]);
+  const [revisions, setRevisions] = useState(new Map<string, number>());
+  const [loadError, setLoadError] = useState(false);
   const [ready, setReady] = useState(false);
   const [lang, setLang] = useState("en");
   const [large, setLarge] = useState(false);
@@ -141,25 +149,38 @@ export default function Dashboard({ email }: { email: string }) {
   useEffect(() => {
     queueMicrotask(() => {
       try {
-        const raw = localStorage.getItem("sedar-records");
-        const parsed = raw ? JSON.parse(raw) : seed();
-        if (!Array.isArray(parsed)) throw new Error("Invalid saved records");
-        setRecords(raw ? extendSavedFleet(parsed) : parsed);
+
         setLang(localStorage.getItem("sedar-language") || "en");
         setLarge(localStorage.getItem("sedar-large") === "true");
         setSidebarCollapsed(localStorage.getItem("sedar-sidebar-collapsed") === "true");
         setReminders(localStorage.getItem("sedar-reminders") !== "false");
       } catch {
-        setRecords(seed());
-        setNotice("Browser storage unavailable. Changes last for this visit.");
+
+        setNotice("Browser storage unavailable. Display preferences last for this visit.");
       }
-      setReady(true);
+
     });
   }, []);
+  function acceptRows(rows: FleetRow[]) {
+    setRevisions(new Map(rows.map(r=>[r.id,r.revision])));
+    setRecords(rows.map(r=>r.data)); setReady(true); setLoadError(false);
+  }
+  useEffect(() => {
+    let active=true;
+    const refresh=async()=>{try {const rows=await loadFleet(); if(active) acceptRows(rows);} catch {if(active){setLoadError(true);setNotice("Unable to load fleet data. Check your connection and reload.");}}};
+    void refresh();
+    const timer=setInterval(()=>{if(!document.hidden && !action && !busy) void refresh();},10000);
+    window.addEventListener("focus",refresh);
+    return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",refresh);};
+  }, [action,busy,path]);
+  async function persist(next: RecordItem[]) {
+    const changes=next.filter(r=>JSON.stringify(r)!==JSON.stringify(records.find(old=>old.id===r.id))).map(data=>({id:data.id,data,revision:revisions.get(data.id)||0}));
+    if(changes.length) acceptRows(await saveFleet(changes));
+  }
   useEffect(() => {
     if (ready)
       try {
-        localStorage.setItem("sedar-records", JSON.stringify(records));
+
         localStorage.setItem("sedar-language", lang);
         localStorage.setItem("sedar-large", String(large));
         localStorage.setItem("sedar-sidebar-collapsed", String(sidebarCollapsed));
@@ -196,7 +217,10 @@ export default function Dashboard({ email }: { email: string }) {
     ? records.find((r) => r.id === selected.id) || selected
     : null;
   const open = (r: RecordItem) => {
-    router.push(`/boats/${r.boat}/${r.section}?record=${r.id}`);
+    if(r.section==="parts" && /^[1-9]-p[0-3]$/.test(r.id)){router.push(`/chief-engineer/pms?vessel=sedar-${r.boat}&engine=${["ME-PORT","ME-STBD","AUX-1","AUX-2"][Number(r.id.split("-p")[1])]}`);return;}
+    const destination=`/${({consumables:"inventory",parts:"maintenance"} as Record<string,string>)[r.section] || r.section}?boat=${r.boat}&record=${r.id}`;
+    if(!allowed(destination)){setSelected(r);setNotice("You do not have access to that workspace.");return;}
+    router.push(destination);
     setTimeout(() => setSelected(r), 80);
   };
   useEffect(() => {
@@ -246,11 +270,12 @@ export default function Dashboard({ email }: { email: string }) {
   async function update(id: string, change: Partial<RecordItem>) {
     const record = records.find(r => r.id === id);
     try { if (!record || !await authorizeEdits([sectionKey(record.section)])) { setNotice("You have read-only access."); return; } } catch { setNotice("Unable to verify edit permission. Please try again."); return; }
-    setRecords((old) =>
-      old.map((r) => (r.id === id ? { ...r, ...change } : r)),
-    );
+    try { await persist(records.map(r=>r.id===id?{...r,...change}:r)); setNotice(t("Saved")); }
+    catch {setNotice("Unable to save. The record may have changed; reload and try again.");}
   }
+
   function start(a: string, r?: RecordItem) {
+    if (!workspace) return;
     if (!mayEdit(access, sectionKey(section))) { setNotice("You have read-only access."); return; }
     if (r) setSelected(r);
     setAction(a);
@@ -273,6 +298,9 @@ export default function Dashboard({ email }: { email: string }) {
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
+    let draft=records;
+    const setRecords=(change: (rs: RecordItem[])=>RecordItem[])=>{draft=change(draft);};
+    const update=(id:string,change:Partial<RecordItem>)=>{draft=draft.map(r=>r.id===id?{...r,...change}:r);};
     const d = new FormData(e.currentTarget);
     const n = Number(d.get("quantity"));
     const note = String(d.get("note") || "");
@@ -304,7 +332,7 @@ export default function Dashboard({ email }: { email: string }) {
       setBusy(true);
       let attachment: string;
       try {
-        attachment = await saveAttachment(upload!);
+        attachment = await saveAttachment(upload!, boat, section);
       } catch {
         setBusy(false);
         setError(
@@ -453,6 +481,9 @@ export default function Dashboard({ email }: { email: string }) {
           history: [`Service planned · ${note}`, ...current.history],
         });
     }
+    setBusy(true);
+    try { await persist(draft); }
+    catch {setError("Unable to save. Reload the latest record and try again.");setBusy(false);return;}
     setBusy(false);
     setAction(
       action === "Upload new copy" || action === "Add a document"
@@ -501,8 +532,16 @@ export default function Dashboard({ email }: { email: string }) {
     ["maintenance", "Maintenance", "/maintenance"],
     ["reports", "Reports", "/reports"],
     ["menu", "Menu", "/menu"],
+    ["maintenance","Console","/chief-engineer"],
+    ["clock","Daily Engine Log","/chief-engineer/monitoring"],
+    ["maintenance","PMS Console","/chief-engineer/pms"],
+    ["documents","Daily Logs History","/chief-engineer/monitoring/history"],
+    ["maintenance","PMS History: Main Engine","/chief-engineer/pms/history/main-engine"],
+    ["maintenance","PMS History: Transmission","/chief-engineer/pms/history/transmission"],
+    ["maintenance","PMS History: Generator","/chief-engineer/pms/history/generator"],
   ];
-  const isKnown =
+  const isKnown = page === "chief-engineer" ||
+    ["documents","crew","inventory","maintenance","reports","help"].includes(page) ||
     page === "home" ||
     (page === "boats" && (!segments[1] || boats.includes(boat))) ||
     page === "todo" ||
@@ -575,6 +614,7 @@ export default function Dashboard({ email }: { email: string }) {
               {i === 1 && <p className="nav-label fleet-group-heading">{t("Fleet")}</p>}
               {i === 2 && <p className="nav-label">{msg("Records & resources", "Mga tala at suplay")}</p>}
               {i === 6 && <p className="nav-label">{msg("Insights", "Mga ulat")}</p>}
+              {i === 8 && <p className="nav-label">Chief Engineer</p>}
               {i === 7 && <p className="nav-label">{msg("Workspace", "Workspace")}</p>}
               {(i !== 1 || sidebarCollapsed) && <Link
                 className={path === url ? "active" : ""}
@@ -796,10 +836,12 @@ export default function Dashboard({ email }: { email: string }) {
           )}
           {!ready ? (
             <div className="panel">
-              {msg("Loading your fleet...", "Kinakarga ang mga bangka...")}
+              {loadError ? <><p>Unable to load fleet data.</p><button onClick={()=>window.location.reload()}>Retry</button></> : msg("Loading your fleet...", "Kinakarga ang mga bangka...")}
             </div>
           ) : (
             <>
+              {page === "chief-engineer" && <EngineerWorkspace />}
+              {!workspace && ["documents","crew","inventory","maintenance","reports","help"].includes(page) && <FleetPages page={page} records={visibleRecords} lang={lang} t={t} onOpen={open} />}
               {!isKnown ? (
                 <div className="coming panel">
                   <span className="coming-icon">&#8250;</span>
@@ -938,7 +980,7 @@ export default function Dashboard({ email }: { email: string }) {
               )}
               {boat > 0 && boats.includes(boat) && (
                 <>
-                  <VesselOverview boat={boat} section={section} records={records} lang={lang} t={t} />
+                  {workspace ? <div className="page-heading"><h1>{t(sectionLabel(section))} - Sedar {boat}</h1><Link href={`/boats/${boat}/${section}`}>Back to vessel</Link></div> : <VesselOverview boat={boat} section={section} records={records} lang={lang} t={t} />}
                   {section === "consumables" ? (
                     <VesselInventory
                       key={`${boat}-consumables`}
@@ -948,9 +990,10 @@ export default function Dashboard({ email }: { email: string }) {
                       lang={lang}
                       modalOpen={Boolean(action)}
                       t={t}
-                      onSelect={selectWorkspaceRecord}
+                      onSelect={workspace ? selectWorkspaceRecord : open}
                       onClose={closeWorkspaceRecord}
                       onAction={(action, record) => {
+                        if (!workspace || (record.section==="parts" && /^[1-9]-p[0-3]$/.test(record.id))) { open(record); return; }
                         selectWorkspaceRecord(record);
                         start(action, record);
                       }}
@@ -964,9 +1007,10 @@ export default function Dashboard({ email }: { email: string }) {
                       lang={lang}
                       modalOpen={Boolean(action)}
                       t={t}
-                      onSelect={selectWorkspaceRecord}
+                      onSelect={workspace ? selectWorkspaceRecord : open}
                       onClose={closeWorkspaceRecord}
                       onAction={(action, record) => {
+                        if (!workspace || (record.section==="parts" && /^[1-9]-p[0-3]$/.test(record.id))) { open(record); return; }
                         selectWorkspaceRecord(record);
                         start(action, record);
                       }}
@@ -980,14 +1024,13 @@ export default function Dashboard({ email }: { email: string }) {
                       lang={lang}
                       modalOpen={Boolean(action)}
                       t={t}
-                      onSelect={selectWorkspaceRecord}
+                      onSelect={workspace ? selectWorkspaceRecord : open}
                       onClose={closeWorkspaceRecord}
-                      onAdd={() => start(section === "crew" ? "Add a crew member" : "Add a document")}
-                      onUpload={() => start("Upload new copy")}
-                      onMove={() => start("Move to another boat")}
+                      onAdd={() => workspace ? start(section === "crew" ? "Add a crew member" : "Add a document") : router.push(`/${section}?boat=${boat}`)}
+                      onUpload={() => workspace ? start("Upload new copy") : current && open(current)}
+                      onMove={() => workspace ? start("Move to another boat") : current && open(current)}
                       onRenew={(record) => {
-                        update(record.id, { renewal: true });
-                        setNotice(t("Saved"));
+                        if (workspace) void update(record.id, { renewal: true }); else open(record);
                       }}
                       onNotice={setNotice}
                     />
@@ -1158,8 +1201,7 @@ export default function Dashboard({ email }: { email: string }) {
                                   </button>
                                   <button
                                     onClick={() => {
-                                      update(current.id, { renewal: true });
-                                      setNotice(t("Saved"));
+                                      void update(current.id, { renewal: true });
                                     }}
                                   >
                                     {t("I have started the renewal")}
@@ -1515,9 +1557,9 @@ export default function Dashboard({ email }: { email: string }) {
                         onChange={(e) => {
                           const f = e.target.files?.[0];
                           if (f) {
-                            if (f.size > 5000000) {
+                            if (f.size > 3000000) {
                               setError(
-                                "Please choose an image smaller than 5 MB.",
+                                "Please choose an image smaller than 3 MB.",
                               );
                               return;
                             }

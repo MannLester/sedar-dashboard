@@ -2324,3 +2324,11 @@ header {
     transition: none;
   }
 }
+
+/* Fleet-wide registers share the vessel workspace visual language. */
+.filter-bar { flex-wrap: wrap; }
+.filter-bar select, .filter-bar input { min-height: 40px; max-width: 100%; border: 1px solid #d9e1ea; border-radius: 8px; padding: 8px 12px; background: white; color: #20364d; font: inherit; }
+.panel > .boat-row { display:flex; gap:16px; align-items:center; padding:16px 20px; background:white; border:0; border-bottom:1px solid #e6ebef; }
+.panel > .boat-row:hover { background:#f4f8fc; }
+@media(max-width:600px) { .panel > .boat-row { padding:12px; gap:8px; flex-wrap:wrap; } .panel > .boat-row > div { min-width:160px; } }
+@media print { .sidebar, .bottom-nav, .filter-bar, header, footer { display:none !important; } .workspace { margin:0 !important; } .panel { box-shadow:none; } }

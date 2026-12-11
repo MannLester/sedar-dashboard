@@ -1,4 +1,5 @@
-import { test, expect } from "./fixtures";
+import { seed } from "../src/lib/mock";
+import { test, expect, replaceTestFleet } from "./fixtures";
 
 test("new vessels have working detail pages and seeded records", async ({ page }) => {
   for (const boat of [5, 8, 9]) {
@@ -96,12 +97,7 @@ test("local search, combined filters, and empty-state reset work", async ({ page
 test("attention filters use current saved records rather than fixed counts", async ({ page }) => {
   await page.goto("/boats");
   await expect(page.locator(".boat-grid .boat-row")).toHaveCount(9);
-  await page.evaluate(() => {
-    const records = JSON.parse(localStorage.getItem("sedar-records") || "[]");
-    localStorage.setItem("sedar-records", JSON.stringify(
-      records.filter((record: { boat: number }) => record.boat !== 1),
-    ));
-  });
+  await replaceTestFleet(seed().filter(r=>r.boat!==1));
   await page.reload();
   await page.getByRole("combobox", { name: "Attention level", exact: true }).selectOption("attention");
   await expect(page.locator(".boat-grid .boat-row")).toHaveCount(2);
@@ -235,7 +231,7 @@ test("alerts remain usable on mobile and hide the count when the fleet is health
   await expect(panel).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
-  await page.evaluate(() => localStorage.setItem("sedar-records", "[]"));
+  await replaceTestFleet([]);
   await page.reload();
   const alerts = page.getByRole("button", { name: "Alerts 0", exact: true });
   await expect(alerts).toBeVisible();

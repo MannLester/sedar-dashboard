@@ -1,4 +1,5 @@
-import { test, expect } from "./fixtures";
+import { seed } from "../src/lib/mock";
+import { test, expect, replaceTestFleet } from "./fixtures";
 
 test("vessel overview shows organized particulars and record-based metrics", async ({ page }) => {
   await page.goto("/boats/1");
@@ -47,14 +48,7 @@ test("mobile prioritizes metrics and supports expandable particulars", async ({ 
 test("missing readings are not shown as zero and crew follows current assignments", async ({ page }) => {
   await page.goto("/boats/1");
   await expect(page.locator('[data-vessel-metric="fuel"] strong')).toHaveText("8,200");
-  await page.evaluate(() => {
-    const records = JSON.parse(localStorage.getItem("sedar-records") || "[]");
-    const changed = records
-      .filter((r: { boat: number; name: string }) =>
-        r.boat !== 1 || !["Diesel fuel", "Port main engine"].includes(r.name))
-      .map((r: { id: string; boat: number }) => r.id === "1-c0" ? { ...r, boat: 2 } : r);
-    localStorage.setItem("sedar-records", JSON.stringify(changed));
-  });
+  await replaceTestFleet(seed().filter(r=>r.boat!==1 || !["Diesel fuel","Port main engine"].includes(r.name)).map(r=>r.id==="1-c0"?{...r,boat:2}:r));
   await page.reload();
   await expect(page.locator('[data-vessel-metric="fuel"] strong')).toHaveText("—");
   await expect(page.locator('[data-vessel-metric="hours"] strong')).toHaveText("—");

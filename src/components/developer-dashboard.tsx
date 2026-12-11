@@ -64,8 +64,8 @@ export function DeveloperDashboard({ initialUsers }: { initialUsers: DeveloperUs
             <h3>{group.name}</h3>
             <div className={styles.columns}><span>Tab</span><span>Allow Access</span><span>Allow Edits</span></div>
             {group.tabs.map(([key, label]) => <div className={styles.row} key={key}>
-              <span><strong>{label}</strong><small>{!selected.permissions[key].allowAccess ? "Hidden" : selected.permissions[key].allowEdits ? "Can view and edit" : "Read-only"}</small></span>
-              {(["allowAccess", "allowEdits"] as const).map(field => <button key={field} type="button" role="switch" aria-checked={selected.permissions[key][field]} aria-label={`${group.name}: ${label} — ${field === "allowAccess" ? "Allow Access" : "Allow Edits"}`} disabled={selected.developer || pending || (field === "allowEdits" && !selected.permissions[key].allowAccess)} className={styles.toggle} onClick={() => toggle(key, field)}><span /></button>)}
+              <span><strong>{label}</strong><small>{!selected.permissions[key].allowAccess ? "Hidden" : selected.permissions[key].allowEdits && !key.startsWith("vessel-") ? "Can view and edit" : "Read-only"}</small></span>
+              {(["allowAccess", "allowEdits"] as const).map(field => <button key={field} type="button" role="switch" aria-checked={field === "allowEdits" && key.startsWith("vessel-") ? false : selected.permissions[key][field]} aria-label={`${group.name}: ${label} — ${field === "allowAccess" ? "Allow Access" : "Allow Edits"}`} disabled={selected.developer || pending || (field === "allowEdits" && key.startsWith("vessel-")) || (field === "allowEdits" && !selected.permissions[key].allowAccess)} className={styles.toggle} onClick={() => toggle(key, field)}><span /></button>)}
             </div>)}
           </section>)}
           <p className={styles.note}>Vessel permissions apply to every boat and require Fleet access. Sign-out is always available.</p>

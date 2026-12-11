@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, replaceTestFleet } from "./fixtures";
 import { seed } from "../src/lib/mock";
 import { compareStockUrgency, stockGroup } from "../src/lib/inventory";
 
@@ -22,7 +22,7 @@ test("stock groups distinguish zero, reorder boundaries, and missing data withou
 });
 
 test("inventory table provides counted filters, unit-aware quantities, search, and sorting", async ({ page }) => {
-  await page.goto("/boats/1/consumables");
+  await page.goto("/inventory?boat=1");
   const workspace = page.locator("[data-inventory-workspace]:visible");
   const filters = workspace.getByRole("group", { name: "Stock filters" });
   await expect(filters.getByRole("button")).toHaveText(["All 26", "Out of stock 0", "Low stock 3", "Enough 23", "Order requested 0", "Not recorded 0"]);
@@ -44,7 +44,7 @@ test("inventory table provides counted filters, unit-aware quantities, search, a
 
 test("selected-item panel records requests without changing stock, then delivery and usage update counts", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/boats/1/consumables?record=1-s0");
+  await page.goto("/inventory?boat=1&record=1-s0");
   const panel = page.getByRole("region", { name: "Lube oil SAE 40", exact: true });
   await expect(panel.locator("[data-stock-quantity]")).toHaveText("120 L");
   await expect(panel.locator('[data-status="Low stock"]')).toHaveCSS("color", "rgb(255, 255, 255)");
@@ -81,7 +81,7 @@ test("selected-item panel records requests without changing stock, then delivery
 
 test("header delivery can switch items and persists the right deep link", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/boats/1/consumables");
+  await page.goto("/inventory?boat=1");
   await page.getByRole("button", { name: "Record a delivery", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Record a delivery", exact: true });
   await dialog.getByRole("combobox").selectOption("1-s1");
@@ -96,7 +96,7 @@ test("header delivery can switch items and persists the right deep link", async 
 
 test("mobile inventory supports nested dialogs, focus restoration, and narrow screens", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/boats/1/consumables");
+  await page.goto("/inventory?boat=1");
   await page.getByRole("button", { name: /Lube oil SAE 40/ }).click();
   const panel = page.getByRole("dialog", { name: "Lube oil SAE 40", exact: true });
   const close = panel.getByRole("button", { name: "Close details", exact: true });
@@ -121,8 +121,8 @@ test("mobile inventory supports nested dialogs, focus restoration, and narrow sc
 test("missing stock readings are neutral and not treated as a zero opening balance", async ({ page }) => {
   const records = seed();
   delete records.find((record) => record.id === "1-s0")!.quantity;
-  await page.addInitScript((records) => localStorage.setItem("sedar-records", JSON.stringify(records)), records);
-  await page.goto("/boats/1/consumables");
+  await replaceTestFleet(records);
+  await page.goto("/inventory?boat=1");
   await page.getByRole("group", { name: "Stock filters" }).getByRole("button", { name: "Not recorded 1", exact: true }).click();
   await page.getByRole("button", { name: /Lube oil SAE 40/ }).click();
   await expect(page.locator("[data-stock-quantity]")).toHaveText("—");

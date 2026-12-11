@@ -1,7 +1,7 @@
 import { test, expect } from "./fixtures";
 
 test("crew roster offers counted checks, search, roles, and name sorting", async ({ page }) => {
-  await page.goto("/boats/1/crew");
+  await page.goto("/crew?boat=1");
   const workspace = page.locator("[data-crew-workspace]:visible");
   const checks = workspace.getByRole("group", { name: "Crew record checks" });
   await expect(checks.getByRole("button")).toHaveText(["All 9", "Needs review 1", "No expiry flags 8", "Not recorded 0"]);
@@ -26,7 +26,7 @@ test("crew roster offers counted checks, search, roles, and name sorting", async
 
 test("crew profile preserves upload, downloads, history, and deep links", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/boats/1/crew?record=1-c4");
+  await page.goto("/crew?boat=1&record=1-c4");
   const detail = page.getByRole("region", { name: "Jose Dela Cruz", exact: true });
   await expect(detail).toContainText("Oiler · Sedar 1");
   await expect(detail).toContainText("Credential type is not specified");
@@ -51,7 +51,7 @@ test("crew profile preserves upload, downloads, history, and deep links", async 
 });
 
 test("new crew do not acquire an invented credential expiry", async ({ page }) => {
-  await page.goto("/boats/1/crew");
+  await page.goto("/crew?boat=1");
   await page.getByRole("button", { name: "Add a crew member", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Add a crew member", exact: true });
   await dialog.locator('input[name="name"]').fill("New Crew Member");
@@ -65,7 +65,7 @@ test("new crew do not acquire an invented credential expiry", async ({ page }) =
 
 test("mobile crew profile traps focus and restores the move action after cancel", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/boats/1/crew");
+  await page.goto("/crew?boat=1");
   await page.getByRole("button", { name: /Jose Dela Cruz/ }).click();
   const profile = page.getByRole("dialog", { name: "Jose Dela Cruz", exact: true });
   const close = profile.getByRole("button", { name: "Close details", exact: true });

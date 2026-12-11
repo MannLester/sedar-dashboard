@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useAccess } from "./access-provider";
 import { mayEdit } from "@/lib/permissions";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
@@ -41,7 +42,9 @@ export function VesselRecordWorkspace({
   onSelect, onClose, onAdd, onUpload, onRenew, onMove, onNotice,
 }: VesselRecordWorkspaceProps) {
   const crew = mode === "crew";
-  const canEdit = mayEdit(useAccess(), crew ? "vessel-crew" : "vessel-documents");
+  const inVessel = usePathname().startsWith("/boats/");
+  const viewerAccess = useAccess();
+  const canEdit = !inVessel && mayEdit(viewerAccess, crew ? "vessel-crew" : "vessel-documents");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All");
   const [role, setRole] = useState("");
@@ -144,7 +147,7 @@ export function VesselRecordWorkspace({
             ? msg(`Sedar ${boat} · ${documents.length} assigned · ${attentionCount} ${attentionCount === 1 ? "record needs" : "records need"} review`, `Sedar ${boat} · ${documents.length} tauhan · ${attentionCount} talang kailangang suriin`)
             : msg(`Sedar ${boat} · ${documents.length} documents · ${attentionCount} need attention`, `Sedar ${boat} · ${documents.length} dokumento · ${attentionCount} kailangan ng pansin`)}</p>
         </div>
-        <button className="primary" type="button" disabled={!canEdit} onClick={onAdd}><span aria-hidden="true">+</span> {t(crew ? "Add a crew member" : "Add a document")}</button>
+        <button className="primary" type="button" hidden={inVessel} disabled={!canEdit} onClick={onAdd}><span aria-hidden="true">+</span> {t(crew ? "Add a crew member" : "Add a document")}</button>
       </div>
 
       <div className={styles.toolbar}>
@@ -247,11 +250,11 @@ export function VesselRecordWorkspace({
               <div><dt>{crew ? msg("Assignment note", "Tala ng pagtatalaga") : msg("Issuer / reference", "Tagapagbigay / sanggunian")}</dt><dd>{selected.detail}</dd></div>
             </dl>
             <div className={styles.actions}>
-              <button ref={uploadRef} disabled={!canEdit} type="button" className="primary" onClick={(event) => { actionTriggerRef.current = event.currentTarget; onUpload(); }}>{t("Upload new copy")}</button>
-              <button type="button" onClick={() => onRenew(selected)} disabled={!canEdit || selected.renewal}>
+              <button ref={uploadRef} hidden={inVessel} disabled={!canEdit} type="button" className="primary" onClick={(event) => { actionTriggerRef.current = event.currentTarget; onUpload(); }}>{t("Upload new copy")}</button>
+              <button type="button" onClick={() => onRenew(selected)} hidden={inVessel} disabled={!canEdit || selected.renewal}>
                 {selected.renewal ? msg("Renewal started", "Sinimulan ang renewal") : t("I have started the renewal")}
               </button>
-              {crew && <button disabled={!canEdit} type="button" onClick={(event) => { actionTriggerRef.current = event.currentTarget; onMove?.(); }}>{t("Move to another boat")}</button>}
+              {crew && <button hidden={inVessel} disabled={!canEdit} type="button" onClick={(event) => { actionTriggerRef.current = event.currentTarget; onMove?.(); }}>{t("Move to another boat")}</button>}
             </div>
             <h3>{t("Current and past copies")}</h3>
             {selected.attachments?.length

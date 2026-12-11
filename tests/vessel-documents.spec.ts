@@ -13,7 +13,7 @@ test("document groups are exclusive and expiry dates match demo records", () => 
 });
 
 test("documents show meaningful expiry dates, counted filters, search, and sorting", async ({ page }) => {
-  await page.goto("/boats/1/documents");
+  await page.goto("/documents?boat=1");
   const filters = page.getByRole("group", { name: "Document status", exact: true });
   await expect(filters.getByRole("button")).toHaveText(["All 14", "Expired 1", "Expiring soon 2", "Valid 10", "No expiry 1"]);
   await expect(page.getByRole("table", { name: "Documents for Sedar 1" })).toBeVisible();
@@ -39,7 +39,7 @@ test("documents show meaningful expiry dates, counted filters, search, and sorti
 
 test("split view selects records, marks renewal, and closes without a stale deep link", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/boats/1/documents");
+  await page.goto("/documents?boat=1");
   await page.getByRole("button", { name: /Fire extinguisher service certificate/ }).click();
   const detail = page.getByRole("region", { name: "Fire extinguisher service certificate", exact: true });
   await expect(detail).toBeVisible();
@@ -58,7 +58,7 @@ test("split view selects records, marks renewal, and closes without a stale deep
 
 test("mobile detail panel supports keyboard close, nested upload, and no horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/boats/1/documents?record=1-d0");
+  await page.goto("/documents?boat=1&record=1-d0");
   const panel = page.getByRole("dialog", { name: "Fire extinguisher service certificate", exact: true });
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("button", { name: "Close details" })).toBeFocused();
@@ -76,7 +76,7 @@ test("mobile detail panel supports keyboard close, nested upload, and no horizon
 });
 
 test("adding a document preserves uploads and provides a working download", async ({ page }) => {
-  await page.goto("/boats/1/documents");
+  await page.goto("/documents?boat=1");
   await page.getByRole("button", { name: "Add a document", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Add a document", exact: true });
   await dialog.locator('input[name="name"]').fill("Port clearance");

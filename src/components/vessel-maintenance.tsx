@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useAccess } from "./access-provider";
 import { mayEdit } from "@/lib/permissions";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
@@ -9,7 +10,7 @@ import type { RecordItem } from "@/lib/mock";
 import styles from "./vessel-record-workspace.module.css";
 import layout from "./vessel-maintenance.module.css";
 
-const filters = ["All", "Due now", "Due soon", "Not due", "Not recorded"];
+const filters = ["All", "Due now", "Due soon", "Not due", "Not recorded", "Issue found"];
 const mediaQuery = "(max-width: 1200px)";
 function subscribe(callback: () => void) {
   const media = window.matchMedia(mediaQuery);
@@ -32,7 +33,9 @@ type Props = {
 };
 
 export function VesselMaintenance({ boat, records, selected, lang, modalOpen, t, onSelect, onClose, onAction }: Props) {
-  const canEdit = mayEdit(useAccess(), "vessel-maintenance");
+  const inVessel = usePathname().startsWith("/boats/");
+  const viewerAccess = useAccess();
+  const canEdit = !inVessel && mayEdit(viewerAccess, "vessel-maintenance");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All");
   const [sort, setSort] = useState("remaining");
@@ -80,7 +83,7 @@ export function VesselMaintenance({ boat, records, selected, lang, modalOpen, t,
     `${record.name} ${record.detail}`.toLowerCase().includes(query.trim().toLowerCase()),
   ).sort(sort === "remaining" ? byRemaining : (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const defaultRecord = selected || [...equipment].sort(byRemaining)[0];
-  const labels: Record<string, string> = { All: "Lahat", "Due now": "Kailangan na", "Due soon": "Malapit na", "Not due": "Hindi pa kailangan", "Not recorded": "Hindi nakatala" };
+  const labels: Record<string, string> = { All: "Lahat", "Due now": "Kailangan na", "Due soon": "Malapit na", "Not due": "Hindi pa kailangan", "Not recorded": "Hindi nakatala", "Issue found":"May isyu" };
   const groupLabel = (group: string) => msg(group, labels[group]);
   const hours = (value: number | undefined) => Number.isFinite(value) ? `${value!.toLocaleString(lang === "fil" ? "fil-PH" : "en-GB")} h` : "—";
   const remainingLabel = (record: RecordItem) => {
@@ -103,8 +106,8 @@ export function VesselMaintenance({ boat, records, selected, lang, modalOpen, t,
           <p>{msg(`Sedar ${boat} · ${equipment.length} equipment records · ${dueNow} due now · ${dueSoon} due soon`, `Sedar ${boat} · ${equipment.length} kagamitan · ${dueNow} kailangan na · ${dueSoon} malapit na`)}</p>
         </div>
         <div className={layout.headerActions}>
-          <button type="button" disabled={!canEdit || !defaultRecord} onClick={() => onAction("Enter hours", defaultRecord)}>{t("Enter hours")}</button>
-          <button type="button" className="primary" disabled={!canEdit || !defaultRecord} onClick={() => onAction("Log a service", defaultRecord)}><span aria-hidden="true">+</span> {t("Log a service")}</button>
+          <button type="button" hidden={inVessel} disabled={!canEdit || !defaultRecord} onClick={() => onAction("Enter hours", defaultRecord)}>{t("Enter hours")}</button>
+          <button type="button" className="primary" hidden={inVessel} disabled={!canEdit || !defaultRecord} onClick={() => onAction("Log a service", defaultRecord)}><span aria-hidden="true">+</span> {t("Log a service")}</button>
         </div>
       </div>
       <div className={styles.toolbar}>
@@ -166,9 +169,10 @@ export function VesselMaintenance({ boat, records, selected, lang, modalOpen, t,
               <div><dt>{msg("Next service at", "Susunod na serbisyo")}</dt><dd>{hours(selected.next)}</dd></div>
             </dl>
             <div className={styles.actions}>{["Log a service", "Enter hours", "Plan service"].map((action, index) =>
-              <button type="button" className={index === 0 ? "primary" : undefined} key={action} disabled={!canEdit} onClick={(event) => { actionRef.current = event.currentTarget; onAction(action, selected); }}>{t(action)}</button>
+              <button type="button" className={index === 0 ? "primary" : undefined} key={action} hidden={inVessel} disabled={!canEdit} onClick={(event) => { actionRef.current = event.currentTarget; onAction(action, selected); }}>{t(action)}</button>
             )}</div>
             <p className={styles.disclaimer}>{msg("Service status is based on saved running hours. Due soon means 50 h or less remaining.", "Batay sa nakatalang oras ang katayuan. Malapit na kapag 50 h o mas kaunti ang natitira.")}</p>
+            {selected.issues?.map((issue,i)=><p role="note" key={i}>{msg("Outstanding finding","Natitirang isyu")}: {issue}</p>)}
             <h3>{t("History")}</h3>
             {selected.history.length ? selected.history.map((entry, index) => <div className={`history ${styles.historyItem}`} key={`${entry}-${index}`}><span className="history-dot" aria-hidden="true" /><strong>{entry}</strong></div>) : <p className={styles.noFile}>{msg("No service history recorded.", "Wala pang nakatalang serbisyo.")}</p>}
             <button type="button" className={styles.print} onClick={() => window.print()}>{t("Print history")}</button>
