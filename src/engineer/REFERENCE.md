@@ -1,0 +1,1 @@
+Chief Engineer screens adapted from EdrianHernandez/sedar-layout at commit 238db9cfdaf47d82754338f9cbf4f206783170b5, explicitly requested by the project owner as the approved maintenance flow. The surrounding routing, permissions and persistence adapters belong to this application.
