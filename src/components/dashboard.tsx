@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { signOut } from "@/app/auth-actions";
 import { useAccess } from "./access-provider";
@@ -15,6 +15,8 @@ import { VesselCrew } from "@/components/vessel-crew";
 import { VesselMaintenance } from "@/components/vessel-maintenance";
 import { VesselInventory } from "@/components/vessel-inventory";
 import { loadFleet, saveFleet, type FleetRow } from "@/app/fleet-actions";
+import EngineerWorkspace from "./engineer-workspace";
+import { FleetPages } from "./fleet-pages";
 import { saveAttachment, openAttachment } from "@/lib/attachments";
 import { boats, status, label, RecordItem } from "@/lib/mock";
 const translations: Record<string, string> = {
@@ -102,9 +104,12 @@ export default function Dashboard({ email }: { email: string }) {
   const path = usePathname();
   const router = useRouter();
   const segments = path.split("/").filter(Boolean);
-  const boat = segments[0] === "boats" ? Number(segments[1]) : 0;
-  const section = segments[2] || "";
+  const query = useSearchParams();
   const page = segments[0] || "home";
+  const workSection = ({documents:"documents",crew:"crew",inventory:"consumables",maintenance:"parts"} as Record<string,string>)[page];
+  const workspace = Boolean(workSection && query.get("boat"));
+  const boat = segments[0] === "boats" ? Number(segments[1]) : workspace ? Number(query.get("boat")) : 0;
+  const section = workspace ? workSection : segments[2] || "";
   const [records, setRecords] = useState<RecordItem[]>([]);
   const [revisions, setRevisions] = useState(new Map<string, number>());
   const [loadError, setLoadError] = useState(false);
@@ -212,7 +217,10 @@ export default function Dashboard({ email }: { email: string }) {
     ? records.find((r) => r.id === selected.id) || selected
     : null;
   const open = (r: RecordItem) => {
-    router.push(`/boats/${r.boat}/${r.section}?record=${r.id}`);
+    if(r.section==="parts" && /^[1-9]-p[0-3]$/.test(r.id)){router.push(`/chief-engineer/pms?vessel=sedar-${r.boat}&engine=${["ME-PORT","ME-STBD","AUX-1","AUX-2"][Number(r.id.split("-p")[1])]}`);return;}
+    const destination=`/${({consumables:"inventory",parts:"maintenance"} as Record<string,string>)[r.section] || r.section}?boat=${r.boat}&record=${r.id}`;
+    if(!allowed(destination)){setSelected(r);setNotice("You do not have access to that workspace.");return;}
+    router.push(destination);
     setTimeout(() => setSelected(r), 80);
   };
   useEffect(() => {
@@ -267,6 +275,7 @@ export default function Dashboard({ email }: { email: string }) {
   }
 
   function start(a: string, r?: RecordItem) {
+    if (!workspace) return;
     if (!mayEdit(access, sectionKey(section))) { setNotice("You have read-only access."); return; }
     if (r) setSelected(r);
     setAction(a);
@@ -523,8 +532,16 @@ export default function Dashboard({ email }: { email: string }) {
     ["maintenance", "Maintenance", "/maintenance"],
     ["reports", "Reports", "/reports"],
     ["menu", "Menu", "/menu"],
+    ["maintenance","Console","/chief-engineer"],
+    ["clock","Daily Engine Log","/chief-engineer/monitoring"],
+    ["maintenance","PMS Console","/chief-engineer/pms"],
+    ["documents","Daily Logs History","/chief-engineer/monitoring/history"],
+    ["maintenance","PMS History: Main Engine","/chief-engineer/pms/history/main-engine"],
+    ["maintenance","PMS History: Transmission","/chief-engineer/pms/history/transmission"],
+    ["maintenance","PMS History: Generator","/chief-engineer/pms/history/generator"],
   ];
-  const isKnown =
+  const isKnown = page === "chief-engineer" ||
+    ["documents","crew","inventory","maintenance","reports","help"].includes(page) ||
     page === "home" ||
     (page === "boats" && (!segments[1] || boats.includes(boat))) ||
     page === "todo" ||
@@ -597,6 +614,7 @@ export default function Dashboard({ email }: { email: string }) {
               {i === 1 && <p className="nav-label fleet-group-heading">{t("Fleet")}</p>}
               {i === 2 && <p className="nav-label">{msg("Records & resources", "Mga tala at suplay")}</p>}
               {i === 6 && <p className="nav-label">{msg("Insights", "Mga ulat")}</p>}
+              {i === 8 && <p className="nav-label">Chief Engineer</p>}
               {i === 7 && <p className="nav-label">{msg("Workspace", "Workspace")}</p>}
               {(i !== 1 || sidebarCollapsed) && <Link
                 className={path === url ? "active" : ""}
@@ -818,10 +836,12 @@ export default function Dashboard({ email }: { email: string }) {
           )}
           {!ready ? (
             <div className="panel">
-              {msg("Loading your fleet...", "Kinakarga ang mga bangka...")}
+              {loadError ? <><p>Unable to load fleet data.</p><button onClick={()=>window.location.reload()}>Retry</button></> : msg("Loading your fleet...", "Kinakarga ang mga bangka...")}
             </div>
           ) : (
             <>
+              {page === "chief-engineer" && <EngineerWorkspace />}
+              {!workspace && ["documents","crew","inventory","maintenance","reports","help"].includes(page) && <FleetPages page={page} records={visibleRecords} lang={lang} t={t} onOpen={open} />}
               {!isKnown ? (
                 <div className="coming panel">
                   <span className="coming-icon">&#8250;</span>
@@ -960,7 +980,7 @@ export default function Dashboard({ email }: { email: string }) {
               )}
               {boat > 0 && boats.includes(boat) && (
                 <>
-                  <VesselOverview boat={boat} section={section} records={records} lang={lang} t={t} />
+                  {workspace ? <div className="page-heading"><h1>{t(sectionLabel(section))} - Sedar {boat}</h1><Link href={`/boats/${boat}/${section}`}>Back to vessel</Link></div> : <VesselOverview boat={boat} section={section} records={records} lang={lang} t={t} />}
                   {!section ? (
                     <div className="overview-columns">
                       <div className="panel urgent">
@@ -1035,10 +1055,7 @@ export default function Dashboard({ email }: { email: string }) {
                             <div className="service-summary" key={r.id}>
                               <strong>{r.name}</strong>
                               <p>{label(r)}</p>
-                              <progress
-                                max={250}
-                                value={250 - ((r.next || 0) - (r.hours || 0))}
-                              />
+
                             </div>
                           ))}
                       </div>
@@ -1052,9 +1069,10 @@ export default function Dashboard({ email }: { email: string }) {
                       lang={lang}
                       modalOpen={Boolean(action)}
                       t={t}
-                      onSelect={selectWorkspaceRecord}
+                      onSelect={workspace ? selectWorkspaceRecord : open}
                       onClose={closeWorkspaceRecord}
                       onAction={(action, record) => {
+                        if (!workspace || (record.section==="parts" && /^[1-9]-p[0-3]$/.test(record.id))) { open(record); return; }
                         selectWorkspaceRecord(record);
                         start(action, record);
                       }}
@@ -1068,9 +1086,10 @@ export default function Dashboard({ email }: { email: string }) {
                       lang={lang}
                       modalOpen={Boolean(action)}
                       t={t}
-                      onSelect={selectWorkspaceRecord}
+                      onSelect={workspace ? selectWorkspaceRecord : open}
                       onClose={closeWorkspaceRecord}
                       onAction={(action, record) => {
+                        if (!workspace || (record.section==="parts" && /^[1-9]-p[0-3]$/.test(record.id))) { open(record); return; }
                         selectWorkspaceRecord(record);
                         start(action, record);
                       }}
@@ -1084,14 +1103,13 @@ export default function Dashboard({ email }: { email: string }) {
                       lang={lang}
                       modalOpen={Boolean(action)}
                       t={t}
-                      onSelect={selectWorkspaceRecord}
+                      onSelect={workspace ? selectWorkspaceRecord : open}
                       onClose={closeWorkspaceRecord}
-                      onAdd={() => start(section === "crew" ? "Add a crew member" : "Add a document")}
-                      onUpload={() => start("Upload new copy")}
-                      onMove={() => start("Move to another boat")}
+                      onAdd={() => workspace ? start(section === "crew" ? "Add a crew member" : "Add a document") : router.push(`/${section}?boat=${boat}`)}
+                      onUpload={() => workspace ? start("Upload new copy") : current && open(current)}
+                      onMove={() => workspace ? start("Move to another boat") : current && open(current)}
                       onRenew={(record) => {
-                        update(record.id, { renewal: true });
-                        setNotice(t("Saved"));
+                        if (workspace) void update(record.id, { renewal: true }); else open(record);
                       }}
                       onNotice={setNotice}
                     />
@@ -1262,8 +1280,7 @@ export default function Dashboard({ email }: { email: string }) {
                                   </button>
                                   <button
                                     onClick={() => {
-                                      update(current.id, { renewal: true });
-                                      setNotice(t("Saved"));
+                                      void update(current.id, { renewal: true });
                                     }}
                                   >
                                     {t("I have started the renewal")}

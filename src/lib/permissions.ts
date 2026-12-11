@@ -33,6 +33,7 @@ export function sectionKey(section: string): TabKey {
   return ({ documents: "vessel-documents", crew: "vessel-crew", consumables: "vessel-inventory", parts: "vessel-maintenance" } as Record<string, TabKey>)[section] || "vessel-overview";
 }
 export function routeKey(path: string): TabKey | null {
+  if(path.startsWith("/chief-engineer")) return path.includes("history") ? "engineer-history" : path.includes("/pms") ? "engineer-pms" : path.includes("/monitoring") ? "engineer-log" : "engineer";
   const parts = path.split("?")[0].split("/").filter(Boolean);
   if (!parts.length) return "dashboard";
   if (parts[0] === "boats") return parts[1] ? sectionKey(parts[2] || "") : "fleet";
@@ -45,6 +46,7 @@ export function mayAccess(access: Access, path: string) {
   return (!path.startsWith("/boats/") || access.permissions.fleet.allowAccess) && (key ? access.permissions[key].allowAccess : access.permissions.menu.allowAccess);
 }
 export function mayEdit(access: Access, key: TabKey) {
+  key=({"vessel-documents":"documents","vessel-crew":"crew","vessel-inventory":"inventory","vessel-maintenance":"maintenance"} as Partial<Record<TabKey,TabKey>>)[key] || key;
   return access.developer || (access.permissions[key].allowAccess && access.permissions[key].allowEdits && (!key.startsWith("vessel-") || access.permissions.fleet.allowAccess));
 }
 export function landing(access: Access) {
