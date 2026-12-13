@@ -4,6 +4,9 @@ test("vessel PMS persists meters, recalculates due status, and signs off recurri
   await page.goto("/boats/1/parts");
   const pms = page.getByRole("region", { name: "Planned maintenance system" });
   await expect(pms.getByText("Port Main Engine Lube Oil & Filter Change")).toBeVisible();
+  await expect(pms.getByRole("button", { name: "+ New Work Order" })).toBeVisible();
+  await expect(pms.getByRole("group", { name: "PMS views" }).locator("..")).toHaveClass(/toolbar/);
+  await expect(pms.getByRole("region", { name: "Equipment Running Hours" }).locator("strong")).toHaveCount(4);
   await pms.getByRole("button", { name: "Log Engine Hours" }).click();
   const meterDialog = page.getByRole("dialog", { name: "Log Engine Hours" });
   await meterDialog.getByRole("spinbutton", { name: "Main Engine (Port)" }).fill("14512");

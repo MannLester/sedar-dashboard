@@ -41,7 +41,8 @@ test("vessel crew preset can be applied and shore audit cannot log PMS", async (
     await database(`?id=eq.${testAccount.id}`, { method: "PATCH", body: JSON.stringify({ permissions }) });
     await page.goto("/boats/sedar-1");
     await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Maintenance (PMS)" }).click();
-    await expect(page.getByRole("button", { name: "Log Engine Hours" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Log Engine Hours" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "+ New Work Order" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Complete PM" }).first()).toBeDisabled();
   } finally {
     await database(`?id=eq.${testAccount.id}`, { method: "PATCH", body: JSON.stringify({ permissions: defaultPermissions(true) }) });
