@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { loadFleet, saveFleet, type FleetRow } from "@/app/fleet-actions";
 import { useAccess } from "./access-provider";
-import { mayEdit } from "@/lib/permissions";
+import { mayAccess, mayEdit } from "@/lib/permissions";
 import { ShellIcon } from "./shell-icon";
 import type { RecordItem } from "@/lib/mock";
 import styles from "./vessel-pms.module.css";
 
-type Equipment = "Main Engine (Port)" | "Main Engine (Starboard)" | "Aux Generator #1" | "Aux Generator #2";
-const equipment: Equipment[] = ["Main Engine (Port)", "Main Engine (Starboard)", "Aux Generator #1", "Aux Generator #2"];
+type Equipment = "Main Engine (Port)" | "Main Engine (Starboard)" | "Aux Generator #1" | "Aux Generator #2" | "Aux Generator #3";
+const equipment: Equipment[] = ["Main Engine (Port)", "Main Engine (Starboard)", "Aux Generator #1", "Aux Generator #2", "Aux Generator #3"];
 const initialHours: Record<Equipment, number> = {
-  "Main Engine (Port)": 14460, "Main Engine (Starboard)": 14210, "Aux Generator #1": 6290, "Aux Generator #2": 5120,
+  "Main Engine (Port)": 14460, "Main Engine (Starboard)": 14210, "Aux Generator #1": 6290, "Aux Generator #2": 5120, "Aux Generator #3": 0,
 };
 const systems = ["All Systems", "Main Engines", "Twin Z-Drive", "Towing Winch & Hydraulics", "Safety & Pumps", "Electrical"];
 const mock = (boat: number): RecordItem[] => [
@@ -141,7 +142,7 @@ export function VesselPms({ boat }: { boat: number }) {
     <div className={styles.heading}>
       <div><p className={styles.eyebrow}>FLEET OPERATIONS · PLANNED MAINTENANCE</p><h2>Maintenance (PMS)</h2><p>Work orders, equipment meters, and sign-off history for M/TUG Sedar {boat}</p></div>
       {editable && <div className={styles.headingActions}>
-        <button className={styles.secondary} disabled={loading || busy} onClick={() => { setError(""); setDialog("hours"); }}>Log Engine Hours</button>
+        {mayAccess(access, "/chief-engineer/monitoring") && <Link className={styles.secondary} href={`/chief-engineer/monitoring?vessel=sedar-${boat}`}>Daily Engine Log</Link>}
         <button className={styles.primary} disabled={loading || busy} onClick={() => { setError(""); setDialog("new"); }}>+ New Work Order</button>
       </div>}
     </div>
@@ -151,7 +152,7 @@ export function VesselPms({ boat }: { boat: number }) {
     {!editable && <p className={styles.notice}>View-only access. PMS changes require maintenance edit permission and a writable fleet connection.</p>}
     <section className={styles.meters} aria-label="Equipment Running Hours">
       <div className={styles.metersTitle}><h3>Equipment Running Hours</h3><small>{updatedAt ? `Last logged: ${new Date(updatedAt).toLocaleString()}` : "Sample readings · not yet logged"}</small></div>
-      <div className={styles.meterGrid}>{equipment.map((name) => <div key={name}><span>{name}</span><strong>{number(hours[name])} <small>hrs</small></strong></div>)}</div>
+      <div className={styles.meterGrid}>{equipment.map((name) => <div key={name}><span>{name}</span><strong>{name === "Aux Generator #3" && !meter(name) ? "Not logged" : <>{number(hours[name])} <small>hrs</small></>}</strong></div>)}</div>
     </section>
     <div className={styles.kpis}>{[["Total PMS Tasks", tasks.length, "maintenance", "lead"], ["Overdue Tasks", overdue, "attention", overdue ? "critical" : "neutral"], ["Due Soon (≤150 hrs / 14d)", dueSoon, "clock", dueSoon ? "warning" : "neutral"], ["Completed (30 Days)", completed30, "check", "clear"]].map(([label, value, icon, tone]) => <div className={styles.kpi} data-tone={tone} key={label}><span>{label}</span><strong>{value}</strong><span className={styles.kpiIcon} aria-hidden="true"><ShellIcon name={String(icon)} /></span></div>)}</div>
     <div className={styles.toolbar}>

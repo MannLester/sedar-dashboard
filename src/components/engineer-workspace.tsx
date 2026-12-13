@@ -126,6 +126,7 @@ function Pages() {
   const [notice, setNotice] = useState("");
   const access = useAccess(),
     path = useLocation().pathname;
+  const permitted = !access.assignedVessel || path === "/chief-engineer/monitoring";
   useEffect(() => {
     if (!window.location.search.includes("vessel=")) {
       const url = new URL(window.location.href);
@@ -137,9 +138,10 @@ function Pages() {
     access,
     path.includes("pms") ? "engineer-pms" : "engineer-log",
   );
+  if (!permitted) return <p role="alert">This engineering page is not available for your vessel account.</p>;
   return (
     <>
-      <p role="status">{notice}</p>
+      {notice && <p role="status">{notice}</p>}
       {path.endsWith("monitoring") &&
         reviewStatus === "approved" &&
         editable && <button onClick={startNewWatch}>Start new watch</button>}
@@ -181,18 +183,19 @@ function Pages() {
   );
 }
 export default function EngineerWorkspace() {
+  const access = useAccess();
   const [mounted, setMounted] = useState(false);
   const query = useSearchParams();
   const router = useRouter();
-  const [vessel,setVessel]=useState(query.get("vessel")||"sedar-1");
-  useEffect(()=>{const id=query.get("vessel");if(id)queueMicrotask(()=>setVessel(id));},[query]);
+  const [vessel,setVessel]=useState(access.assignedVessel || query.get("vessel") || "sedar-1");
+  useEffect(()=>{const id=query.get("vessel");if(id && !access.assignedVessel)queueMicrotask(()=>setVessel(id));},[query, access.assignedVessel]);
   useEffect(() => {
     queueMicrotask(() => setMounted(true));
   }, []);
   if (!mounted) return <DashboardLoader />;
   return (
     <div className="engineer-workspace">
-      <label>
+       {!access.assignedVessel && <label>
         Vessel{" "}
         <select
           value={vessel}
@@ -206,9 +209,9 @@ export default function EngineerWorkspace() {
             </option>
           ))}
         </select>
-      </label>
-      <BrowserRouter>
-        <EngineRoomProvider key={vessel} initialVesselId={vessel}>
+       </label>}
+       <BrowserRouter>
+         <EngineRoomProvider key={access.assignedVessel || vessel} initialVesselId={access.assignedVessel || vessel}>
           <Pages />
         </EngineRoomProvider>
       </BrowserRouter>

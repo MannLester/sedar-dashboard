@@ -18,7 +18,12 @@ test("registered Sedar 1 account sees the shared sidebar and full vessel modules
   await expect(navigation.getByRole("link", { name: "Fleet" })).toHaveCount(0);
   await navigation.getByRole("link", { name: "Maintenance (PMS)" }).click();
   await expect(page).toHaveURL(/\/boats\/sedar-1\/maintenance$/);
-  await expect(page.getByRole("button", { name: "Log Engine Hours" })).toBeEnabled();
+  await expect(page.getByRole("link", { name: "Daily Engine Log" })).toBeVisible();
+  await page.getByRole("link", { name: "Daily Engine Log" }).click();
+  await expect(page).toHaveURL(/\/chief-engineer\/monitoring\?vessel=sedar-1$/);
+  await expect(page.getByRole("heading", { name: "Daily Engine Monitoring" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Vessel" })).toHaveCount(0);
+  await page.goto("/boats/sedar-1/maintenance");
   await expect(page.getByRole("button", { name: "Complete PM" }).first()).toBeEnabled();
   await navigation.getByRole("link", { name: "Requisitions" }).click();
   await expect(page.getByText("Total Requisitions")).toBeVisible();
@@ -41,7 +46,10 @@ test("vessel crew preset can be applied and shore audit cannot log PMS", async (
     await database(`?id=eq.${testAccount.id}`, { method: "PATCH", body: JSON.stringify({ permissions }) });
     await page.goto("/boats/sedar-1");
     await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Maintenance (PMS)" }).click();
-    await expect(page.getByRole("button", { name: "Log Engine Hours" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Daily Engine Log" })).toHaveCount(0);
+    await page.goto("/chief-engineer/monitoring?vessel=sedar-1");
+    await expect(page).toHaveURL(/\/boats\/sedar-1$/);
+    await page.goto("/boats/sedar-1/maintenance");
     await expect(page.getByRole("button", { name: "+ New Work Order" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Complete PM" }).first()).toBeDisabled();
   } finally {

@@ -169,7 +169,7 @@ export function ChiefEngineerMonitoringPage({ reviewStatus, onReviewStatusChange
 
   return (
     <>
-      <div className="tech-dashboard-header tech-header-centered sticky top-0 z-20 bg-white">
+      <div className="tech-dashboard-header tech-header-centered">
         <div className="tech-header-text">
           <span className="tech-header-kicker">
             {consoleTitle} · Shared Vessel Account · {isReviewing ? 'Review & Confirmation' : 'Daily Operations'}

@@ -538,8 +538,7 @@ export function EngineRoomProvider({
     return <p role="status">{saveError || "Loading engineering records..."}</p>;
   return (
     <>
-      <p role="alert">{saveError}</p>
-      <p role="status">{saving?"Saving engineering records...":"All engineering changes saved"}</p>
+      {saving && <p role="status">Saving engineering records...</p>}
       <EngineRoomContext.Provider value={value}>
         {children}
       </EngineRoomContext.Provider>

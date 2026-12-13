@@ -27,6 +27,9 @@ export async function GET(req: Request) {
     )
       return new Response("Forbidden", { status: 403 });
     const boat = Number(new URL(req.url).searchParams.get("boat"));
+    if (!Number.isInteger(boat) || boat < 1 || boat > 9 ||
+        (actor.assignedVessel && (boat !== 1 || !mayAccess(actor, "/chief-engineer/monitoring"))))
+      return new Response("Forbidden", { status: 403 });
     const [row] = await (await supabase(query(boat))).json();
     return Response.json(row || null, {
       headers: { "Cache-Control": "private, no-store" },
@@ -45,6 +48,7 @@ export async function PUT(req: Request) {
       !Number.isInteger(boat) ||
       boat < 1 ||
       boat > 9 ||
+      (actor.assignedVessel && boat !== 1) ||
       !Array.isArray(data.logs) ||
       data.logs.length !== 4 ||
       !Array.isArray(data.checklists) ||

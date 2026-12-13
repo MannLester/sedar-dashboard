@@ -634,8 +634,8 @@ export default function Dashboard({ email }: { email: string }) {
                 {i === 7 && <p className="nav-label">{msg("Workspace", "Workspace")}</p>}
               </>}
               {(vesselAccount || i !== 1 || sidebarCollapsed) && <Link
-                className={path === url || path.startsWith(`${url}/`) && url.endsWith("/requisitions") ? "active" : ""}
-                aria-current={path === url || path.startsWith(`${url}/`) && url.endsWith("/requisitions") ? "page" : undefined}
+                className={path === url || path.startsWith(`${url}/`) && url.endsWith("/requisitions") || vesselAccount && path === "/chief-engineer/monitoring" && url === vesselUrl("parts") ? "active" : ""}
+                aria-current={path === url || path.startsWith(`${url}/`) && url.endsWith("/requisitions") || vesselAccount && path === "/chief-engineer/monitoring" && url === vesselUrl("parts") ? "page" : undefined}
                 href={url}
                 aria-label={t(name)}
                 title={sidebarCollapsed ? t(name) : undefined}
@@ -719,9 +719,9 @@ export default function Dashboard({ email }: { email: string }) {
         <main
           id="main-content"
           tabIndex={-1}
-          className={`workspace-content${page === "boats" && !boat ? " fleet-page" : ""}`}
+          className={`workspace-content${page === "boats" && !boat ? " fleet-page" : ""}${path === "/chief-engineer/monitoring" ? " monitoring-page" : ""}`}
         >
-          <div className={page === "boats" ? "page-context-row" : undefined}>
+          {path !== "/chief-engineer/monitoring" && <div className={page === "boats" ? "page-context-row" : undefined}>
           {page === "boats" && <nav className="crumb page-crumb" aria-label={msg("Breadcrumb", "Breadcrumb")}>
             <ol>
               <li className="crumb-root">
@@ -845,7 +845,7 @@ export default function Dashboard({ email }: { email: string }) {
               </Link>}
             </section>
           </div>
-          </div>
+          </div>}
           {notice && (
             <div role="status" className="notice">
               {notice}

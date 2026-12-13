@@ -1664,6 +1664,10 @@
 
 /* Technical Dashboard */
 .engineer-workspace .technical-dashboard { min-width: 0; padding-top: 18px; display: grid; gap: 14px; color: #294252; }
+.monitoring-page .engineer-workspace { background: transparent; font-family: 'Plus Jakarta Sans', Inter, sans-serif; --orange: #f59e0b; }
+.monitoring-page .engineer-workspace :is(h1, h2, h3, h4, h5, h6) { font-family: 'Plus Jakarta Sans', Inter, sans-serif; }
+.monitoring-page .engineer-workspace .technical-dashboard { padding-top: 0; }
+.monitoring-page .engineer-workspace .tech-header-kicker { color: #d97706; }
 .engineer-workspace .tech-dashboard-header { min-height: 76px; padding: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
 .engineer-workspace .tech-header-text { min-width: 0; }
 .engineer-workspace .tech-header-kicker { display: block; margin-bottom: 4px; color: #e36b4b; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }

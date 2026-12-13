@@ -60,6 +60,8 @@ export function routeKey(path: string): TabKey | null {
   return ({ documents: "documents", crew: "crew", inventory: "inventory", maintenance: "maintenance", reports: "reports", todo: "todo", menu: "menu" } as Record<string, TabKey>)[parts[0]] || null;
 }
 export function mayAccess(access: Access, path: string) {
+  if (access.assignedVessel && path === "/chief-engineer/monitoring")
+    return access.permissions["vessel-maintenance"].allowAccess;
   if (access.assignedVessel) return path === `/boats/${access.assignedVessel}` || path.startsWith(`/boats/${access.assignedVessel}/`)
     ? !!(routeKey(path) && access.permissions[routeKey(path)!].allowAccess) : false;
   if (access.developer) return true;
@@ -68,7 +70,10 @@ export function mayAccess(access: Access, path: string) {
   return (!path.startsWith("/boats/") || access.permissions.fleet.allowAccess) && (key ? access.permissions[key].allowAccess : access.permissions.menu.allowAccess);
 }
 export function mayEdit(access: Access, key: TabKey) {
-  if (access.assignedVessel) return key.startsWith("vessel-") && access.permissions[key].allowAccess && access.permissions[key].allowEdits;
+  if (access.assignedVessel) {
+    const scopedKey = key === "engineer-log" ? "vessel-maintenance" : key;
+    return scopedKey.startsWith("vessel-") && access.permissions[scopedKey].allowAccess && access.permissions[scopedKey].allowEdits;
+  }
   key=({"vessel-documents":"documents","vessel-crew":"crew","vessel-inventory":"inventory","vessel-maintenance":"maintenance"} as Partial<Record<TabKey,TabKey>>)[key] || key;
   return access.developer || (access.permissions[key].allowAccess && access.permissions[key].allowEdits && (!key.startsWith("vessel-") || access.permissions.fleet.allowAccess));
 }
