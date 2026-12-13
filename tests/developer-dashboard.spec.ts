@@ -131,7 +131,7 @@ test("saved permissions persist and restrict an active user", async ({
     for (const toggle of await page.getByRole("switch").all())
       await expect(toggle).toBeDisabled();
     await expect(page.getByRole("switch", { name: /^Vessel tabs · all boats: Requisitions .* Allow Edits$/ })).toHaveAttribute("aria-checked", "true");
-    await expect(page.getByRole("region", { name: "Vessel tabs · all boats" }).getByText("SJR editing · SR editing")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Vessel tabs · all boats" }).getByText("Can view and edit · inherited").first()).toBeVisible();
     await page.goto("/boats/1/requisitions");
     await expect(page.getByRole("link", { name: "+ New Job Requisition" })).toBeVisible();
     await page.getByRole("button", { name: "Ship Requisitions (SR)" }).click();
@@ -164,4 +164,27 @@ test("permission endpoint is private and only returns the signed-in account", as
   } finally {
     await context.close();
   }
+});
+
+test("developer assigns a vessel account and applies the tugboat crew preset", async ({ page, context, baseURL, testAccount }) => {
+  const [developer] = await database("?email=eq.devgods%40admin.com&select=id,email");
+  await context.addCookies([{
+    name: SESSION_COOKIE, value: createSessionToken(developer, process.env.SESSION_SECRET!),
+    url: baseURL!, httpOnly: true,
+  }]);
+  await page.goto("/dev");
+  await page.getByRole("button", { name: new RegExp(testAccount.email) }).click();
+  await page.getByLabel("Account Type / Assigned Vessel").last().selectOption("sedar-1");
+  await expect(page.getByRole("button", { name: "Apply Tugboat Crew Preset" })).toBeVisible();
+  await page.getByRole("button", { name: "Apply Tugboat Crew Preset" }).click();
+  await expect(page.getByRole("main").getByRole("status")).toHaveText("Tugboat Crew preset saved.");
+  const maintenance = page.getByRole("switch", { name: /^Vessel tabs · all boats: Maintenance .* Allow Edits$/ });
+  await expect(maintenance).toBeEnabled();
+  await expect(maintenance).toHaveAttribute("aria-checked", "true");
+  await page.reload();
+  await page.getByRole("button", { name: new RegExp(testAccount.email) }).click();
+  await expect(maintenance).toHaveAttribute("aria-checked", "true");
+  const [account] = await database(`?id=eq.${testAccount.id}&select=assigned_vessel,permissions`);
+  expect(account.assigned_vessel).toBe("sedar-1");
+  expect(account.permissions["vessel-crew"]).toEqual({ allowAccess: true, allowEdits: false });
 });

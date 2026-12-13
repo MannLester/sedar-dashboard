@@ -4,14 +4,17 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { signOut } from "@/app/auth-actions";
-import { saveUserPermissions } from "@/app/access-actions";
-import { mayEdit, permissionGroups, type TabKey, type Permission, type DeveloperUser } from "@/lib/permissions";
+import { registerVesselAccount, saveUserPermissions } from "@/app/access-actions";
+import { mayEdit, permissionGroups, tugboatCrewPreset, type AssignedVessel, type TabKey, type Permission, type DeveloperUser } from "@/lib/permissions";
 import styles from "./developer-dashboard.module.css";
 
 export function DeveloperDashboard({ initialUsers }: { initialUsers: DeveloperUser[] }) {
   const [users, setUsers] = useState(initialUsers);
   const [selectedId, setSelectedId] = useState(initialUsers.find(user => !user.developer)?.id || initialUsers[0].id);
   const [query, setQuery] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [newAssignment, setNewAssignment] = useState<AssignedVessel>("sedar-1");
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -20,7 +23,9 @@ export function DeveloperDashboard({ initialUsers }: { initialUsers: DeveloperUs
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const selected = users.find(user => user.id === selectedId)!;
   const visible = users.filter(user => user.email.toLowerCase().includes(query.trim().toLowerCase()));
-  const effectiveEdits = (key: TabKey) =>
+  const effectiveEdits = (key: TabKey) => selected.assignedVessel
+    ? mayEdit(selected, key)
+    :
     (selected.developer || !key.startsWith("vessel-") ||
       (selected.permissions.fleet.allowAccess && selected.permissions[key].allowAccess)) &&
     (key === "vessel-requisitions"
@@ -41,6 +46,36 @@ export function DeveloperDashboard({ initialUsers }: { initialUsers: DeveloperUs
     catch { if (mounted.current) { change(previous); setNotice(""); setError("Unable to save permissions. Your previous settings have been restored. Please try again."); } }
     finally { saving.current = false; if (mounted.current) setPending(false); }
   }
+  async function saveAssignment(assignedVessel: AssignedVessel) {
+    if (selected.developer || saving.current) return;
+    const previous = selected;
+    saving.current = true; setPending(true); setError("");
+    try {
+      await saveUserPermissions(selected.id, selected.permissions, assignedVessel);
+      if (mounted.current) { setUsers((current) => current.map((user) => user.id === previous.id ? { ...user, assignedVessel } : user)); setNotice("Account scope saved."); }
+    } catch { if (mounted.current) setError("Unable to save account scope."); }
+    finally { saving.current = false; if (mounted.current) setPending(false); }
+  }
+  async function applyPreset() {
+    if (selected.developer || saving.current || !selected.assignedVessel) return;
+    const previous = selected.permissions;
+    const preset = tugboatCrewPreset();
+    saving.current = true; setPending(true); setError("");
+    setUsers((current) => current.map((user) => user.id === selected.id ? { ...user, permissions: preset } : user));
+    try { await saveUserPermissions(selected.id, preset, selected.assignedVessel); if (mounted.current) setNotice("Tugboat Crew preset saved."); }
+    catch { if (mounted.current) { setUsers((current) => current.map((user) => user.id === selected.id ? { ...user, permissions: previous } : user)); setError("Unable to apply preset."); } }
+    finally { saving.current = false; if (mounted.current) setPending(false); }
+  }
+  async function register(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving.current) return;
+    saving.current = true; setPending(true); setError("");
+    try {
+      const account = await registerVesselAccount(newEmail, newPassword, newAssignment);
+      if (mounted.current) { setUsers((current) => [account, ...current]); setSelectedId(account.id); setQuery(""); setNewEmail(""); setNewPassword(""); setNotice("Account registered with database permissions."); }
+    } catch (cause) { if (mounted.current) setError(cause instanceof Error ? cause.message : "Unable to register account."); }
+    finally { saving.current = false; if (mounted.current) setPending(false); }
+  }
 
   return <div className={styles.shell}>
     <aside className={styles.sidebar}>
@@ -57,24 +92,35 @@ export function DeveloperDashboard({ initialUsers }: { initialUsers: DeveloperUs
           <div className={styles.listHeading}><h2 id="users-title">Registered users <span>{users.length}</span></h2><label className="sr-only" htmlFor="user-search">Search users</label><input id="user-search" type="search" placeholder="Search by email" value={query} onChange={event => setQuery(event.target.value)} /></div>
           <div className={styles.userList}>
             {visible.length ? visible.map(user => <button key={user.id} className={styles.user} aria-pressed={selectedId === user.id} disabled={pending} onClick={() => { setSelectedId(user.id); setNotice(""); setError(""); }}>
-              <span className={styles.avatar}>{user.email.slice(0, 1).toUpperCase()}</span><span><strong>{user.email}</strong><small>{user.developer ? "Developer" : "Member"} · Joined {user.joined}</small></span>
+              <span className={styles.avatar}>{user.email.slice(0, 1).toUpperCase()}</span><span><strong>{user.email}</strong><small>{user.developer ? "Developer" : user.assignedVessel ? "Vessel Account · M/TUG Sedar 1" : "Shore / Fleet-Wide"} · Joined {user.joined}</small></span>
             </button>) : <div className={styles.empty}><strong>No users found</strong><p>Try a different email address.</p><button onClick={() => setQuery("")}>Clear search</button></div>}
           </div>
-          <p className={styles.listFooter}>New members start with read-only access.</p>
+           <p className={styles.listFooter}>New members start with read-only access.</p>
+           <form className={styles.register} onSubmit={(event) => void register(event)}>
+             <h3>Register account</h3>
+             <label>Email<input type="email" value={newEmail} onChange={(event) => setNewEmail(event.target.value)} required maxLength={254} placeholder="crew@sedar.com" /></label>
+             <label>Initial password<input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required minLength={8} maxLength={128} autoComplete="new-password" /></label>
+             <label>Account Type / Assigned Vessel<select value={newAssignment ?? "shore"} onChange={(event) => setNewAssignment(event.target.value === "sedar-1" ? "sedar-1" : null)}><option value="shore">Shore / Fleet-Wide</option><option value="sedar-1">Vessel Account — M/TUG Sedar 1</option></select></label>
+             <button type="submit" disabled={pending}>Register Account</button>
+           </form>
         </section>
         <section className={styles.permissions} aria-labelledby="permissions-title" aria-busy={pending}>
           <div className={styles.detailHeading}><div><p>PERMISSIONS FOR</p><h2 id="permissions-title">{selected.email}</h2><span>{selected.developer ? "Developer · Full access" : "Member"}</span></div><div className={styles.feedback}><span role="status">{notice}</span></div></div>
           {error && <div role="alert" className={styles.error}>{error}</div>}
-           <p className={styles.explanation}>{selected.developer ? "Developer access is always enabled and cannot be changed here. Your vessel edit switches show effective access, not separate settings." : "Allow Access makes a tab visible. Vessel edit access is inherited from the matching Sidebar destination: Maintenance for SJR, Inventory for SR. Turning access off also turns edits off."}</p>
+           {!selected.developer && <div className={styles.scopeControls}>
+             <label>Account Type / Assigned Vessel<select value={selected.assignedVessel ?? "shore"} disabled={pending} onChange={(event) => void saveAssignment(event.target.value === "sedar-1" ? "sedar-1" : null)}><option value="shore">Shore / Fleet-Wide</option><option value="sedar-1">Vessel Account — M/TUG Sedar 1</option></select></label>
+             {selected.assignedVessel && <button className={styles.preset} disabled={pending} onClick={() => void applyPreset()}>Apply Tugboat Crew Preset</button>}
+           </div>}
+           <p className={styles.explanation}>{selected.developer ? "Developer permissions are always enabled." : selected.assignedVessel ? "Vessel accounts can only access their assigned vessel. Each vessel module's edit switch is saved independently; turning access off also turns edits off." : "Allow Access makes a tab visible. Vessel edit access is inherited from matching fleet-wide permissions. Turning access off also turns edits off."}</p>
           {permissionGroups.map(group => <section className={styles.group} key={group.name} aria-label={group.name}>
             <h3>{group.name}</h3>
             <div className={styles.columns}><span>Tab</span><span>Allow Access</span><span>Allow Edits</span></div>
             {group.tabs.map(([key, label]) => <div className={styles.row} key={key}>
-               <span><strong>{label}</strong><small>{!selected.developer && !selected.permissions[key].allowAccess ? "Hidden" : key === "vessel-requisitions" ? `${mayEdit(selected, "vessel-maintenance") ? "SJR editing" : "SJR read-only"} · ${mayEdit(selected, "vessel-inventory") ? "SR editing" : "SR read-only"}` : effectiveEdits(key) ? key.startsWith("vessel-") ? "Can view and edit · inherited" : "Can view and edit" : "Read-only"}</small></span>
-               {(["allowAccess", "allowEdits"] as const).map(field => <button key={field} type="button" role="switch" aria-checked={field === "allowEdits" ? effectiveEdits(key) : selected.developer || selected.permissions[key].allowAccess} aria-label={`${group.name}: ${label} — ${field === "allowAccess" ? "Allow Access" : "Allow Edits"}`} title={field === "allowEdits" && key.startsWith("vessel-") ? key === "vessel-requisitions" ? "Inherited from Maintenance (SJR) and Inventory (SR) edit permissions" : "Inherited from the matching Sidebar destination edit permission" : selected.developer ? "Developer permissions are always enabled" : undefined} disabled={selected.developer || pending || (field === "allowEdits" && key.startsWith("vessel-")) || (field === "allowEdits" && !selected.permissions[key].allowAccess)} className={styles.toggle} onClick={() => toggle(key, field)}><span /></button>)}
+               <span><strong>{label}</strong><small>{!selected.developer && !selected.permissions[key].allowAccess ? "Hidden" : effectiveEdits(key) ? key.startsWith("vessel-") && !selected.assignedVessel ? "Can view and edit · inherited" : "Can view and edit" : "Read-only"}</small></span>
+               {(["allowAccess", "allowEdits"] as const).map(field => <button key={field} type="button" role="switch" aria-checked={field === "allowEdits" ? effectiveEdits(key) : selected.developer || selected.permissions[key].allowAccess} aria-label={`${group.name}: ${label} — ${field === "allowAccess" ? "Allow Access" : "Allow Edits"}`} title={field === "allowEdits" && key.startsWith("vessel-") && !selected.assignedVessel ? "Inherited from matching fleet-wide edit permission" : selected.developer ? "Developer permissions are always enabled" : undefined} disabled={selected.developer || pending || (field === "allowEdits" && key.startsWith("vessel-") && !selected.assignedVessel) || (field === "allowEdits" && !selected.permissions[key].allowAccess)} className={styles.toggle} onClick={() => toggle(key, field)}><span /></button>)}
             </div>)}
           </section>)}
-           <p className={styles.note}>Vessel permissions apply to every boat and require Fleet access. Vessel edit switches are indicators: change the matching Sidebar destination above to grant member edits. Developer permissions are fixed. Sign-out is always available.</p>
+           <p className={styles.note}>Assigned vessel accounts are limited to M/TUG Sedar 1, regardless of fleet-wide toggles. Fleet-wide members retain the existing inherited vessel edit controls.</p>
         </section>
       </div>
     </main>

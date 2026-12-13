@@ -7,7 +7,7 @@ import { DashboardLoader } from "./dashboard-loader";
 
 async function Content({ mode }: { mode: "login" | "signup" }) {
   const access = await getAccess();
-  if (access) redirect(landing(access));
+  if (mode === "signup" && access) redirect(landing(access));
   return <AuthForm key={mode} mode={mode} />;
 }
 

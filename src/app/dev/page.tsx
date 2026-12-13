@@ -10,12 +10,13 @@ async function DeveloperPage() {
   const session = await getAccess();
   if (!session) redirect("/login");
   if (!session.developer) redirect("/boats");
-  const response = await accountsRequest("?select=id,email,created_at,role,permissions&order=created_at.desc");
+  const response = await accountsRequest("?select=id,email,created_at,role,permissions,assigned_vessel&order=created_at.desc");
   if (!response.ok) throw new Error("Unable to load users");
   const accounts = await response.json();
-  const users = accounts.map((account: {id: string; email: string; created_at: string; role: string; permissions: unknown}) => ({
+  const users = accounts.map((account: {id: string; email: string; created_at: string; role: string; permissions: unknown; assigned_vessel: string | null}) => ({
     id: account.id, email: account.email, joined: new Date(account.created_at).toLocaleDateString("en-GB", { timeZone: "Asia/Manila", day: "numeric", month: "short", year: "numeric" }),
     developer: account.role === "developer", permissions: account.role === "developer" ? defaultPermissions(true) : normalizePermissions(account.permissions),
+    assignedVessel: account.assigned_vessel === "sedar-1" ? "sedar-1" as const : null,
   }));
   return <DeveloperDashboard initialUsers={users} />;
 }
