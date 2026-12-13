@@ -2162,7 +2162,6 @@ button:disabled {
   color: #fff;
 }
 .sidebar nav > div > a.active {
-  box-shadow: inset 3px 0 #f59e0b;
   font-weight: 600;
 }
 .sidebar :where(a, button):focus-visible {

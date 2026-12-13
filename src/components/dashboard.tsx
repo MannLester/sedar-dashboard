@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
+import { LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { signOut } from "@/app/auth-actions";
 import { useAccess } from "./access-provider";
 import { mayAccess, mayEdit, sectionKey, vesselLanding, landing, vesselPath } from "@/lib/permissions";
@@ -595,12 +596,16 @@ export default function Dashboard({ email }: { email: string }) {
               }}
               title={msg("Expand sidebar", "Palawakin ang sidebar")}
             >
-              <Image src="/images/sedar-logo.png" alt="" width={48} height={36} />
+              <Image className="sidebar-expand-logo" src="/images/sedar-logo.png" alt="" width={48} height={36} />
+              <PanelLeftOpen className="sidebar-expand-icon" aria-hidden="true" size={20} strokeWidth={1.8} />
             </button>
           ) : (
             <Link href={allowed("/") ? "/" : landing(access)} className="sidebar-brand-link" aria-label="SEDAR">
               <Image src="/images/sedar-logo.png" alt="" width={48} height={36} />
-              <strong>SEDAR</strong>
+              <span className="sidebar-brand-wordmark">
+                <span className="sidebar-brand-title"><strong>SEDAR</strong><span className="sidebar-brand-tag">ERP</span></span>
+                <small>MARITIME OPS</small>
+              </span>
             </Link>
           )}
           <button
@@ -615,7 +620,7 @@ export default function Dashboard({ email }: { email: string }) {
               setSidebarCollapsed(true);
             }}
           >
-            <ShellIcon name="panel" />
+            <PanelLeftClose aria-hidden="true" size={19} strokeWidth={1.8} />
           </button>
         </div>
         <nav aria-label={msg("Main navigation", "Pangunahing nabigasyon")}>
@@ -638,6 +643,7 @@ export default function Dashboard({ email }: { email: string }) {
               >
                 <span><ShellIcon name={icon} /></span>
                 <span className="sidebar-link-label">{t(name)}</span>
+                <span className="sidebar-active-dot" aria-hidden="true" />
               </Link>}
               {!vesselAccount && i === 1 && (
                 <div className="fleet-nav" aria-label={msg("Vessel shortcuts", "Mga shortcut ng bangka")}>
@@ -686,11 +692,6 @@ export default function Dashboard({ email }: { email: string }) {
           ))}
         </nav>
         <div className="sidebar-footer-wrapper">
-          {vesselAccount ? <div className="sidebar-account-info">
-            <strong>M/TUG Sedar 1</strong>
-            <small>{email}</small>
-            <form action={signOut} className="signout-form"><button type="submit">Sign out</button></form>
-          </div> : <>
           <button
             type="button"
             className="sidebar-workspace-trigger"
@@ -698,13 +699,15 @@ export default function Dashboard({ email }: { email: string }) {
             aria-label={msg("Workspace options", "Mga opsyon ng workspace")}
             title={sidebarCollapsed ? msg("Workspace options", "Mga opsyon ng workspace") : undefined}
           >
-            <span className="sidebar-footer-avatar" aria-hidden="true">S</span>
+            <span className="sidebar-footer-avatar" aria-hidden="true">{vesselAccount ? "S1" : email.slice(0, 2).toUpperCase()}</span>
             <span className="sidebar-footer-copy">
-              <strong>SEDAR</strong>
-              <small>{msg("Fleet Operations ERP", "ERP ng Operasyon")}</small>
+              <strong>{vesselAccount ? "M/TUG Sedar 1" : access.developer ? "Developer" : "Fleet Operations"}</strong>
+              <small>{email}</small>
             </span>
-            <ShellIcon name="chevron" />
           </button>
+          <form action={signOut} className="sidebar-signout-form">
+            <button type="submit" aria-label="Sign out" title="Sign out"><LogOut aria-hidden="true" size={17} strokeWidth={1.8} /></button>
+          </form>
           <div id={workspacePopoverId} className="workspace-popover" popover="auto" aria-label={msg("Workspace options", "Mga opsyon ng workspace")}>
             <p>{msg("Your workspace", "Iyong workspace")}</p>
             {access.developer && <Link href="/dev">Developer dashboard</Link>}
@@ -712,7 +715,6 @@ export default function Dashboard({ email }: { email: string }) {
             {allowed("/todo") && <Link href="/todo" onClick={() => document.getElementById(workspacePopoverId)?.hidePopover()}>{t("To do")} <span>{issues.length}</span></Link>}
             <form action={signOut} className="signout-form"><button type="submit">{t("Sign out")}</button></form>
           </div>
-          </>}
         </div>
       </aside>
       <div className="workspace">
