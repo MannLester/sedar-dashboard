@@ -1,9 +1,9 @@
 /* Adapted from sedar-layout's sidebar; navigation belongs to this ERP.
    Reference: EdrianHernandez/sedar-layout @ 238db9c. */
 .sidebar-reference {
-  --sidebar-expanded-width: 230px;
+  --sidebar-expanded-width: 250px;
   --sidebar-collapsed-width: 52px;
-  --sidebar-background: #082342;
+  --sidebar-background: #091829;
 }
 .sidebar-reference .sidebar {
   width: var(--sidebar-expanded-width);
@@ -109,8 +109,8 @@
 }
 .sidebar-reference .sidebar nav a.active {
   color: #fff;
-  background: #173b60;
-  box-shadow: none;
+  background: #17324f;
+  box-shadow: inset 3px 0 #f59e0b;
   font-weight: 700;
 }
 .sidebar-reference .fleet-nav {
@@ -160,9 +160,9 @@
   background: #ffffff08;
 }
 .sidebar-reference .fleet-nav a.active {
-  border-color: #355b7d;
-  background: #153654;
-  box-shadow: inset 2px 0 #85badc;
+  border-color: #17324f;
+  background: #17324f;
+  box-shadow: inset 3px 0 #f59e0b;
 }
 .fleet-nav a.active .fleet-vessel-name {
   font-weight: 600;
@@ -176,13 +176,13 @@
   flex: 0 0 7px;
   margin-left: auto;
   border-radius: 50%;
-  background: #82c7ac;
+  background: #14b8a6;
 }
 .fleet-status-dot[data-status="red"] {
-  background: #f29688;
+  background: #ef4444;
 }
 .fleet-status-dot[data-status="amber"] {
-  background: #e6b66c;
+  background: #f59e0b;
 }
 .fleet-tooltip {
   position: absolute;
@@ -211,8 +211,8 @@
   min-height: 30px;
   margin-top: 6px;
   padding-block: 6px;
-  background: #ffffff08;
-  color: #9eb6cb;
+  background: #17324f;
+  color: #fff;
 }
 .sidebar-reference .fleet-nav .fleet-view-all > span:first-child {
   width: auto;
@@ -220,7 +220,7 @@
 }
 .sidebar-reference .fleet-nav .fleet-view-all.active {
   border-color: transparent;
-  background: #173b60;
+  background: #17324f;
   box-shadow: none;
   color: #fff;
 }
@@ -253,7 +253,7 @@
   height: 29px;
   flex: 0 0 29px;
   border-radius: 50%;
-  background: #fb603f;
+  background: #f59e0b;
   color: #fff;
   font-size: 12px;
   font-weight: 700;

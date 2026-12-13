@@ -2,7 +2,7 @@
 .workspace-content {
   position: relative;
   min-height: calc(100vh - 50px);
-  padding: 32px;
+  padding: 24px;
 }
 .page-tools {
   position: absolute;
@@ -57,10 +57,10 @@
   padding: 0 5px;
   display: grid;
   place-items: center;
-  border: 2px solid var(--bg);
+  border: 2px solid var(--bg-canvas);
   border-radius: 20px;
-  background: #c8443c;
-  color: #fff;
+  background: #fef3c7;
+  color: #92400e;
   font-size: 10px;
   line-height: 1;
   font-variant-numeric: tabular-nums;
