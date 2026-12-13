@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { createRequisition, loadRequisitions, type RequisitionData, type RequisitionItem, type RequisitionLine } from "@/app/requisition-actions";
 import { loadFleet } from "@/app/fleet-actions";
 import { useAccess } from "./access-provider";
-import { mayEdit } from "@/lib/permissions";
+import { mayEdit, vesselPath } from "@/lib/permissions";
 import styles from "./new-requisition-screen.module.css";
 
 type Kind = "SR" | "SJR";
@@ -53,7 +53,7 @@ export function NewRequisitionScreen({ boat }: { boat: number }) {
   const [loading, setLoading] = useState(true);
   const formRef = useRef<HTMLFormElement>(null);
   const { kind, title, officer, priority, requiredDate, port, pmsReference, justification, items, scope, files } = form;
-  const canEdit = access.id !== "local-demo" && mayEdit(access, kind === "SR" ? "vessel-inventory" : "vessel-maintenance");
+  const canEdit = access.id !== "local-demo" && mayEdit(access, access.assignedVessel ? "vessel-requisitions" : kind === "SR" ? "vessel-inventory" : "vessel-maintenance");
   useEffect(() => {
     let active = true;
     Promise.all([loadFleet(), loadRequisitions(boat)]).then(([fleet, requisitions]) => {
@@ -100,7 +100,7 @@ export function NewRequisitionScreen({ boat }: { boat: number }) {
         attachments.push(await response.json());
       }
       await createRequisition(boat, kind, { ...data, attachments }, draft);
-      router.push(`/boats/${boat}/requisitions?created=${draft ? "draft" : "submitted"}`);
+      router.push(`${vesselPath(access, boat, "requisitions")}?created=${draft ? "draft" : "submitted"}`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to save requisition.");
     } finally { setBusy(false); }
@@ -182,7 +182,7 @@ export function NewRequisitionScreen({ boat }: { boat: number }) {
             <div className={styles.receiptRemarks}><strong>Technical Justification / Remarks</strong><p>{justification.trim() || "No remarks entered yet."}</p></div>
           </div>
           <div className={styles.routing}><p className={styles.eyebrow}>APPROVAL ROUTING</p><ol><li>Vessel Chief Engineer</li><li>Technical Superintendent</li><li>Fleet Purchasing</li></ol></div>
-          <div className={styles.summaryActions}><button type="submit" className={styles.primary} disabled={!canEdit || busy || loading}>{busy ? "Saving…" : "Submit Requisition →"}</button><button type="button" className={styles.secondary} disabled={!canEdit || busy || loading} onClick={() => void save(true)}>Save as Draft</button><Link href={`/boats/${boat}/requisitions`}>Cancel</Link></div>
+          <div className={styles.summaryActions}><button type="submit" className={styles.primary} disabled={!canEdit || busy || loading}>{busy ? "Saving…" : "Submit Requisition →"}</button><button type="button" className={styles.secondary} disabled={!canEdit || busy || loading} onClick={() => void save(true)}>Save as Draft</button><Link href={vesselPath(access, boat, "requisitions")}>Cancel</Link></div>
         </div>
       </aside>
     </form>

@@ -1,7 +1,7 @@
 import { test, expect, database } from "./fixtures";
-import { defaultPermissions } from "../src/lib/permissions";
+import { defaultPermissions, tugboatCrewPreset } from "../src/lib/permissions";
 
-test("registered Sedar 1 account signs in and is restricted to its vessel", async ({ page, context }) => {
+test("registered Sedar 1 account sees the shared sidebar and full vessel modules", async ({ page, context }) => {
   await context.clearCookies();
   await page.goto("/login");
   await expect(page.getByText("Local Sedar 1 test accounts")).toHaveCount(0);
@@ -9,21 +9,61 @@ test("registered Sedar 1 account signs in and is restricted to its vessel", asyn
   await page.getByLabel("Password").fill("password");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/boats\/sedar-1$/);
-  await page.getByRole("button", { name: /Maintenance \(PMS\)/ }).click();
+  await expect(page.locator(".sidebar-reference")).toBeVisible();
+  await expect(page.getByText("VESSEL · S1")).toHaveCount(0);
+  await expect(page.getByText("OPERATIONAL READINESS")).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Fleet operations sidebar" }).getByText("sedar1@sedar.com")).toBeVisible();
+  const navigation = page.getByRole("navigation", { name: "Main navigation" });
+  await expect(navigation.getByRole("link")).toHaveCount(6);
+  await expect(navigation.getByRole("link", { name: "Fleet" })).toHaveCount(0);
+  await navigation.getByRole("link", { name: "Maintenance (PMS)" }).click();
+  await expect(page).toHaveURL(/\/boats\/sedar-1\/maintenance$/);
   await expect(page.getByRole("button", { name: "Log Engine Hours" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Complete PM" }).first()).toBeEnabled();
+  await navigation.getByRole("link", { name: "Requisitions" }).click();
+  await expect(page.getByText("Total Requisitions")).toBeVisible();
+  await expect(page.getByText("Pending Approval", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "+ New Job Requisition" })).toBeVisible();
+  await page.getByRole("link", { name: "+ New Job Requisition" }).click();
+  await expect(page).toHaveURL(/\/boats\/sedar-1\/requisitions\/new\?type=SJR$/);
+  await expect(page.getByRole("heading", { name: "Scope of Work" })).toBeVisible();
+  await expect(page.getByText("Cost: Priced by Purchasing / Quotation")).toBeVisible();
   await page.goto("/boats/2");
   await expect(page).toHaveURL(/\/boats\/sedar-1$/);
-  await page.getByRole("button", { name: "S1 account menu" }).click();
-  await page.getByRole("button", { name: "Sign Out" }).click();
+  await page.getByRole("complementary", { name: "Fleet operations sidebar" }).getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
 
 test("vessel crew preset can be applied and shore audit cannot log PMS", async ({ page, testAccount }) => {
   const permissions = defaultPermissions(true);
   permissions["vessel-maintenance"] = { allowAccess: true, allowEdits: false };
-  await database(`?id=eq.${testAccount.id}`, { method: "PATCH", body: JSON.stringify({ permissions }) });
-  await page.goto("/boats/sedar-1");
-  await page.getByRole("button", { name: /Maintenance \(PMS\)/ }).click();
-  await expect(page.getByRole("button", { name: "Log Engine Hours" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Complete PM · Sign Off" })).toBeDisabled();
+  try {
+    await database(`?id=eq.${testAccount.id}`, { method: "PATCH", body: JSON.stringify({ permissions }) });
+    await page.goto("/boats/sedar-1");
+    await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Maintenance (PMS)" }).click();
+    await expect(page.getByRole("button", { name: "Log Engine Hours" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Complete PM" }).first()).toBeDisabled();
+  } finally {
+    await database(`?id=eq.${testAccount.id}`, { method: "PATCH", body: JSON.stringify({ permissions: defaultPermissions(true) }) });
+  }
+});
+
+test("assigned vessel account sees only authorized full modules", async ({ page, testAccount }) => {
+  const permissions = tugboatCrewPreset();
+  permissions["vessel-documents"] = { allowAccess: false, allowEdits: false };
+  try {
+    await database(`?id=eq.${testAccount.id}`, { method: "PATCH", body: JSON.stringify({ assigned_vessel: "sedar-1", permissions }) });
+    await page.goto("/boats/sedar-1");
+    const nav = page.getByRole("navigation", { name: "Main navigation" });
+    await expect(nav.getByRole("link", { name: "Documents" })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "Fleet" })).toHaveCount(0);
+    await nav.getByRole("link", { name: "Crew" }).click();
+    await expect(page.getByRole("button", { name: "+ Assign Crew" })).toBeDisabled();
+    await nav.getByRole("link", { name: "Inventory" }).click();
+    await expect(page.getByRole("button", { name: "+ Add Item" })).toBeEnabled();
+    await page.goto("/boats/2");
+    await expect(page).toHaveURL(/\/boats\/sedar-1$/);
+  } finally {
+    await database(`?id=eq.${testAccount.id}`, { method: "PATCH", body: JSON.stringify({ assigned_vessel: null, permissions: defaultPermissions(true) }) });
+  }
 });

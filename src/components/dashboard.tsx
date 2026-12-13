@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { signOut } from "@/app/auth-actions";
 import { useAccess } from "./access-provider";
-import { mayAccess, mayEdit, sectionKey, vesselLanding, landing } from "@/lib/permissions";
+import { mayAccess, mayEdit, sectionKey, vesselLanding, landing, vesselPath } from "@/lib/permissions";
 import { authorizeEdits } from "@/app/access-actions";
 import { ShellIcon } from "@/components/shell-icon";
 import { FleetDirectory } from "@/components/fleet-directory";
@@ -110,8 +110,10 @@ export default function Dashboard({ email }: { email: string }) {
   const page = segments[0] || "home";
   const workSection = ({documents:"documents",crew:"crew",inventory:"consumables",maintenance:"parts"} as Record<string,string>)[page];
   const workspace = Boolean(workSection && query.get("boat"));
-  const boat = segments[0] === "boats" ? Number(segments[1]) : workspace ? Number(query.get("boat")) : 0;
-  const section = workspace ? workSection : segments[2] || "";
+  const vesselAccount = access.assignedVessel === "sedar-1";
+  const boat = segments[0] === "boats" ? segments[1] === "sedar-1" ? 1 : Number(segments[1]) : workspace ? Number(query.get("boat")) : 0;
+  const section = workspace ? workSection : vesselAccount ? ({ maintenance: "parts", inventory: "consumables" } as Record<string, string>)[segments[2]] || segments[2] || "" : segments[2] || "";
+  const vesselUrl = (part = "") => vesselPath(access, 1, part);
   const [records, setRecords] = useState<RecordItem[]>([]);
   const [revisions, setRevisions] = useState(new Map<string, number>());
   const [loadError, setLoadError] = useState(false);
@@ -204,7 +206,7 @@ export default function Dashboard({ email }: { email: string }) {
       setSelected(null);
     });
   }, [path]);
-  const visibleRecords = records.filter(r => allowed(`/boats/${r.boat}/${r.section}`));
+  const visibleRecords = records.filter(r => allowed(vesselPath(access, r.boat, r.section)));
   const issues = visibleRecords
     .filter((r) => status(r) !== "green")
     .sort(
@@ -525,7 +527,14 @@ export default function Dashboard({ email }: { email: string }) {
       />
     </div>
   );
-  const nav = [
+  const nav = vesselAccount ? [
+    ["overview", "Overview", vesselUrl()],
+    ["maintenance", "Maintenance (PMS)", vesselUrl("parts")],
+    ["documents", "Documents", vesselUrl("documents")],
+    ["crew", "Crew", vesselUrl("crew")],
+    ["inventory", "Inventory", vesselUrl("consumables")],
+    ["documents", "Requisitions", vesselUrl("requisitions")],
+  ] : [
     ["overview", "Dashboard", "/"],
     ["fleet", "Fleet", "/boats"],
     ["documents", "All documents", "/documents"],
@@ -612,15 +621,17 @@ export default function Dashboard({ email }: { email: string }) {
         <nav aria-label={msg("Main navigation", "Pangunahing nabigasyon")}>
           {nav.map(([icon, name, url], i) => allowed(url) && (
             <div key={url}>
-              {i === 0 && <p className="nav-label">{msg("Overview", "Pangkalahatan")}</p>}
-              {i === 1 && <p className="nav-label fleet-group-heading">{t("Fleet")}</p>}
-              {i === 2 && <p className="nav-label">{msg("Records & resources", "Mga tala at suplay")}</p>}
-              {i === 6 && <p className="nav-label">{msg("Insights", "Mga ulat")}</p>}
-              {i === 8 && <p className="nav-label">Chief Engineer</p>}
-              {i === 7 && <p className="nav-label">{msg("Workspace", "Workspace")}</p>}
-              {(i !== 1 || sidebarCollapsed) && <Link
-                className={path === url ? "active" : ""}
-                aria-current={path === url ? "page" : undefined}
+              {vesselAccount ? i === 0 && <p className="nav-label">Vessel operations</p> : <>
+                {i === 0 && <p className="nav-label">{msg("Overview", "Pangkalahatan")}</p>}
+                {i === 1 && <p className="nav-label fleet-group-heading">{t("Fleet")}</p>}
+                {i === 2 && <p className="nav-label">{msg("Records & resources", "Mga tala at suplay")}</p>}
+                {i === 6 && <p className="nav-label">{msg("Insights", "Mga ulat")}</p>}
+                {i === 8 && <p className="nav-label">Chief Engineer</p>}
+                {i === 7 && <p className="nav-label">{msg("Workspace", "Workspace")}</p>}
+              </>}
+              {(vesselAccount || i !== 1 || sidebarCollapsed) && <Link
+                className={path === url || path.startsWith(`${url}/`) && url.endsWith("/requisitions") ? "active" : ""}
+                aria-current={path === url || path.startsWith(`${url}/`) && url.endsWith("/requisitions") ? "page" : undefined}
                 href={url}
                 aria-label={t(name)}
                 title={sidebarCollapsed ? t(name) : undefined}
@@ -628,7 +639,7 @@ export default function Dashboard({ email }: { email: string }) {
                 <span><ShellIcon name={icon} /></span>
                 <span className="sidebar-link-label">{t(name)}</span>
               </Link>}
-              {i === 1 && (
+              {!vesselAccount && i === 1 && (
                 <div className="fleet-nav" aria-label={msg("Vessel shortcuts", "Mga shortcut ng bangka")}>
                   {boats.map((b) => {
                     const tasks = boatIssues(b);
@@ -675,6 +686,11 @@ export default function Dashboard({ email }: { email: string }) {
           ))}
         </nav>
         <div className="sidebar-footer-wrapper">
+          {vesselAccount ? <div className="sidebar-account-info">
+            <strong>M/TUG Sedar 1</strong>
+            <small>{email}</small>
+            <form action={signOut} className="signout-form"><button type="submit">Sign out</button></form>
+          </div> : <>
           <button
             type="button"
             className="sidebar-workspace-trigger"
@@ -696,6 +712,7 @@ export default function Dashboard({ email }: { email: string }) {
             {allowed("/todo") && <Link href="/todo" onClick={() => document.getElementById(workspacePopoverId)?.hidePopover()}>{t("To do")} <span>{issues.length}</span></Link>}
             <form action={signOut} className="signout-form"><button type="submit">{t("Sign out")}</button></form>
           </div>
+          </>}
         </div>
       </aside>
       <div className="workspace">
@@ -708,14 +725,14 @@ export default function Dashboard({ email }: { email: string }) {
           {page === "boats" && <nav className="crumb page-crumb" aria-label={msg("Breadcrumb", "Breadcrumb")}>
             <ol>
               <li className="crumb-root">
-                <Link href="/">{msg("Workspace", "Workspace")}</Link>
+                 <Link href={vesselAccount ? vesselUrl() : "/"}>{msg("Workspace", "Workspace")}</Link>
               </li>
                 {boat > 0 ? <>
-                  <li><Link href="/boats">{t("Fleet")}</Link></li>
-                  <li>
-                    {section ? <Link href={vesselLanding(access, boat)}>Sedar {boat}</Link> : <span aria-current="page">Sedar {boat}</span>}
-                  </li>
-                   {section && <li>{section === "requisitions" && segments[3] === "new" ? <Link href={`/boats/${boat}/requisitions`}>Requisitions</Link> : <span aria-current="page">{t(sectionLabel(section))}</span>}</li>}
+                   {!vesselAccount && <li><Link href="/boats">{t("Fleet")}</Link></li>}
+                   <li>
+                     {section ? <Link href={vesselAccount ? vesselUrl() : vesselLanding(access, boat)}>Sedar {boat}</Link> : <span aria-current="page">Sedar {boat}</span>}
+                   </li>
+                    {section && <li>{section === "requisitions" && segments[3] === "new" ? <Link href={vesselPath(access, boat, "requisitions")}>Requisitions</Link> : <span aria-current="page">{t(sectionLabel(section))}</span>}</li>}
                    {section === "requisitions" && segments[3] === "new" && <li><span aria-current="page">New Request</span></li>}
                 </> : <li><span aria-current="page">{t("Fleet")}</span></li>}
             </ol>
@@ -1547,12 +1564,12 @@ export default function Dashboard({ email }: { email: string }) {
         </footer>
       </div>
       <nav className="bottom-nav" aria-label={msg("Mobile navigation", "Nabigasyon sa mobile")}>
-        {[
+        {(vesselAccount ? nav : [
           ["overview", "Home", "/"],
           ["fleet", "Boats", "/boats"],
           ["tasks", "To do", "/todo"],
           ["menu", "Menu", "/menu"],
-        ].filter(([, , url]) => allowed(url)).map(([i, n, u]) => (
+        ]).filter(([, , url]) => allowed(url)).map(([i, n, u]) => (
           <Link
             className={path === u || (u === "/boats" && boat) ? "active" : ""}
             aria-current={path === u ? "page" : u === "/boats" && boat ? "location" : undefined}

@@ -12,7 +12,8 @@ export async function POST(request: Request) {
       section = String(form.get("section"));
     if (
       !["documents", "crew", "engineer"].includes(section) ||
-      !mayEdit(access, section === "engineer" ? "engineer-pms" : sectionKey(section))
+      !mayEdit(access, section === "engineer" ? "engineer-pms" : sectionKey(section)) ||
+      (access.assignedVessel && boat !== 1)
     )
       return new Response("Forbidden", { status: 403 });
     if (
@@ -58,4 +59,4 @@ export async function GET(request: Request) {
   }
 }
 
-async function engineeringPhoto(id:string){const access=await getAccess();if(!access||!["engineer-pms","engineer-history","vessel-maintenance"].some(key=>access.developer||access.permissions[key as keyof typeof access.permissions].allowAccess))return false;const rows=await(await supabase(`/rest/v1/engineer_state?dataset=eq.${encodeURIComponent(dataset())}&select=data`)).json();return rows.some((row:{data:unknown})=>JSON.stringify(row.data).includes(encodeURIComponent(id)));}
+async function engineeringPhoto(id:string){const access=await getAccess();if(!access||!["engineer-pms","engineer-history","vessel-maintenance"].some(key=>access.developer||access.permissions[key as keyof typeof access.permissions].allowAccess))return false;if(access.assignedVessel && !id.startsWith(`${dataset()}/1/`))return false;const rows=await(await supabase(`/rest/v1/engineer_state?dataset=eq.${encodeURIComponent(dataset())}${access.assignedVessel ? "&boat=eq.1" : ""}&select=data`)).json();return rows.some((row:{data:unknown})=>JSON.stringify(row.data).includes(encodeURIComponent(id)));}

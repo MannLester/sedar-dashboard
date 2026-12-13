@@ -22,6 +22,12 @@ export function defaultPermissions(edit = false): Permissions {
   ))) as Permissions;
 }
 export type Access = { id: string; email: string; developer: boolean; permissions: Permissions; assignedVessel?: AssignedVessel };
+export function vesselPath(access: Access, boat: number, section = "") {
+  const base = access.assignedVessel === "sedar-1" && boat === 1 ? "/boats/sedar-1" : `/boats/${boat}`;
+  const mapped = access.assignedVessel === "sedar-1" && boat === 1
+    ? ({ parts: "maintenance", consumables: "inventory" } as Record<string, string>)[section] || section : section;
+  return `${base}${mapped ? `/${mapped}` : ""}`;
+}
 export function tugboatCrewPreset(): Permissions {
   const permissions = defaultPermissions();
   for (const key of ["vessel-overview", "vessel-maintenance", "vessel-inventory", "vessel-requisitions", "vessel-documents", "vessel-crew"] as TabKey[]) {
@@ -45,7 +51,10 @@ export function routeKey(path: string): TabKey | null {
   const parts = path.split("?")[0].split("/").filter(Boolean);
   if (!parts.length) return "dashboard";
   if (parts[0] === "boats") {
-    if (parts[1] === "sedar-1") return ({ "": "vessel-overview", maintenance: "vessel-maintenance", documents: "vessel-documents", crew: "vessel-crew", inventory: "vessel-inventory", requisitions: "vessel-requisitions" } as Record<string, TabKey>)[parts[2] || ""] || null;
+    if (parts[1] === "sedar-1") {
+      if (parts.length > 3 && !(parts[2] === "requisitions" && parts[3] === "new" && parts.length === 4)) return null;
+      return ({ "": "vessel-overview", maintenance: "vessel-maintenance", documents: "vessel-documents", crew: "vessel-crew", inventory: "vessel-inventory", requisitions: "vessel-requisitions" } as Record<string, TabKey>)[parts[2] || ""] || null;
+    }
     return parts[1] ? sectionKey(parts[2] || "") : "fleet";
   }
   return ({ documents: "documents", crew: "crew", inventory: "inventory", maintenance: "maintenance", reports: "reports", todo: "todo", menu: "menu" } as Record<string, TabKey>)[parts[0]] || null;

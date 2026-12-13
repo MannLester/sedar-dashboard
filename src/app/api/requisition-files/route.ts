@@ -1,6 +1,6 @@
 import { getAccess } from "@/lib/access";
 import { dataset, supabase } from "@/lib/fleet-store";
-import { mayAccess, mayEdit } from "@/lib/permissions";
+import { mayAccess, mayEdit, vesselPath } from "@/lib/permissions";
 
 const types = ["image/png", "image/jpeg", "image/webp", "application/pdf"];
 export async function POST(request: Request) {
@@ -10,9 +10,9 @@ export async function POST(request: Request) {
     const boat = Number(form.get("boat")), kind = String(form.get("kind"));
     const file = form.get("file");
     if (!access || access.id === "local-demo" || !Number.isInteger(boat) || boat < 1 || boat > 9 ||
-        !mayAccess(access, `/boats/${boat}/requisitions`) ||
+        !mayAccess(access, vesselPath(access, boat, "requisitions")) ||
         !["SR", "SJR"].includes(kind) ||
-        !mayEdit(access, kind === "SR" ? "vessel-inventory" : "vessel-maintenance"))
+        !mayEdit(access, access.assignedVessel ? "vessel-requisitions" : kind === "SR" ? "vessel-inventory" : "vessel-maintenance"))
       return new Response("Forbidden", { status: 403 });
     if (!(file instanceof File) || !types.includes(file.type) || file.size < 1 || file.size > 5000000)
       return new Response("Only images or PDFs up to 5 MB are allowed.", { status: 400 });
@@ -30,7 +30,7 @@ export async function GET(request: Request) {
     const id = new URL(request.url).searchParams.get("id");
     if (!access || !id || !id.startsWith(`${dataset()}/`)) return new Response("Unavailable", { status: 404 });
     const boat = Number(id.split("/")[1]);
-    if (!Number.isInteger(boat) || !mayAccess(access, `/boats/${boat}/requisitions`))
+    if (!Number.isInteger(boat) || !mayAccess(access, vesselPath(access, boat, "requisitions")))
       return new Response("Forbidden", { status: 403 });
     const rows = await (await supabase(`/rest/v1/vessel_requisitions?dataset=eq.${encodeURIComponent(dataset())}&boat=eq.${boat}&select=data`)).json() as { data: { attachments?: { id: string }[] } }[];
     if (!rows.some((row) => row.data.attachments?.some((file) => file.id === id)))

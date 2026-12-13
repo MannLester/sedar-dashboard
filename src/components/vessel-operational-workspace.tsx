@@ -4,7 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useAccess } from "./access-provider";
-import { mayAccess, mayEdit } from "@/lib/permissions";
+import { mayAccess, mayEdit, vesselPath } from "@/lib/permissions";
 import { ShellIcon } from "./shell-icon";
 import { VesselPms } from "./vessel-pms";
 import { VesselRequisitions } from "./vessel-requisitions";
@@ -58,6 +58,7 @@ function tone(state: string) {
 
 export function VesselOperationalWorkspace({ boat, section, records }: { boat: number; section: string; records: RecordItem[] }) {
   const access = useAccess();
+  const route = (part = "") => vesselPath(access, boat, part);
   const active = sections.find((item) => item.id === section)?.id ?? "";
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
@@ -69,7 +70,7 @@ export function VesselOperationalWorkspace({ boat, section, records }: { boat: n
   const operation = getVesselOperation(boat);
   const recordCount = (key: Section) => records.filter((record) => record.boat === boat && record.section === key).length;
   const issueCount = (key: Section) => records.filter((record) => record.boat === boat && record.section === key && status(record) !== "green").length;
-  const categories = sections.slice(1).filter((item) => item.id !== "requisitions" && mayAccess(access, `/boats/${boat}/${item.id}`));
+  const categories = sections.slice(1).filter((item) => item.id !== "requisitions" && mayAccess(access, route(item.id)));
   const attentionCount = categories.reduce((total, item) => total + issueCount(item.id), 0);
   const priority = categories.find((item) => issueCount(item.id));
   const current = active ? rows[active] : [];
@@ -83,9 +84,13 @@ export function VesselOperationalWorkspace({ boat, section, records }: { boat: n
     setRows((previous) => ({ ...previous, [key]: previous[key].map((row) => row.name === name ? { ...row, ...change } : row) }));
     setNotice("Demo change only — not saved to fleet records.");
   };
-  const open = (action: string, name = "") => { setTarget(name); setDialog(action); };
+  const open = (action: string, name = "") => {
+    if (access.assignedVessel && !mayEdit(access, active ? active === "parts" ? "vessel-maintenance" : active === "consumables" ? "vessel-inventory" : `vessel-${active}` : "vessel-overview")) return;
+    setTarget(name); setDialog(action);
+  };
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (access.assignedVessel && !mayEdit(access, active ? active === "parts" ? "vessel-maintenance" : active === "consumables" ? "vessel-inventory" : `vessel-${active}` : "vessel-overview")) return;
     const data = new FormData(event.currentTarget);
     const name = String(data.get("name") || "").trim();
     if (dialog === "Log Engine Hours") {
@@ -122,11 +127,11 @@ export function VesselOperationalWorkspace({ boat, section, records }: { boat: n
         <div className={styles.title}><h1>M/TUG Sedar {boat}</h1><span className={styles.pill} data-tone={tone(operation)}>{operation}</span></div>
         <p>Batangas Port · Harbor tug · Twin Z-drive</p>
       </div>
-      <div className={styles.headerActions}><button className={styles.secondary} onClick={() => open("Edit Specs")}>Edit Specs</button><button className={styles.primary} onClick={() => open("Log Dispatch")}>+ Log Dispatch</button></div>
+      <div className={styles.headerActions}><button className={styles.secondary} disabled={!!access.assignedVessel && !mayEdit(access, "vessel-overview")} onClick={() => open("Edit Specs")}>Edit Specs</button><button className={styles.primary} disabled={!!access.assignedVessel && !mayEdit(access, "vessel-overview")} onClick={() => open("Log Dispatch")}>+ Log Dispatch</button></div>
     </div>
     <nav className={styles.tabs} aria-label="Vessel sections">
-      {sections.filter((item) => mayAccess(access, `/boats/${boat}${item.id ? `/${item.id}` : ""}`)).map((item) =>
-        <Link key={item.id} href={`/boats/${boat}${item.id ? `/${item.id}` : ""}`} aria-current={active === item.id ? "page" : undefined}>
+      {sections.filter((item) => mayAccess(access, route(item.id))).map((item) =>
+        <Link key={item.id} href={route(item.id)} aria-current={active === item.id ? "page" : undefined}>
           <ShellIcon name={item.icon} />{item.label}{item.id && item.id !== "requisitions" && <span className={styles.tabCount}>{recordCount(item.id)}</span>}
           {item.id && item.id !== "requisitions" && issueCount(item.id) > 0 && <span className={styles.warningDot} aria-label={`${issueCount(item.id)} items need attention`} />}
         </Link>)}
@@ -135,10 +140,10 @@ export function VesselOperationalWorkspace({ boat, section, records }: { boat: n
     {String(active) === "requisitions" ? <VesselRequisitions boat={boat} /> : String(active) === "parts" ? <VesselPms boat={boat} /> : !active ? <>
       <section className={styles.card}>
         <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>OPERATIONAL READINESS</p><h2>Needs Attention</h2><p>{attentionCount} fleet records need review for this vessel</p></div><strong className={styles.attentionNumber}>{attentionCount}</strong></div>
-        <div className={styles.categoryGrid}>{categories.map((item) => <Link href={`/boats/${boat}/${item.id}`} key={item.id} className={styles.category}>
+        <div className={styles.categoryGrid}>{categories.map((item) => <Link href={route(item.id)} key={item.id} className={styles.category}>
           <ShellIcon name={item.icon} /><span><strong>{item.label}</strong><small>{issueCount(item.id) ? `${issueCount(item.id)} need attention` : "All clear"}</small></span><b>{issueCount(item.id)}</b>
         </Link>)}</div>
-        {priority && <Link href={`/boats/${boat}/${priority.id}`} className={styles.priority}><span>● &nbsp; Priority review: {priority.label} has {issueCount(priority.id)} outstanding {issueCount(priority.id) === 1 ? "item" : "items"}</span><strong>Review <span>→</span></strong></Link>}
+        {priority && <Link href={route(priority.id)} className={styles.priority}><span>● &nbsp; Priority review: {priority.label} has {issueCount(priority.id)} outstanding {issueCount(priority.id) === 1 ? "item" : "items"}</span><strong>Review <span>→</span></strong></Link>}
       </section>
       <section className={styles.split}>
         <div className={styles.visual}><Image src={boat % 3 === 0 ? "/images/tug-dawn.png" : boat % 2 === 0 ? "/images/tug-sunset.png" : "/images/tug.png"} alt={`M/TUG Sedar ${boat} harbor tug`} width={1536} height={1024} sizes="(max-width: 900px) 100vw, 440px" /><div className={styles.telemetry}><h3>Propulsion & Running Hours</h3><p>Main Engine Port <strong>{hours.toLocaleString()} h</strong></p><p>Main Engine Stbd <strong>{(hours - 32).toLocaleString()} h</strong></p><p>Aux Gen <strong>1,184 h</strong></p></div></div>
@@ -146,7 +151,7 @@ export function VesselOperationalWorkspace({ boat, section, records }: { boat: n
       </section>
       <section className={styles.card}><div className={styles.sectionHeading}><div><p className={styles.eyebrow}>VESSEL TIMELINE</p><h2>Recent Vessel Activity</h2></div></div><ul className={styles.feed}><li><span className={styles.feedDot} />Dispatch logged · Batangas harbor assist <small>Today · 08:40</small></li><li><span className={styles.feedDot} />PMS completed · Bilge/Fire Pump Test <small>05 Dec 2026</small></li><li><span className={styles.feedDot} />Certificate updated · Certificate of Registry <small>03 Dec 2026</small></li></ul></section>
     </> : <>
-      <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>VESSEL OPERATIONS · {sections.find((item) => item.id === active)?.label.toUpperCase()}</p><h2>{active === "documents" ? "Statutory & Certificates" : active === "crew" ? "Crewing & Manning" : active === "parts" ? "Planned Maintenance System" : "Spares & Consumables"}</h2><p>Operational records for M/TUG Sedar {boat}</p></div><div className={styles.headerActions}>{active === "parts" && <button className={styles.secondary} onClick={() => open("Log Engine Hours")}>Log Engine Hours</button>}<button className={styles.primary} disabled={!canEdit} title={!canEdit ? "Edit permission required" : undefined} onClick={() => open(action)}>{action}</button></div></div>
+        <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>VESSEL OPERATIONS · {sections.find((item) => item.id === active)?.label.toUpperCase()}</p><h2>{active === "documents" ? "Statutory & Certificates" : active === "crew" ? "Crewing & Manning" : active === "parts" ? "Planned Maintenance System" : "Spares & Consumables"}</h2><p>Operational records for M/TUG Sedar {boat}</p></div><div className={styles.headerActions}>{active === "parts" && !access.assignedVessel && <button className={styles.secondary} onClick={() => open("Log Engine Hours")}>Log Engine Hours</button>}<button className={styles.primary} disabled={!canEdit} title={!canEdit ? "Edit permission required" : undefined} onClick={() => open(action)}>{action}</button></div></div>
       <div className={styles.kpis}>{kpis.map(([label, value, icon], index) => <div className={styles.kpi} key={label} data-lead={index === 0}><span>{label}</span><strong>{value}</strong><ShellIcon name={String(icon)} /></div>)}</div>
       <div className={styles.toolbar}><label><span className="sr-only">Search {active}</span><input type="search" placeholder={`Search ${active === "parts" ? "work orders" : active === "consumables" ? "stock" : active}…`} value={search} onChange={(event) => setSearch(event.target.value)} /></label><label><span className="sr-only">Filter status</span><select value={filter} onChange={(event) => setFilter(event.target.value)}><option>All</option>{states.map((state) => <option key={state}>{state}</option>)}</select></label><span>{visible.length} of {current.length} records</span></div>
       <div className={styles.tableWrap}><table><thead><tr><th>{active === "documents" ? "Certificate" : active === "crew" ? "Crew member" : active === "parts" ? "Task / Component" : "Item / SKU"}</th><th>{active === "documents" ? "Category" : active === "crew" ? "Rank" : active === "parts" ? "Interval Type" : "Category"}</th><th>{active === "crew" ? "License / Expiry" : active === "parts" ? "Interval" : active === "consumables" ? "On Hand / Minimum" : "Issue Date"}</th><th>{active === "crew" ? "Embarkation" : active === "parts" ? "Due Threshold / Date" : active === "consumables" ? "SKU" : "Expiry Date"}</th><th>Status</th><th>Action</th></tr></thead><tbody>{visible.map((row) => <tr key={row.name}><td><strong>{row.name}</strong>{active === "parts" && <small>{row.detail}</small>}</td><td>{row.category}</td><td>{active === "crew" ? row.detail : active === "consumables" ? `${row.quantity?.toLocaleString()} / ${row.minimum?.toLocaleString()} ${row.date}` : row.date}</td><td>{active === "consumables" ? row.detail : row.due}</td><td><span className={styles.pill} data-tone={tone(row.state)}>{row.state}</span></td><td>{active === "consumables" ? <span className={styles.adjust}><button disabled={!canEdit || (row.quantity ?? 0) <= 0} aria-label={`Remove one ${row.name}`} onClick={() => update(active, row.name, { quantity: (row.quantity ?? 0) - 1, state: (row.quantity ?? 0) - 1 < (row.minimum ?? 0) ? "Low Stock" : "In Stock" })}>−</button><button disabled={!canEdit} aria-label={`Add one ${row.name}`} onClick={() => update(active, row.name, { quantity: (row.quantity ?? 0) + 1, state: (row.quantity ?? 0) + 1 < (row.minimum ?? 0) ? "Low Stock" : "In Stock" })}>+</button></span> : <button className={styles.rowAction} disabled={!canEdit} onClick={() => active === "documents" ? open("Renew", row.name) : update(active, row.name, { state: active === "crew" ? row.state === "Onboard" ? "Shore Relief" : "Onboard" : "Completed" })}>{active === "documents" ? "Renew" : active === "crew" ? "Toggle Status" : "Complete PM"}</button>}</td></tr>)}</tbody></table>{!visible.length && <p className={styles.empty}>No matching records. Try another search or filter.</p>}</div>

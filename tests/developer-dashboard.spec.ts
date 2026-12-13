@@ -172,6 +172,7 @@ test("developer assigns a vessel account and applies the tugboat crew preset", a
     name: SESSION_COOKIE, value: createSessionToken(developer, process.env.SESSION_SECRET!),
     url: baseURL!, httpOnly: true,
   }]);
+  try {
   await page.goto("/dev");
   await page.getByRole("button", { name: new RegExp(testAccount.email) }).click();
   await page.getByLabel("Account Type / Assigned Vessel").last().selectOption("sedar-1");
@@ -187,4 +188,10 @@ test("developer assigns a vessel account and applies the tugboat crew preset", a
   const [account] = await database(`?id=eq.${testAccount.id}&select=assigned_vessel,permissions`);
   expect(account.assigned_vessel).toBe("sedar-1");
   expect(account.permissions["vessel-crew"]).toEqual({ allowAccess: true, allowEdits: false });
+  } finally {
+    await database(`?id=eq.${testAccount.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ assigned_vessel: null, permissions: defaultPermissions(true) }),
+    });
+  }
 });

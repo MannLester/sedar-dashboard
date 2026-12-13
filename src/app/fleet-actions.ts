@@ -1,7 +1,7 @@
 "use server";
 import { getAccess } from "@/lib/access";
 import { dataset, supabase } from "@/lib/fleet-store";
-import { mayAccess, mayEdit, sectionKey } from "@/lib/permissions";
+import { mayAccess, mayEdit, sectionKey, vesselPath } from "@/lib/permissions";
 import { seed, type RecordItem } from "@/lib/mock";
 export type FleetRow = { id: string; data: RecordItem; revision: number };
 async function rows(): Promise<FleetRow[]> {
@@ -19,7 +19,7 @@ export async function loadFleet() {
     return seed().map((data) => ({ id: data.id, data, revision: 0 }));
   }
   return (await rows()).filter((r) =>
-    mayAccess(access, `/boats/${r.data.boat}/${r.data.section}`) || mayAccess(access, `/${({consumables:"inventory",parts:"maintenance"} as Record<string,string>)[r.data.section] || r.data.section}`),
+    mayAccess(access, vesselPath(access, r.data.boat, r.data.section)) || (!access.assignedVessel && mayAccess(access, `/${({consumables:"inventory",parts:"maintenance"} as Record<string,string>)[r.data.section] || r.data.section}`)),
   );
 }
 export async function saveFleet(changes: FleetRow[]) {
@@ -35,6 +35,7 @@ export async function saveFleet(changes: FleetRow[]) {
       old = existing.find((x) => x.id === change.id)?.data;
     if (
       !r ||
+      (access.assignedVessel && (r.boat !== 1 || (old && old.boat !== 1))) ||
       !Number.isInteger(change.revision) ||
       change.revision < 0 ||
       r.id !== change.id ||

@@ -2,7 +2,7 @@
 
 import { getAccess } from "@/lib/access";
 import { dataset, supabase } from "@/lib/fleet-store";
-import { mayAccess, mayEdit } from "@/lib/permissions";
+import { mayAccess, mayEdit, vesselPath } from "@/lib/permissions";
 
 export type RequisitionItem = {
   sku: string; name: string; quantity: number; unit: string; unitCost?: number; category?: string;
@@ -20,7 +20,7 @@ export type Requisition = {
   data: RequisitionData; requested_by: string; approved_by: string | null; completed_by: string | null;
   created_at: string; approved_at: string | null; completed_at: string | null;
 };
-const key = (kind: "SJR" | "SR") => kind === "SJR" ? "vessel-maintenance" : "vessel-inventory";
+const key = (kind: "SJR" | "SR", assignedVessel?: string | null) => assignedVessel ? "vessel-requisitions" : kind === "SJR" ? "vessel-maintenance" : "vessel-inventory";
 const validString = (value: unknown, max = 250) => typeof value === "string" && value.trim().length > 0 && value.length <= max;
 const validDate = (value: unknown) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
 const validMoney = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1e9;
@@ -42,8 +42,8 @@ function validateSubmission(kind: "SJR" | "SR", data: RequisitionData) {
 }
 async function requireAccess(boat: number, kind: "SJR" | "SR", write: boolean) {
   const access = await getAccess();
-  if (!access || !Number.isInteger(boat) || boat < 1 || boat > 9 || !mayAccess(access, `/boats/${boat}/requisitions`) ||
-      (write && (access.id === "local-demo" || !mayEdit(access, key(kind)))))
+  if (!access || !Number.isInteger(boat) || boat < 1 || boat > 9 || !mayAccess(access, vesselPath(access, boat, "requisitions")) ||
+      (write && (access.id === "local-demo" || !mayEdit(access, key(kind, access.assignedVessel)))))
     throw new Error("You do not have permission to change this vessel's requisitions.");
   return access;
 }
@@ -80,10 +80,10 @@ export async function createRequisition(boat: number, kind: "SJR" | "SR", data: 
 export async function advanceRequisition(boat: number, id: number, next: "Pending Approval" | "Approved" | "Completed") {
   if (!Number.isSafeInteger(id) || id < 1 || !["Pending Approval", "Approved", "Completed"].includes(next)) throw new Error("Invalid requisition.");
   const access = await getAccess();
-  if (!access || !mayAccess(access, `/boats/${boat}/requisitions`) || access.id === "local-demo") throw new Error("Access denied.");
+  if (!access || !mayAccess(access, vesselPath(access, boat, "requisitions")) || access.id === "local-demo") throw new Error("Access denied.");
   const requisitions = await loadRequisitions(boat);
   const selected = requisitions.find((row) => row.id === id);
-  if (!selected || !mayEdit(access, key(selected.kind))) throw new Error("Requisition unavailable or read-only.");
+  if (!selected || !mayEdit(access, key(selected.kind, access.assignedVessel))) throw new Error("Requisition unavailable or read-only.");
   if ((next === "Pending Approval" && selected.status !== "Draft") || (next === "Approved" && selected.status !== "Pending Approval") || (next === "Completed" && selected.status !== "Approved"))
     throw new Error("This requisition has changed. Reload and try again.");
   if (next === "Pending Approval") validateSubmission(selected.kind, selected.data);
