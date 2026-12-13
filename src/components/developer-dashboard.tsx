@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { signOut } from "@/app/auth-actions";
 import { saveUserPermissions } from "@/app/access-actions";
-import { permissionGroups, type TabKey, type Permission, type DeveloperUser } from "@/lib/permissions";
+import { mayEdit, permissionGroups, type TabKey, type Permission, type DeveloperUser } from "@/lib/permissions";
 import styles from "./developer-dashboard.module.css";
 
 export function DeveloperDashboard({ initialUsers }: { initialUsers: DeveloperUser[] }) {
@@ -20,6 +20,12 @@ export function DeveloperDashboard({ initialUsers }: { initialUsers: DeveloperUs
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const selected = users.find(user => user.id === selectedId)!;
   const visible = users.filter(user => user.email.toLowerCase().includes(query.trim().toLowerCase()));
+  const effectiveEdits = (key: TabKey) =>
+    (selected.developer || !key.startsWith("vessel-") ||
+      (selected.permissions.fleet.allowAccess && selected.permissions[key].allowAccess)) &&
+    (key === "vessel-requisitions"
+      ? mayEdit(selected, "vessel-maintenance") || mayEdit(selected, "vessel-inventory")
+      : mayEdit(selected, key));
 
   async function toggle(tab: TabKey, field: keyof Permission) {
     if (selected.developer || saving.current) return;
@@ -59,16 +65,16 @@ export function DeveloperDashboard({ initialUsers }: { initialUsers: DeveloperUs
         <section className={styles.permissions} aria-labelledby="permissions-title" aria-busy={pending}>
           <div className={styles.detailHeading}><div><p>PERMISSIONS FOR</p><h2 id="permissions-title">{selected.email}</h2><span>{selected.developer ? "Developer · Full access" : "Member"}</span></div><div className={styles.feedback}><span role="status">{notice}</span></div></div>
           {error && <div role="alert" className={styles.error}>{error}</div>}
-          <p className={styles.explanation}>{selected.developer ? "Developer permissions are always enabled so you can manage workspace access." : "Allow Access makes a tab visible and read-only. Allow Edits enables changes. Turning access off also turns edits off."}</p>
+           <p className={styles.explanation}>{selected.developer ? "Developer access is always enabled and cannot be changed here. Your vessel edit switches show effective access, not separate settings." : "Allow Access makes a tab visible. Vessel edit access is inherited from the matching Sidebar destination: Maintenance for SJR, Inventory for SR. Turning access off also turns edits off."}</p>
           {permissionGroups.map(group => <section className={styles.group} key={group.name} aria-label={group.name}>
             <h3>{group.name}</h3>
             <div className={styles.columns}><span>Tab</span><span>Allow Access</span><span>Allow Edits</span></div>
             {group.tabs.map(([key, label]) => <div className={styles.row} key={key}>
-              <span><strong>{label}</strong><small>{!selected.permissions[key].allowAccess ? "Hidden" : selected.permissions[key].allowEdits && !key.startsWith("vessel-") ? "Can view and edit" : "Read-only"}</small></span>
-              {(["allowAccess", "allowEdits"] as const).map(field => <button key={field} type="button" role="switch" aria-checked={field === "allowEdits" && key.startsWith("vessel-") ? false : selected.permissions[key][field]} aria-label={`${group.name}: ${label} — ${field === "allowAccess" ? "Allow Access" : "Allow Edits"}`} disabled={selected.developer || pending || (field === "allowEdits" && key.startsWith("vessel-")) || (field === "allowEdits" && !selected.permissions[key].allowAccess)} className={styles.toggle} onClick={() => toggle(key, field)}><span /></button>)}
+               <span><strong>{label}</strong><small>{!selected.developer && !selected.permissions[key].allowAccess ? "Hidden" : key === "vessel-requisitions" ? `${mayEdit(selected, "vessel-maintenance") ? "SJR editing" : "SJR read-only"} · ${mayEdit(selected, "vessel-inventory") ? "SR editing" : "SR read-only"}` : effectiveEdits(key) ? key.startsWith("vessel-") ? "Can view and edit · inherited" : "Can view and edit" : "Read-only"}</small></span>
+               {(["allowAccess", "allowEdits"] as const).map(field => <button key={field} type="button" role="switch" aria-checked={field === "allowEdits" ? effectiveEdits(key) : selected.developer || selected.permissions[key].allowAccess} aria-label={`${group.name}: ${label} — ${field === "allowAccess" ? "Allow Access" : "Allow Edits"}`} title={field === "allowEdits" && key.startsWith("vessel-") ? key === "vessel-requisitions" ? "Inherited from Maintenance (SJR) and Inventory (SR) edit permissions" : "Inherited from the matching Sidebar destination edit permission" : selected.developer ? "Developer permissions are always enabled" : undefined} disabled={selected.developer || pending || (field === "allowEdits" && key.startsWith("vessel-")) || (field === "allowEdits" && !selected.permissions[key].allowAccess)} className={styles.toggle} onClick={() => toggle(key, field)}><span /></button>)}
             </div>)}
           </section>)}
-          <p className={styles.note}>Vessel permissions apply to every boat and require Fleet access. Sign-out is always available.</p>
+           <p className={styles.note}>Vessel permissions apply to every boat and require Fleet access. Vessel edit switches are indicators: change the matching Sidebar destination above to grant member edits. Developer permissions are fixed. Sign-out is always available.</p>
         </section>
       </div>
     </main>

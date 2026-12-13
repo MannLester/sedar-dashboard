@@ -26,3 +26,26 @@ test("SJR scope builder and draft action are available on the full page", async 
   await screen.getByRole("button", { name: "Save as Draft" }).click();
   await expect(page).toHaveURL(/created=draft/);
 });
+
+test("cost fields normalize leading zeros and update the live preview for both types", async ({ page }) => {
+  await page.goto("/boats/1/requisitions/new?type=SR");
+  const screen = page.getByRole("region", { name: "New requisition request" });
+  const unitCost = screen.getByRole("textbox", { name: "Est. Unit Cost (₱) for item 1" });
+  await unitCost.fill("0100");
+  await expect(unitCost).toHaveValue("100");
+  await unitCost.blur();
+  await expect(unitCost).toHaveValue("₱100.00");
+  await expect(screen.getByText("₱100.00").first()).toBeVisible();
+  await unitCost.fill("1250.50");
+  await unitCost.blur();
+  await expect(unitCost).toHaveValue("₱1,250.50");
+  await screen.getByRole("textbox", { name: "Requesting Officer / Rank" }).fill("Chief Engineer");
+  await expect(screen.locator("dd").filter({ hasText: "Chief Engineer" })).toBeVisible();
+  await screen.getByRole("button", { name: /Ship Job Requisition \(SJR\)/ }).click();
+  await expect(screen.getByText(/SJR-\d{4}-/).first()).toBeVisible();
+  const scopeCost = screen.getByRole("textbox", { name: "Est. Cost (₱) for task 1" });
+  await scopeCost.fill("0.5");
+  await scopeCost.blur();
+  await expect(scopeCost).toHaveValue("₱0.50");
+  await expect(screen.getByText("₱0.50").first()).toBeVisible();
+});

@@ -130,6 +130,12 @@ test("saved permissions persist and restrict an active user", async ({
     await page.getByRole("button", { name: /devgods@admin.com/ }).click();
     for (const toggle of await page.getByRole("switch").all())
       await expect(toggle).toBeDisabled();
+    await expect(page.getByRole("switch", { name: /^Vessel tabs · all boats: Requisitions .* Allow Edits$/ })).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByRole("region", { name: "Vessel tabs · all boats" }).getByText("SJR editing · SR editing")).toBeVisible();
+    await page.goto("/boats/1/requisitions");
+    await expect(page.getByRole("link", { name: "+ New Job Requisition" })).toBeVisible();
+    await page.getByRole("button", { name: "Ship Requisitions (SR)" }).click();
+    await expect(page.getByRole("link", { name: "+ New Material Requisition" })).toBeVisible();
   } finally {
     await database("?id=eq." + testAccount.id, {
       method: "PATCH",
