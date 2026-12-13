@@ -1823,3 +1823,12 @@
 .engineer-workspace .chief-vessel-card.chief-vessel-card-active { border-color: var(--orange); box-shadow: 0 0 0 1px var(--orange); }
 
 .engineer-workspace input[type="range"] { accent-color: var(--orange); }
+
+/* PMS Console embedded as the Maintenance view for M/TUG Sedar 1 (AGENTS.md light mode). */
+.vessel-pms-console { background: transparent; font-family: 'Plus Jakarta Sans', Inter, sans-serif; font-variant-numeric: tabular-nums; --orange: #f59e0b; --border: #e2e8f0; }
+.vessel-pms-console :is(h1, h2, h3, h4, h5, h6) { font-family: 'Plus Jakarta Sans', Inter, sans-serif; }
+.vessel-pms-console .technical-dashboard { padding-top: 0; }
+.vessel-pms-console .tech-header-kicker { color: #d97706; }
+/* SEDAR Amber accents per the brand guide: amber hover and focus ring, never red. */
+.vessel-pms-console .button-primary:hover { background: #d97706; border-color: #d97706; }
+.vessel-pms-console button:focus-visible { outline-color: #f59e0b; }

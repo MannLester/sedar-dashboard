@@ -17,6 +17,7 @@ import { NewRequisitionScreen } from "@/components/new-requisition-screen";
 import { VesselDocuments } from "@/components/vessel-documents";
 import { VesselCrew } from "@/components/vessel-crew";
 import { VesselMaintenance } from "@/components/vessel-maintenance";
+import { VesselMaintenanceConsole } from "@/components/vessel-maintenance-console";
 import { VesselInventory } from "@/components/vessel-inventory";
 import { loadFleet, saveFleet, type FleetRow } from "@/app/fleet-actions";
 import EngineerWorkspace from "./engineer-workspace";
@@ -115,6 +116,9 @@ export default function Dashboard({ email }: { email: string }) {
   const vesselAccount = access.assignedVessel === "sedar-1";
   const boat = segments[0] === "boats" ? segments[1] === "sedar-1" ? 1 : Number(segments[1]) : workspace ? Number(query.get("boat")) : 0;
   const section = workspace ? workSection : vesselAccount ? ({ maintenance: "parts", inventory: "consumables" } as Record<string, string>)[segments[2]] || segments[2] || "" : segments[2] || "";
+  // M/TUG Sedar 1 keeps the Engine Room PMS Console as its primary Maintenance view;
+  // the flat task table stays secondary underneath it.
+  const pmsConsole = boat === 1 && section === "parts";
   const vesselUrl = (part = "") => vesselPath(access, 1, part);
   const [records, setRecords] = useState<RecordItem[]>([]);
   const [revisions, setRevisions] = useState(new Map<string, number>());
@@ -575,6 +579,24 @@ export default function Dashboard({ email }: { email: string }) {
         ({ red: 0, amber: 1, green: 2 })[status(a)] -
         { red: 0, amber: 1, green: 2 }[status(b)],
     );
+  const maintenanceWorkspace = (
+    <VesselMaintenance
+      key={`${boat}-parts`}
+      boat={boat}
+      records={records}
+      selected={current?.boat === boat && current.section === "parts" ? current : null}
+      lang={lang}
+      modalOpen={Boolean(action)}
+      t={t}
+      onSelect={workspace ? selectWorkspaceRecord : open}
+      onClose={closeWorkspaceRecord}
+      onAction={(action, record) => {
+        if (!workspace || (record.section==="parts" && engineForMeterRow(record.id))) { open(record); return; }
+        selectWorkspaceRecord(record);
+        start(action, record);
+      }}
+    />
+  );
   return (
     <div className={`app sidebar-reference${ready ? " sidebar-ready" : ""}${large ? " large" : ""}${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
       <a className="skip-link" href="#main-content">
@@ -1005,7 +1027,7 @@ export default function Dashboard({ email }: { email: string }) {
               )}
               {boat > 0 && boats.includes(boat) && (workspace || !["", "documents", "crew", "parts", "consumables", "requisitions"].includes(section)) && (
                 <>
-                  {workspace ? <div className="page-heading"><h1>{t(sectionLabel(section))} - Sedar {boat}</h1><Link href={`/boats/${boat}/${section}`}>Back to vessel</Link></div> : <VesselOverview boat={boat} section={section} records={records} lang={lang} t={t} />}
+                  {workspace ? (pmsConsole ? null : <div className="page-heading"><h1>{t(sectionLabel(section))} - Sedar {boat}</h1><Link href={`/boats/${boat}/${section}`}>Back to vessel</Link></div>) : <VesselOverview boat={boat} section={section} records={records} lang={lang} t={t} />}
                   {!section ? (
                     <div className="overview-columns">
                       <div className="panel urgent">
@@ -1103,22 +1125,11 @@ export default function Dashboard({ email }: { email: string }) {
                       }}
                     />
                   ) : section === "parts" ? (
-                    <VesselMaintenance
-                      key={`${boat}-parts`}
-                      boat={boat}
-                      records={records}
-                      selected={current?.boat === boat && current.section === "parts" ? current : null}
-                      lang={lang}
-                      modalOpen={Boolean(action)}
-                      t={t}
-                      onSelect={workspace ? selectWorkspaceRecord : open}
-                      onClose={closeWorkspaceRecord}
-                      onAction={(action, record) => {
-                        if (!workspace || (record.section==="parts" && engineForMeterRow(record.id))) { open(record); return; }
-                        selectWorkspaceRecord(record);
-                        start(action, record);
-                      }}
-                    />
+                    pmsConsole ? (
+                      <VesselMaintenanceConsole key={`${boat}-parts`} boat={boat} />
+                    ) : (
+                      maintenanceWorkspace
+                    )
                   ) : section === "documents" || section === "crew" ? (
                     <RecordWorkspace
                       key={`${boat}-${section}`}

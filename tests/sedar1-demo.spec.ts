@@ -25,7 +25,8 @@ test("registered Sedar 1 account sees the shared sidebar and full vessel modules
   await expect(page.getByRole("tab", { name: /GEN 3/ })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Vessel" })).toHaveCount(0);
   await page.goto("/boats/sedar-1/maintenance");
-  await expect(page.getByRole("button", { name: "Complete PM" }).first()).toBeEnabled();
+  await expect(page.getByRole("heading", { name: "PMS Console", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Start Checklist/ })).toBeEnabled();
   await navigation.getByRole("link", { name: "Requisitions" }).click();
   await expect(page.getByText("Total Requisitions")).toBeVisible();
   await expect(page.getByText("Pending Approval", { exact: true }).first()).toBeVisible();
@@ -52,7 +53,7 @@ test("vessel crew preset can be applied and shore audit cannot log PMS", async (
     await expect(page).toHaveURL(/\/boats\/sedar-1$/);
     await page.goto("/boats/sedar-1/maintenance");
     await expect(page.getByRole("button", { name: "+ New Work Order" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Complete PM" }).first()).toBeDisabled();
+    await expect(page.getByRole("button", { name: /Start Checklist/ }).first()).toBeDisabled();
   } finally {
     await database(`?id=eq.${testAccount.id}`, { method: "PATCH", body: JSON.stringify({ permissions: defaultPermissions(true) }) });
   }

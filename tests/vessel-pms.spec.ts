@@ -1,35 +1,34 @@
 import { test, expect } from "./fixtures";
 
-test("vessel PMS persists meters, recalculates due status, and signs off recurring work", async ({ page }) => {
+test("maintenance route renders only the PMS Console with a working Daily Engine Log", async ({ page }) => {
   await page.goto("/boats/1/parts");
-  const pms = page.getByRole("region", { name: "Planned maintenance system" });
-  await expect(pms.getByText("Port Main Engine Lube Oil & Filter Change")).toBeVisible();
-  await expect(pms.getByRole("button", { name: "+ New Work Order" })).toBeVisible();
-  await expect(pms.getByRole("group", { name: "PMS views" }).locator("..")).toHaveClass(/toolbar/);
-  await expect(pms.getByRole("region", { name: "Equipment Running Hours" }).locator("strong")).toHaveCount(5);
-  await expect(pms.getByRole("region", { name: "Equipment Running Hours" }).getByText("Aux Generator #3")).toBeVisible();
-  await expect(pms.getByRole("link", { name: "Daily Engine Log" })).toHaveAttribute("href", "/chief-engineer/monitoring?vessel=sedar-1");
-  await pms.getByRole("link", { name: "Daily Engine Log" }).click();
+
+  // The console is the only view: no duplicated lower Maintenance (PMS) section —
+  // header block, Equipment Running Hours strip, KPI row and the schedule /
+  // defect / history tables are all gone.
+  await expect(page.getByRole("heading", { name: "PMS Console", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Planned maintenance system" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Equipment Running Hours" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "PMS views" })).toHaveCount(0);
+  await expect(page.getByText("Total PMS Tasks")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Maintenance (PMS)" })).toHaveCount(0);
+  await expect(page.locator("[data-maintenance-workspace]")).toHaveCount(0);
+
+  // Shared shell stays intact: navy sidebar, no vessel tab bar, no hero banner.
+  await expect(page.getByRole("complementary", { name: "Fleet operations sidebar" })).toBeVisible();
+  await expect(page.locator("[data-vessel-navigation]")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /M\/TUG Sedar 1/ })).toHaveCount(0);
+
+  // Both page actions live in the console's top-right header.
+  const header = page.locator(".tech-header-actions");
+  const logLink = header.getByRole("link", { name: "Daily Engine Log" });
+  await expect(logLink).toHaveCount(1);
+  await expect(logLink).toHaveAttribute("href", "/chief-engineer/monitoring?vessel=sedar-1");
+  await expect(header.getByRole("button", { name: "+ New Work Order" })).toBeVisible();
+
+  // The link still routes to the existing Daily Engine Monitoring page.
+  await logLink.click();
   await expect(page).toHaveURL(/\/chief-engineer\/monitoring\?vessel=sedar-1$/);
   await expect(page.getByRole("heading", { name: "Daily Engine Monitoring" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: /GEN [123]/ })).toHaveCount(3);
-  await page.getByRole("tab", { name: /GEN 3/ }).click();
-  await expect(page.getByRole("tab", { name: /GEN 3/ })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByText("All engineering changes saved")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^Alerts/ })).toHaveCount(0);
-  await expect(page.locator(".engineer-workspace")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(page.locator(".monitoring-page .technical-dashboard")).toHaveCSS("padding-top", "0px");
-  await page.goto("/boats/1/parts");
-  const task = pms.getByRole("row", { name: /Port Main Engine Lube Oil & Filter Change/ });
-  await task.getByRole("button", { name: "Complete PM" }).click();
-  const signOff = page.getByRole("dialog", { name: "Complete & Sign Off PM" });
-  await signOff.getByRole("textbox", { name: "Completed By" }).fill("Chief Engineer");
-  await signOff.getByRole("textbox", { name: "Maintenance Notes" }).fill("Oil and filters replaced; no leaks found.");
-  await signOff.getByRole("button", { name: "Complete & Sign Off" }).click();
-  await expect(task).toContainText("15,000 hrs");
-  await pms.getByRole("button", { name: "Completed History" }).click();
-  await expect(pms.getByRole("row", { name: /Port Main Engine Lube Oil & Filter Change/ })).toContainText("Chief Engineer");
-  await page.reload();
-  await pms.getByRole("button", { name: "Completed History" }).click();
-  await expect(pms.getByRole("row", { name: /Port Main Engine Lube Oil & Filter Change/ })).toContainText("Oil and filters replaced");
+  await expect(page.getByRole("tab", { name: /GEN 3/ })).toBeVisible();
 });

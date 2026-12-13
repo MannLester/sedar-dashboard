@@ -8,7 +8,7 @@ import {
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { watchAccess } from "@/lib/access-refresh";
-import { landing, mayAccess, type Access } from "@/lib/permissions";
+import { legacyMaintenanceLanding, landing, mayAccess, type Access } from "@/lib/permissions";
 import { DashboardLoader } from "./dashboard-loader";
 
 const Context = createContext<Access | null>(null);
@@ -46,7 +46,7 @@ export function AccessProvider({
           JSON.stringify(previous) === JSON.stringify(next) ? previous : next,
         );
         setUnavailable(false);
-        if (!mayAccess(next, path)) router.replace(landing(next));
+        if (!mayAccess(next, path)) router.replace(legacyMaintenanceLanding(next, path) ?? landing(next));
       },
       () => setUnavailable(true),
     );

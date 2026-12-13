@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AlertTriangle, ArrowLeft, LockKeyhole, LockKeyholeOpen, RotateCcw } from 'lucide-react'
 import type { EngineId } from '../../types/engineLog'
@@ -16,7 +16,18 @@ import { useChiefEngineer } from './chiefEngineerOutlet'
 const HOURS_CLS = 'text-2xl font-black tabular-nums leading-none'
 const DONUT_CIRCUMFERENCE = 2 * Math.PI * 34
 
-export function ChiefEngineerPmsPage() {
+type PmsPageProps = {
+  /**
+   * Header actions for embedded views (e.g. the vessel Maintenance screen).
+   * When provided they replace the default "Back to Console" link; pass `null`
+   * for a view-only session that has no navigation to offer.
+   */
+  headerActions?: ReactNode
+  /** View-only sessions may inspect readiness but cannot start a routine. */
+  canEdit?: boolean
+}
+
+export function ChiefEngineerPmsPage({ headerActions, canEdit = true }: PmsPageProps = {}) {
   const { activeVessel, logs, checklists } = useChiefEngineer()
   const navigate = useNavigate()
   const [activeEngineId, setActiveEngineId] = useState<EngineId>(()=>{const engine=typeof window!=="undefined"?new URLSearchParams(window.location.search).get("engine"):null;return MACHINERY_TABS.some(tab=>tab.id===engine)?engine as EngineId:'ME-PORT'})
@@ -73,9 +84,13 @@ export function ChiefEngineerPmsPage() {
           </p>
         </div>
         <div className="tech-header-actions">
-          <Link to="/chief-engineer" className="button button-secondary button-lg">
-            <ArrowLeft size={15} aria-hidden="true" /> Back to Console
-          </Link>
+          {headerActions !== undefined ? (
+            headerActions
+          ) : (
+            <Link to="/chief-engineer" className="button button-secondary button-lg">
+              <ArrowLeft size={15} aria-hidden="true" /> Back to Console
+            </Link>
+          )}
         </div>
       </div>
 
@@ -279,12 +294,14 @@ export function ChiefEngineerPmsPage() {
                 <button
                   key={tier.interval}
                   type="button"
+                  disabled={!canEdit}
+                  title={canEdit ? undefined : 'Maintenance edit permission required'}
                   onClick={() => navigate(executeUrl(tier.interval))}
                   className={`group flex flex-col gap-2 rounded-lg border-2 bg-white p-4 text-left transition ${
                     overdue
                       ? 'border-red-500 hover:shadow-[0_4px_14px_rgba(220,38,38,.18)]'
                       : 'border-[#152f48] hover:shadow-[0_4px_14px_rgba(21,47,72,.12)]'
-                  }`}
+                  }${canEdit ? '' : ' cursor-not-allowed opacity-70'}`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <span

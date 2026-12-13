@@ -7,6 +7,7 @@ import { useAccess } from "./access-provider";
 import { mayAccess, mayEdit, vesselPath } from "@/lib/permissions";
 import { ShellIcon } from "./shell-icon";
 import { VesselPms } from "./vessel-pms";
+import { VesselMaintenanceConsole } from "./vessel-maintenance-console";
 import { VesselRequisitions } from "./vessel-requisitions";
 import { getVesselOperation, sampleVesselParticulars, status, type RecordItem } from "@/lib/mock";
 import styles from "./vessel-operational-workspace.module.css";
@@ -129,7 +130,7 @@ export function VesselOperationalWorkspace({ boat, section, records }: { boat: n
       <div className={styles.headerActions}><button className={styles.secondary} disabled={!!access.assignedVessel && !mayEdit(access, "vessel-overview")} onClick={() => open("Edit Specs")}>Edit Specs</button><button className={styles.primary} disabled={!!access.assignedVessel && !mayEdit(access, "vessel-overview")} onClick={() => open("Log Dispatch")}>+ Log Dispatch</button></div>
     </div>}
     {notice && <div role="status" className={styles.notice}>{notice}<button onClick={() => setNotice("")} aria-label="Dismiss notice">×</button></div>}
-    {String(active) === "requisitions" ? <VesselRequisitions boat={boat} /> : String(active) === "parts" ? <VesselPms boat={boat} /> : !active ? <>
+    {String(active) === "requisitions" ? <VesselRequisitions boat={boat} /> : String(active) === "parts" ? (boat === 1 ? <VesselMaintenanceConsole boat={boat} /> : <VesselPms boat={boat} />) : !active ? <>
       <section className={styles.card}>
         <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>OPERATIONAL READINESS</p><h2>Needs Attention</h2><p>{attentionCount} fleet records need review for this vessel</p></div><strong className={styles.attentionNumber}>{attentionCount}</strong></div>
         <div className={styles.categoryGrid}>{categories.map((item) => <Link href={route(item.id)} key={item.id} className={styles.category}>

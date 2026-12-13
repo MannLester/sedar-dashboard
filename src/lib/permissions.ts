@@ -81,6 +81,23 @@ export function landing(access: Access) {
   if (access.assignedVessel) return mayAccess(access, `/boats/${access.assignedVessel}`) ? `/boats/${access.assignedVessel}` : "/access-pending";
   return ["/boats", "/", "/documents", "/crew", "/inventory", "/maintenance", "/reports", "/todo", "/menu"].find(path => mayAccess(access, path)) || "/access-pending";
 }
+
+/**
+ * Legacy maintenance URLs all mean the same screen for the assigned Sedar 1 crew:
+ * the pre-redesign boat-1 paths, the `parts` alias and the `?boat=1` workspace URL
+ * resolve to the canonical Maintenance (PMS) route so they open the PMS Console
+ * instead of bouncing to the vessel overview. Returns null for every other path.
+ */
+export function legacyMaintenanceLanding(access: Access, path: string, search = "") {
+  if (access.assignedVessel !== "sedar-1") return null;
+  const clean = path.split("?")[0];
+  const boatOne =
+    clean === "/boats/1/parts" ||
+    clean === "/boats/1/maintenance" ||
+    clean === "/boats/sedar-1/parts";
+  const fleetWorkspace = clean === "/maintenance" && new URLSearchParams(search).get("boat") === "1";
+  return boatOne || fleetWorkspace ? "/boats/sedar-1/maintenance" : null;
+}
 export function vesselLanding(access: Access, boat: number) {
   return ["", "/documents", "/crew", "/parts", "/consumables"].map(section => `/boats/${boat}${section}`).find(path => mayAccess(access, path)) || "/boats";
 }
