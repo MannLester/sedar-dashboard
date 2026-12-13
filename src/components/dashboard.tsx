@@ -10,6 +10,7 @@ import { authorizeEdits } from "@/app/access-actions";
 import { ShellIcon } from "@/components/shell-icon";
 import { FleetDirectory } from "@/components/fleet-directory";
 import { VesselOverview } from "@/components/vessel-overview";
+import { VesselOperationalWorkspace } from "@/components/vessel-operational-workspace";
 import { VesselDocuments } from "@/components/vessel-documents";
 import { VesselCrew } from "@/components/vessel-crew";
 import { VesselMaintenance } from "@/components/vessel-maintenance";
@@ -978,7 +979,10 @@ export default function Dashboard({ email }: { email: string }) {
                   </div>
                 </>
               )}
-              {boat > 0 && boats.includes(boat) && (
+              {page === "boats" && boat > 0 && boats.includes(boat) && !workspace && ["", "documents", "crew", "parts", "consumables"].includes(section) && (
+                <VesselOperationalWorkspace boat={boat} section={section} records={visibleRecords} />
+              )}
+              {boat > 0 && boats.includes(boat) && (workspace || !["", "documents", "crew", "parts", "consumables"].includes(section)) && (
                 <>
                   {workspace ? <div className="page-heading"><h1>{t(sectionLabel(section))} - Sedar {boat}</h1><Link href={`/boats/${boat}/${section}`}>Back to vessel</Link></div> : <VesselOverview boat={boat} section={section} records={records} lang={lang} t={t} />}
                   {!section ? (
