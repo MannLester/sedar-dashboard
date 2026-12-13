@@ -13,6 +13,25 @@ test("breadcrumbs identify the current section and navigate to its vessel", asyn
   await expect(page).toHaveURL(/\/boats$/);
 });
 
+test("vessel hero appears only on overview and sections have no top tab strip", async ({ page }) => {
+  await page.goto("/boats/1");
+  await expect(page.getByText("FLEET OPERATIONS · VESSEL WORKSPACE")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Vessel sections" })).toHaveCount(0);
+
+  for (const [section, title] of [
+    ["documents", "Statutory & Certificates"],
+    ["crew", "Crewing & Manning"],
+    ["parts", "Maintenance (PMS)"],
+    ["consumables", "Spares & Consumables"],
+    ["requisitions", "Requisitions"],
+  ]) {
+    await page.goto(`/boats/1/${section}`);
+    await expect(page.getByText("FLEET OPERATIONS · VESSEL WORKSPACE")).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "Vessel sections" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  }
+});
+
 test("skip link reaches content and language controls expose selection", async ({
   page,
 }) => {

@@ -68,7 +68,6 @@ export function VesselOperationalWorkspace({ boat, section, records }: { boat: n
   const [notice, setNotice] = useState("");
   const [hours, setHours] = useState(2450);
   const operation = getVesselOperation(boat);
-  const recordCount = (key: Section) => records.filter((record) => record.boat === boat && record.section === key).length;
   const issueCount = (key: Section) => records.filter((record) => record.boat === boat && record.section === key && status(record) !== "green").length;
   const categories = sections.slice(1).filter((item) => item.id !== "requisitions" && mayAccess(access, route(item.id)));
   const attentionCount = categories.reduce((total, item) => total + issueCount(item.id), 0);
@@ -121,21 +120,14 @@ export function VesselOperationalWorkspace({ boat, section, records }: { boat: n
   const action = active === "documents" ? "+ Upload Document" : active === "crew" ? "+ Assign Crew" : active === "parts" ? "+ Create Work Order" : "+ Add Item";
 
   return <div className={styles.workspace}>
-    <div className={styles.header}>
+    {!active && <div className={styles.header}>
       <div>
         <p className={styles.eyebrow}>FLEET OPERATIONS · VESSEL WORKSPACE</p>
         <div className={styles.title}><h1>M/TUG Sedar {boat}</h1><span className={styles.pill} data-tone={tone(operation)}>{operation}</span></div>
         <p>Batangas Port · Harbor tug · Twin Z-drive</p>
       </div>
       <div className={styles.headerActions}><button className={styles.secondary} disabled={!!access.assignedVessel && !mayEdit(access, "vessel-overview")} onClick={() => open("Edit Specs")}>Edit Specs</button><button className={styles.primary} disabled={!!access.assignedVessel && !mayEdit(access, "vessel-overview")} onClick={() => open("Log Dispatch")}>+ Log Dispatch</button></div>
-    </div>
-    <nav className={styles.tabs} aria-label="Vessel sections">
-      {sections.filter((item) => mayAccess(access, route(item.id))).map((item) =>
-        <Link key={item.id} href={route(item.id)} aria-current={active === item.id ? "page" : undefined}>
-          <ShellIcon name={item.icon} />{item.label}{item.id && item.id !== "requisitions" && <span className={styles.tabCount}>{recordCount(item.id)}</span>}
-          {item.id && item.id !== "requisitions" && issueCount(item.id) > 0 && <span className={styles.warningDot} aria-label={`${issueCount(item.id)} items need attention`} />}
-        </Link>)}
-    </nav>
+    </div>}
     {notice && <div role="status" className={styles.notice}>{notice}<button onClick={() => setNotice("")} aria-label="Dismiss notice">×</button></div>}
     {String(active) === "requisitions" ? <VesselRequisitions boat={boat} /> : String(active) === "parts" ? <VesselPms boat={boat} /> : !active ? <>
       <section className={styles.card}>
