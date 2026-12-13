@@ -27,25 +27,45 @@ test("SJR scope builder and draft action are available on the full page", async 
   await expect(page).toHaveURL(/created=draft/);
 });
 
-test("cost fields normalize leading zeros and update the live preview for both types", async ({ page }) => {
+test("Chief Engineer request has no pricing fields for either type", async ({ page }) => {
   await page.goto("/boats/1/requisitions/new?type=SR");
   const screen = page.getByRole("region", { name: "New requisition request" });
-  const unitCost = screen.getByRole("textbox", { name: "Est. Unit Cost (₱) for item 1" });
-  await unitCost.fill("0100");
-  await expect(unitCost).toHaveValue("100");
-  await unitCost.blur();
-  await expect(unitCost).toHaveValue("₱100.00");
-  await expect(screen.getByText("₱100.00").first()).toBeVisible();
-  await unitCost.fill("1250.50");
-  await unitCost.blur();
-  await expect(unitCost).toHaveValue("₱1,250.50");
-  await screen.getByRole("textbox", { name: "Requesting Officer / Rank" }).fill("Chief Engineer");
-  await expect(screen.locator("dd").filter({ hasText: "Chief Engineer" })).toBeVisible();
+  await expect(screen.getByLabel("Category")).toBeVisible();
+  await expect(screen.getByText("Cost: Priced by Purchasing / Quotation")).toBeVisible();
+  await expect(screen.getByText(/₱/)).toHaveCount(0);
+  await expect(screen.getByLabel("Est. Unit Cost")).toHaveCount(0);
   await screen.getByRole("button", { name: /Ship Job Requisition \(SJR\)/ }).click();
   await expect(screen.getByText(/SJR-\d{4}-/).first()).toBeVisible();
-  const scopeCost = screen.getByRole("textbox", { name: "Est. Cost (₱) for task 1" });
-  await scopeCost.fill("0.5");
-  await scopeCost.blur();
-  await expect(scopeCost).toHaveValue("₱0.50");
-  await expect(screen.getByText("₱0.50").first()).toBeVisible();
+  await expect(screen.getByLabel("Est. Cost")).toHaveCount(0);
+  await expect(screen.getByText(/₱/)).toHaveCount(0);
+});
+
+test("receipt follows header details and changing rows without saving", async ({ page }) => {
+  await page.goto("/boats/1/requisitions/new?type=SR");
+  const screen = page.getByRole("region", { name: "New requisition request" });
+  const receipt = screen.locator("aside");
+  await screen.getByRole("textbox", { name: "Requisition Title" }).fill("Engine stores");
+  await screen.getByRole("textbox", { name: "Requesting Officer / Rank" }).fill("Chief Engineer");
+  await screen.getByLabel("Port / Location").fill("Manila");
+  await screen.getByLabel("Priority").selectOption("Drydock");
+  await expect(receipt).toContainText("Engine stores");
+  await expect(receipt).toContainText("Chief Engineer");
+  await expect(receipt).toContainText("Manila");
+  await expect(receipt).toContainText("Drydock");
+  await screen.getByLabel("Item Name").fill("Filter");
+  await screen.getByLabel("Requested Qty").fill("3");
+  await expect(receipt).toContainText("3 pcs");
+  await screen.getByLabel("Operational Justification / Defect Notes").fill("Running low on filters");
+  await expect(receipt).toContainText("Running low on filters");
+  await screen.getByRole("button", { name: "+ Add Item Row" }).click();
+  await expect(receipt).toContainText("Untitled Item #2");
+  await expect(receipt).toContainText("2 items");
+  await screen.getByRole("button", { name: "Remove" }).last().click();
+  await expect(receipt).toContainText("1 item");
+  await screen.getByRole("button", { name: /Ship Job Requisition \(SJR\)/ }).click();
+  await expect(receipt).toContainText("SJR · SHIP JOB");
+  await expect(receipt).toContainText("Untitled Task #1");
+  await expect(receipt).toContainText("Engine stores");
+  await screen.getByLabel("Est. Duration / Hours").fill("2.5");
+  await expect(receipt).toContainText("2.5 hrs · Main Engines");
 });

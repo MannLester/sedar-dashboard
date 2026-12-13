@@ -5,10 +5,10 @@ import { dataset, supabase } from "@/lib/fleet-store";
 import { mayAccess, mayEdit } from "@/lib/permissions";
 
 export type RequisitionItem = {
-  sku: string; name: string; quantity: number; unit: string; unitCost: number;
+  sku: string; name: string; quantity: number; unit: string; unitCost?: number; category?: string;
   current: number; minimum: number; stockRecordId?: string;
 };
-export type RequisitionLine = { description: string; hours: number; cost: number; system?: string; serviceType?: string; vendor?: string };
+export type RequisitionLine = { description: string; hours: number; cost?: number; system?: string; serviceType?: string; vendor?: string };
 export type RequisitionData = {
   title: string; system?: string; priority?: string; vendor?: string; justification?: string;
   pmsReference?: string; serviceType?: string; targetDate?: string; category?: string;
@@ -30,13 +30,13 @@ function validateSubmission(kind: "SJR" | "SR", data: RequisitionData) {
     if (!validString(data.system) || !validString(data.vendor) || !validString(data.justification, 2000) ||
         !["Routine", "Urgent", "Drydock"].includes(data.priority ?? "") ||
         !Array.isArray(data.scope) || !data.scope.length || data.scope.length > 20 ||
-        !data.scope.every((line) => validString(line.description, 500) && validMoney(line.hours) && validMoney(line.cost)))
+         !data.scope.every((line) => validString(line.description, 500) && validMoney(line.hours) && (line.cost === undefined || validMoney(line.cost))))
       throw new Error("Complete the job scope, vendor and justification.");
   } else if (!validString(data.category) || !validString(data.deliveryPort) ||
       !Array.isArray(data.items) || !data.items.length || data.items.length > 30 ||
       !data.items.every((item) => validString(item.sku, 80) && validString(item.name) && validString(item.unit, 40) &&
         Number.isInteger(item.quantity) && item.quantity > 0 && item.quantity <= 100000 &&
-        validMoney(item.unitCost) && validMoney(item.current) && validMoney(item.minimum)) ||
+         (item.unitCost === undefined || validMoney(item.unitCost)) && validMoney(item.current) && validMoney(item.minimum)) ||
       new Set(data.items.map((item) => item.sku)).size !== data.items.length)
     throw new Error("Complete the requested items with unique SKUs and valid quantities.");
 }

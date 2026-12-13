@@ -335,6 +335,13 @@
   }
   .sidebar-collapsed .sidebar nav {
     padding-inline: 7px;
+    overflow-x: hidden;
+    scrollbar-width: none;
+  }
+  .sidebar-collapsed .sidebar nav::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
   }
   .sidebar-collapsed .sidebar nav > div > a {
     width: 38px;

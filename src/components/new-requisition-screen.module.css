@@ -1,4 +1,4 @@
-.page { min-width: 0; color: #475569; font-family: "Plus Jakarta Sans", Inter, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; }
+.page { min-width: 0; color: #475569; background: #f4f7fa; font-family: "Plus Jakarta Sans", Inter, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; }
 .header { margin-bottom: 24px; }
 .eyebrow { margin-bottom: 8px; color: #d97706; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .header h1 { color: #0e233a; font-size: 30px; font-weight: 700; letter-spacing: -.03em; }
@@ -39,8 +39,8 @@
 .remove:disabled { opacity: .45; }
 .itemFields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: 12px; }
 .itemName { grid-column: span 2; }
-.stock, .subtotal { display: grid; gap: 7px; color: #64748b; font-size: 11px; }
-.stock strong, .subtotal strong { color: #0e233a; font-size: 13px; }
+.stock { display: grid; gap: 7px; color: #64748b; font-size: 11px; }
+.stock strong { color: #0e233a; font-size: 13px; }
 .stock span { width: fit-content; padding: 3px 7px; border-radius: 999px; background: #fef3c7; color: #92400e; font-weight: 700; }
 .dropzone { display: grid; place-items: center; gap: 6px; margin-top: 18px; padding: 24px; border: 1px dashed #cbd5e1; border-radius: 10px; background: #f8fafc; text-align: center; cursor: pointer; }
 .dropzone span { font-size: 11px; color: #64748b; }
@@ -53,23 +53,27 @@
 .summaryTop p { color: #cbd5e1; font-size: 11px; font-weight: 700; letter-spacing: .1em; }
 .summaryTop > strong { display: block; margin: 12px 0; font-size: clamp(24px, 2vw, 34px); }
 .summaryTop > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pricingNote { color: #cbd5e1; font-size: 11px; }
 .priority, .priorityUrgent { display: inline-block; padding: 4px 9px; border-radius: 999px; background: #e2e8f0; color: #0e233a; font-size: 11px; font-weight: 700; }
 .priorityUrgent { background: #fef3c7; color: #92400e; }
 .summaryBody { display: grid; gap: 10px; padding: 24px; }
 .preview { padding-bottom: 16px; border-bottom: 1px solid #e2e8f0; }
+.receiptHead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: #0e233a; font-size: 12px; }
+.receiptBadge { padding: 5px 8px; border-radius: 6px; background: #fef3c7; color: #92400e; font-size: 11px; font-weight: 700; }
 .preview dl { display: grid; gap: 10px; margin: 14px 0 18px; }
 .preview dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .preview dt { flex-shrink: 0; color: #64748b; font-size: 11px; }
 .preview dd { margin: 0; color: #0e233a; font-size: 12px; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
 .preview h3 { margin: 0 0 6px; color: #0e233a; font-size: 13px; font-weight: 700; }
 .previewLines { list-style: none; max-height: 175px; overflow-y: auto; margin: 0; padding: 0; }
-.previewLines li { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid #e2e8f0; font-size: 11px; }
+.previewLines li { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px dashed #cbd5e1; font-size: 11px; }
 .previewLines li:last-child { border-bottom: 0; }
 .previewLines span { min-width: 0; }
 .previewLines strong, .previewLines small { display: block; overflow-wrap: anywhere; }
-.previewLines strong, .previewLines b { color: #0e233a; font-weight: 600; }
+.previewLines strong { color: #0e233a; font-weight: 600; }
 .previewLines small { margin-top: 3px; font-size: 11px; }
-.previewLines b { white-space: nowrap; }
+.receiptRemarks { margin-top: 12px; padding-top: 12px; border-top: 1px dashed #cbd5e1; color: #0e233a; font-size: 12px; }
+.receiptRemarks p { margin-top: 6px; color: #475569; font-weight: 400; white-space: pre-wrap; overflow-wrap: anywhere; }
 .routing { padding: 12px 0; }
 .routing ol { list-style: none; counter-reset: steps; margin: 0; padding: 0; }
 .routing li { counter-increment: steps; display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #e2e8f0; }
