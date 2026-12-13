@@ -1,4 +1,5 @@
 import { loadEnvConfig } from "@next/env";
+import { meterRowIdForEngine } from "../src/lib/mock";
 import {
   displayMeterOf,
   pmsOdometer,
@@ -31,9 +32,10 @@ async function main() {
     ).json();
     const rows = assignedVessels.map((v) => {
       const boat = Number(v.id.replace("sedar-", ""));
-      const logs = createInitialEngineLogs(v).map((log, i) => {
+      const logs = createInitialEngineLogs(v).map((log) => {
+        const meterRow = meterRowIdForEngine(boat, log.engineId);
         const hours =
-          fleet.find((r: { id: string }) => r.id === boat + "-p" + i)?.data
+          fleet.find((r: { id: string }) => r.id === meterRow)?.data
             .hours || log.meterPrevious;
         return {
           ...log,
@@ -71,33 +73,34 @@ async function main() {
       )
     ).json();
     for (const row of existing) {
-      const meters = row.data.logs.map(
-        (
-          log: import("../src/engineer/types/engineLog").EngineLog,
-          i: number,
-        ) => ({
-          id: row.boat + "-p" + i,
-          hours: displayMeterOf(log),
-          next:
-            displayMeterOf(log) +
-            Math.min(
-              ...row.data.checklists
-                .filter(
-                  (
-                    c: import("../src/engineer/types/pmsChecklist").PMSChecklist,
-                  ) => c.engineId === log.engineId,
-                )
-                .map(
-                  (
-                    c: import("../src/engineer/types/pmsChecklist").PMSChecklist,
-                  ) =>
-                    nextDueHours(
-                      PMS_INTERVAL_HOURS[c.interval],
-                      c.completedOdometer,
-                    ) - pmsOdometer(log),
+      const meters = row.data.logs.flatMap(
+        (log: import("../src/engineer/types/engineLog").EngineLog) => {
+          const id = meterRowIdForEngine(row.boat, log.engineId);
+          const checks = row.data.checklists.filter(
+            (c: import("../src/engineer/types/pmsChecklist").PMSChecklist) =>
+              c.engineId === log.engineId,
+          );
+          if (!id || !checks.length) return [];
+          return [
+            {
+              id,
+              hours: displayMeterOf(log),
+              next:
+                displayMeterOf(log) +
+                Math.min(
+                  ...checks.map(
+                    (
+                      c: import("../src/engineer/types/pmsChecklist").PMSChecklist,
+                    ) =>
+                      nextDueHours(
+                        PMS_INTERVAL_HOURS[c.interval],
+                        c.completedOdometer,
+                      ) - pmsOdometer(log),
+                  ),
                 ),
-            ),
-        }),
+            },
+          ];
+        },
       );
       const sync = await fetch(
         process.env.SUPABASE_URL + "/rest/v1/rpc/save_engineer_state",

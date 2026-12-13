@@ -22,6 +22,7 @@ test("registered Sedar 1 account sees the shared sidebar and full vessel modules
   await page.getByRole("link", { name: "Daily Engine Log" }).click();
   await expect(page).toHaveURL(/\/chief-engineer\/monitoring\?vessel=sedar-1$/);
   await expect(page.getByRole("heading", { name: "Daily Engine Monitoring" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /GEN 3/ })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Vessel" })).toHaveCount(0);
   await page.goto("/boats/sedar-1/maintenance");
   await expect(page.getByRole("button", { name: "Complete PM" }).first()).toBeEnabled();

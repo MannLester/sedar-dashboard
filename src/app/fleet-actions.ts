@@ -2,7 +2,7 @@
 import { getAccess } from "@/lib/access";
 import { dataset, supabase } from "@/lib/fleet-store";
 import { mayAccess, mayEdit, sectionKey, vesselPath } from "@/lib/permissions";
-import { seed, type RecordItem } from "@/lib/mock";
+import { seed, engineForMeterRow, type RecordItem } from "@/lib/mock";
 export type FleetRow = { id: string; data: RecordItem; revision: number };
 async function rows(): Promise<FleetRow[]> {
   return (
@@ -30,7 +30,7 @@ export async function saveFleet(changes: FleetRow[]) {
     throw new Error("Invalid update.");
   const existing = await rows();
   for (const change of changes) {
-    if(/^[1-9]-p[0-3]$/.test(change.id)) throw new Error("Engine maintenance is managed in the Chief Engineer workspace.");
+    if(engineForMeterRow(change.id)) throw new Error("Engine maintenance is managed in the Chief Engineer workspace.");
     const r = change.data,
       old = existing.find((x) => x.id === change.id)?.data;
     if (

@@ -17,14 +17,14 @@ test("maintenance table offers search, counted filters, meaningful columns, and 
   await page.goto("/boats/1/parts");
   const workspace = page.locator("[data-maintenance-workspace]:visible");
   const filters = workspace.getByRole("group", { name: "Service status" });
-  await expect(filters.getByRole("button")).toHaveText(["All 18", "Due now 0", "Due soon 1", "Not due 17", "Not recorded 0"]);
+  await expect(filters.getByRole("button")).toHaveText(["All 19", "Due now 0", "Due soon 1", "Not due 17", "Not recorded 1"]);
   await expect(workspace).not.toContainText("last entered");
   await expect(workspace.getByRole("columnheader")).toHaveText(["Equipment / model", "Running hours", "Next service at", "Remaining / status", "Open"]);
   await expect(workspace.locator(".record-row").first()).toContainText("Port main engine");
   await filters.getByRole("button", { name: "Due soon 1", exact: true }).click();
   await expect(workspace.locator(".record-row")).toHaveCount(1);
   await expect(workspace).toContainText("40 h left");
-  await filters.getByRole("button", { name: "All 18", exact: true }).click();
+  await filters.getByRole("button", { name: "All 19", exact: true }).click();
   await workspace.getByRole("searchbox", { name: "Search equipment", exact: true }).fill("yanmar");
   await expect(workspace.locator(".record-row")).toHaveCount(2);
   await workspace.getByRole("searchbox", { name: "Search equipment", exact: true }).fill("missing model");

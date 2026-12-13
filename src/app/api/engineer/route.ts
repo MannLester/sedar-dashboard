@@ -2,7 +2,12 @@ import { getAccess } from "@/lib/access";
 import { mayAccess, mayEdit } from "@/lib/permissions";
 import { dataset, supabase } from "@/lib/fleet-store";
 import { createHash } from "node:crypto";
-import { PMS_INTERVAL_HOURS } from "@/engineer/data/chiefEngineerMockData";
+import {
+  MACHINERY_TABS,
+  PMS_INTERVALS,
+  PMS_INTERVAL_HOURS,
+} from "@/engineer/data/chiefEngineerMockData";
+import { meterRowIdForEngine } from "@/lib/mock";
 import { EngineLog } from "@/engineer/types/engineLog";
 import { PMSChecklist } from "@/engineer/types/pmsChecklist";
 import {
@@ -50,7 +55,7 @@ export async function PUT(req: Request) {
       boat > 9 ||
       (actor.assignedVessel && boat !== 1) ||
       !Array.isArray(data.logs) ||
-      data.logs.length !== 4 ||
+      data.logs.length !== MACHINERY_TABS.length ||
       !Array.isArray(data.checklists) ||
       JSON.stringify(data).length > 3500000
     )
@@ -61,16 +66,18 @@ export async function PUT(req: Request) {
         status: 409,
       });
     const before = old?.data;
-    const engineIds = ["ME-PORT", "ME-STBD", "AUX-1", "AUX-2"];
+    const engineIds = MACHINERY_TABS.map((tab) => tab.id);
     if (
-      new Set(data.logs.map((l: EngineLog) => l.engineId)).size !== 4 ||
+      new Set(data.logs.map((l: EngineLog) => l.engineId)).size !==
+        MACHINERY_TABS.length ||
       data.logs.some(
         (l: EngineLog) =>
           !engineIds.includes(l.engineId) ||
           !Number.isFinite(l.meterPrevious) ||
           l.meterPrevious < 0,
       ) ||
-      data.checklists.length !== 20 ||
+      data.checklists.length !==
+        MACHINERY_TABS.length * PMS_INTERVALS.length ||
       data.checklists.some(
         (c: PMSChecklist) =>
           !engineIds.includes(c.engineId) ||
@@ -80,6 +87,27 @@ export async function PUT(req: Request) {
       )
     )
       return new Response("Invalid machinery records", { status: 400 });
+
+    // Machinery units added after the stored watch was saved (e.g. Aux Generator #3)
+    // reach the server as appended records from the client's seed merge. Comparisons
+    // against the snapshot only consider the records it already knew, so that schema
+    // upgrade is never mistaken for a user edit or a signed-watch change.
+    const priorEngineIds = new Set(
+      (before?.logs ?? []).map((l: EngineLog) => l.engineId),
+    );
+    const priorChecklistIds = new Set(
+      (before?.checklists ?? []).map((c: PMSChecklist) => c.id),
+    );
+    const watchLogs = before
+      ? (data.logs as EngineLog[]).filter((log) =>
+          priorEngineIds.has(log.engineId),
+        )
+      : data.logs;
+    const watchChecklists = before
+      ? (data.checklists as PMSChecklist[]).filter((check) =>
+          priorChecklistIds.has(check.id),
+        )
+      : data.checklists;
 
     const signed = (data.checklists as PMSChecklist[]).filter(
       (c) =>
@@ -106,7 +134,7 @@ export async function PUT(req: Request) {
     const cycleReset =
       before &&
       mayEdit(actor, "engineer-log") &&
-      data.checklists.every((c: PMSChecklist) => {
+      watchChecklists.every((c: PMSChecklist) => {
         const old = before.checklists.find((o: PMSChecklist) => o.id === c.id);
         return (
           JSON.stringify(old) === JSON.stringify(c) ||
@@ -132,7 +160,7 @@ export async function PUT(req: Request) {
           before.hydraulicOilAdded,
         ]) !==
           JSON.stringify([
-            data.logs,
+            watchLogs,
             data.signoff,
             data.reviewStatus,
             data.robReceived,
@@ -143,7 +171,8 @@ export async function PUT(req: Request) {
       )
         return new Response("Read-only logs", { status: 403 });
       if (
-        JSON.stringify(before.checklists) !== JSON.stringify(data.checklists) &&
+        JSON.stringify(before.checklists) !==
+          JSON.stringify(watchChecklists) &&
         !mayEdit(actor, "engineer-pms") &&
         !cycleReset
       )
@@ -178,7 +207,7 @@ export async function PUT(req: Request) {
     if (
       before?.reviewStatus === "approved" &&
       data.reviewStatus === "approved" &&
-      JSON.stringify(before.logs) !== JSON.stringify(data.logs) &&
+      JSON.stringify(before.logs) !== JSON.stringify(watchLogs) &&
       !dryDockReset
     )
       return new Response("Signed watch logs are locked", { status: 409 });
@@ -257,10 +286,15 @@ export async function PUT(req: Request) {
         : []),
     ];
     data.history = history;
-    const meters = (data.logs as EngineLog[]).map((log, index) => {
+    const meters = (data.logs as EngineLog[]).flatMap((log) => {
+      // Explicit engine → fleet-row mapping: the four original engines keep their
+      // positional rows and Aux Generator #3 uses its own row, so a new engine can
+      // never overwrite an unrelated equipment record (e.g. the Z-drive rows).
+      const id = meterRowIdForEngine(boat, log.engineId);
       const checks = (data.checklists as PMSChecklist[]).filter(
         (c) => c.engineId === log.engineId,
       );
+      if (!id || !checks.length) return [];
       const elapsed = pmsOdometer(log),
         hours = displayMeterOf(log);
       const next =
@@ -284,7 +318,7 @@ export async function PUT(req: Request) {
           .filter((t) => t.condition === "issue")
           .map((t) => t.findings || t.label),
       );
-      return { id: `${boat}-p${index}`, hours, next, issues };
+      return [{ id, hours, next, issues }];
     });
     await supabase("/rest/v1/rpc/save_engineer_state", {
       method: "POST",

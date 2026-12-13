@@ -22,7 +22,7 @@ import { loadFleet, saveFleet, type FleetRow } from "@/app/fleet-actions";
 import EngineerWorkspace from "./engineer-workspace";
 import { FleetPages } from "./fleet-pages";
 import { saveAttachment, openAttachment } from "@/lib/attachments";
-import { boats, status, label, RecordItem } from "@/lib/mock";
+import { boats, status, label, engineForMeterRow, RecordItem } from "@/lib/mock";
 const translations: Record<string, string> = {
   "Fuel on board": "Nakasakay na gasolina",
   "Main engine hours": "Oras ng pangunahing makina",
@@ -221,7 +221,8 @@ export default function Dashboard({ email }: { email: string }) {
     ? records.find((r) => r.id === selected.id) || selected
     : null;
   const open = (r: RecordItem) => {
-    if(r.section==="parts" && /^[1-9]-p[0-3]$/.test(r.id)){router.push(`/chief-engineer/pms?vessel=sedar-${r.boat}&engine=${["ME-PORT","ME-STBD","AUX-1","AUX-2"][Number(r.id.split("-p")[1])]}`);return;}
+    const engine = r.section==="parts" ? engineForMeterRow(r.id) : null;
+    if(engine){router.push(`/chief-engineer/pms?vessel=sedar-${r.boat}&engine=${engine}`);return;}
     const destination=`/${({consumables:"inventory",parts:"maintenance"} as Record<string,string>)[r.section] || r.section}?boat=${r.boat}&record=${r.id}`;
     if(!allowed(destination)){setSelected(r);setNotice("You do not have access to that workspace.");return;}
     router.push(destination);
@@ -1096,7 +1097,7 @@ export default function Dashboard({ email }: { email: string }) {
                       onSelect={workspace ? selectWorkspaceRecord : open}
                       onClose={closeWorkspaceRecord}
                       onAction={(action, record) => {
-                        if (!workspace || (record.section==="parts" && /^[1-9]-p[0-3]$/.test(record.id))) { open(record); return; }
+                        if (!workspace || (record.section==="parts" && engineForMeterRow(record.id))) { open(record); return; }
                         selectWorkspaceRecord(record);
                         start(action, record);
                       }}
@@ -1113,7 +1114,7 @@ export default function Dashboard({ email }: { email: string }) {
                       onSelect={workspace ? selectWorkspaceRecord : open}
                       onClose={closeWorkspaceRecord}
                       onAction={(action, record) => {
-                        if (!workspace || (record.section==="parts" && /^[1-9]-p[0-3]$/.test(record.id))) { open(record); return; }
+                        if (!workspace || (record.section==="parts" && engineForMeterRow(record.id))) { open(record); return; }
                         selectWorkspaceRecord(record);
                         start(action, record);
                       }}

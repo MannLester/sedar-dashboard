@@ -44,6 +44,15 @@ function withFreshCycle(checklist: PMSChecklist): PMSChecklist {
   };
 }
 
+// A stored watch may predate a machinery unit (e.g. Aux Generator #3 was added to every
+// vessel later): append the missing seeded records so each engine tab has a log and its
+// PMS routines. Stored records keep their order, and the normal save path then persists
+// the upgrade on the next PUT.
+function withMissing<T>(stored: T[], seeded: T[], key: (item: T) => string): T[] {
+  const seen = new Set(stored.map(key));
+  return [...stored, ...seeded.filter((item) => !seen.has(key(item)))];
+}
+
 export function EngineRoomProvider({
   children,initialVesselId,
 }: {
@@ -98,10 +107,13 @@ export function EngineRoomProvider({
         revision.current = row?.revision || 0;
         const d = row?.data;
         if (d) {
-          setLogsByVessel((x) => ({ ...x, [activeVesselId]: d.logs }));
+          setLogsByVessel((x) => ({
+            ...x,
+            [activeVesselId]: withMissing<EngineLog>(d.logs, x[activeVesselId] ?? [], (log) => log.engineId),
+          }));
           setChecklistsByVessel((x) => ({
             ...x,
-            [activeVesselId]: d.checklists,
+            [activeVesselId]: withMissing<PMSChecklist>(d.checklists, x[activeVesselId] ?? [], (check) => check.id),
           }));
           setReviewStatus(d.reviewStatus || "draft");
           setHydraulicOilByVessel((x) => ({
@@ -210,10 +222,13 @@ export function EngineRoomProvider({
           robReceived: d.robReceived,
           signoff: d.signoff || null,
         });
-        setLogsByVessel((x) => ({ ...x, [activeVesselId]: d.logs }));
+        setLogsByVessel((x) => ({
+          ...x,
+          [activeVesselId]: withMissing<EngineLog>(d.logs, x[activeVesselId] ?? [], (log) => log.engineId),
+        }));
         setChecklistsByVessel((x) => ({
           ...x,
-          [activeVesselId]: d.checklists,
+          [activeVesselId]: withMissing<PMSChecklist>(d.checklists, x[activeVesselId] ?? [], (check) => check.id),
         }));
         setReviewStatus(d.reviewStatus);
         setHydraulicOilByVessel((x) => ({

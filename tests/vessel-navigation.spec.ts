@@ -9,13 +9,13 @@ test("vessel navigation groups existing workflows without changing their data", 
   await expect(nav.getByRole("link", { name: /^Documents/ })).toContainText("3 need attention");
   await expect(nav.getByRole("link", { name: /^Crew/ })).toContainText("9");
   const maintenance = nav.getByRole("link", { name: /^Maintenance/ });
-  await expect(maintenance).toContainText("18");
+  await expect(maintenance).toContainText("19");
   await expect(maintenance).toHaveAttribute("title", /Equipment and servicing/);
   await maintenance.click();
   await expect(page).toHaveURL(/\/boats\/1\/parts$/);
   await expect(page.locator("[data-maintenance-workspace]:visible").getByRole("heading", { name: "Maintenance", exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb", exact: true }).locator('[aria-current="page"]')).toHaveText("Maintenance");
-  await expect(page.locator(".record-row:visible")).toHaveCount(18);
+  await expect(page.locator(".record-row:visible")).toHaveCount(19);
   await expect(nav.locator('[aria-current="page"]')).toContainText("Maintenance");
   const inventory = nav.getByRole("link", { name: /^Inventory/ });
   await expect(inventory).toContainText("26");

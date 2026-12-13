@@ -43,6 +43,21 @@ export const sampleVesselParticulars = {
 export function getVesselOperation(boat: number) {
   return boat === 6 ? "In dry dock" : boat % 2 === 0 ? "On a job" : "Available";
 }
+// Fleet rows that mirror a console engine's running-hour summary. The four original
+// engines occupy the positional seed rows `${boat}-p0..p3`; Aux Generator #3 was added
+// later and keeps its own id so it can never collide with the Z-drive rows that follow
+// the original engine rows in the seed list.
+const METER_ENGINES = ["ME-PORT", "ME-STBD", "AUX-1", "AUX-2"];
+export function engineForMeterRow(id: string): string | null {
+  if (/^[1-9]-gen3$/.test(id)) return "AUX-3";
+  const match = /^([1-9])-p([0-3])$/.exec(id);
+  return match ? METER_ENGINES[Number(match[2])] : null;
+}
+export function meterRowIdForEngine(boat: number, engineId: string): string | null {
+  if (engineId === "AUX-3") return `${boat}-gen3`;
+  const index = METER_ENGINES.indexOf(engineId);
+  return index < 0 ? null : `${boat}-p${index}`;
+}
 export const today = new Date("2026-12-07T12:00:00");
 export function status(r: RecordItem): "red" | "amber" | "green" {
   if(r.issues?.length) return "amber";
@@ -62,7 +77,7 @@ export function label(r: RecordItem) {
   if (r.quantity !== undefined)
     return r.quantity < (r.threshold || 0) ? "Low stock" : "Enough";
   if (r.hours !== undefined) return `${(r.next || 0) - r.hours} h left`;
-  return "All documents valid";
+  return r.section === "documents" ? "All documents valid" : "No running hours recorded";
 }
 const names = [
   "Fire extinguisher service certificate",
@@ -232,6 +247,17 @@ export function seed(): RecordItem[] {
         history: ["10 Oct · Oil change + fuel filters", "15 Jun · Oil change"],
       }),
     );
+    // Aux Generator #3: appended with its own id (not a positional `-p` row) so the
+    // console's meter sync can never collide with the Z-drive rows that follow the
+    // original four engine rows. Hours stay unset until the console logs a reading.
+    result.push({
+      id: `${boat}-gen3`,
+      boat,
+      section: "parts",
+      name: "Generator 3",
+      detail: "Equipment service schedule",
+      history: [],
+    });
   }
   return result;
 }

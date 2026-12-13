@@ -7,7 +7,7 @@ test("coherent sample data and warning boundaries", () => {
     ["documents", 14],
     ["crew", 9],
     ["consumables", 26],
-    ["parts", 18],
+    ["parts", 19],
   ] as const)
     expect(
       records.filter((r) => r.boat === 1 && r.section === section),
@@ -25,7 +25,7 @@ test("nine-vessel fleet extends saved data without overwriting or duplicating re
   expect(extended[0]).toBe(saved[0]);
   expect(extended[0].days).toBe(1200);
   for (const boat of [5, 8, 9]) {
-    expect(extended.filter((r) => r.boat === boat)).toHaveLength(67);
+    expect(extended.filter((r) => r.boat === boat)).toHaveLength(68);
   }
   expect(extendSavedFleet(extended)).toBe(extended);
   expect(extended.every((r) => !r.name.includes("undefined"))).toBe(true);

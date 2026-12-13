@@ -30,10 +30,11 @@ export const ENGINE_TABS: EngineTab[] = [
   { id: 'ME-STBD', label: 'M/E STBD', className: 'main' },
   { id: 'AUX-1', label: 'GEN 1', className: 'auxiliary' },
   { id: 'AUX-2', label: 'GEN 2', className: 'auxiliary' },
+  { id: 'AUX-3', label: 'GEN 3', className: 'auxiliary' },
   { id: 'VESSEL-FLUIDS', label: 'VESSEL FLUIDS', className: 'vessel' },
 ]
 
-// The four machinery units the PMS Console can select (the vessel-level fluids tab
+// The five machinery units the PMS Console can select (the vessel-level fluids tab
 // is not tied to an engine and has no odometer, so it is excluded).
 export const MACHINERY_TABS = ENGINE_TABS.filter(
   (tab): tab is { id: EngineId; label: string; className: 'main' | 'auxiliary' } => tab.id !== 'VESSEL-FLUIDS',
@@ -109,7 +110,9 @@ interface LogSeed {
 // the times, so typing a cut-off time on an Operated row never flips its chip. Non-operated rows
 // carry NO times (null / null → "—" cells, TOTAL 0.0): the time inputs are disabled for standby
 // and no-operation, so the seeds stay blank like the form enforces at runtime. GEN 2 seeds
-// standby; an operated row is created by selecting Operated on the form.
+// standby; an operated row is created by selecting Operated on the form. GEN 3 has never been
+// logged, so it seeds fully blank (all zeros) — the console counterpart of the PMS "Not logged"
+// state, never an invented sample reading.
 // R.O.B. figures reflect the Service Tank (Day Tank) feeding each engine — the Daily Engine
 // Monitoring form tracks day-tank levels, not master/bunker storage (that lives in the
 // masterRobByVessel ledger below).
@@ -118,6 +121,7 @@ const engineLogSeeds: LogSeed[] = [
   { engineId: 'ME-STBD', engineClass: 'main', label: 'M/E STBD', status: 'no-operation', timeStart: null, timeStop: null, rpm: 0, oilPressure: 4.1, waterTemp: 84, fuelRobStart: 850, fuelRobStop: 850, lubeOilAdded: 0, fwCoolantAdded: 0, meterPrevious: 14462.5, meterCurrent: 14462.5, lastDrydockMeter: 14200 },
   { engineId: 'AUX-1', engineClass: 'auxiliary', label: 'GEN 1', status: 'no-operation', timeStart: null, timeStop: null, rpm: 0, oilPressure: 3.8, waterTemp: 74, fuelRobStart: 450, fuelRobStop: 450, lubeOilAdded: 0, fwCoolantAdded: 0, meterPrevious: 6420.0, meterCurrent: 6420.0, lastDrydockMeter: 6000 },
   { engineId: 'AUX-2', engineClass: 'auxiliary', label: 'GEN 2', status: 'standby', timeStart: null, timeStop: null, rpm: 0, oilPressure: 0, waterTemp: 26, fuelRobStart: 450, fuelRobStop: 450, lubeOilAdded: 0, fwCoolantAdded: 0, meterPrevious: 5110.3, meterCurrent: 5110.3, lastDrydockMeter: 5000 },
+  { engineId: 'AUX-3', engineClass: 'auxiliary', label: 'GEN 3', status: 'no-operation', timeStart: null, timeStop: null, rpm: 0, oilPressure: 0, waterTemp: 0, fuelRobStart: 0, fuelRobStop: 0, lubeOilAdded: 0, fwCoolantAdded: 0, meterPrevious: 0, meterCurrent: 0, lastDrydockMeter: 0 },
 ]
 
 // Master (vessel-wide) fluid inventory at the start of the watch — the physical report's
@@ -240,9 +244,10 @@ function buildChecklist(vessel: Vessel, engineId: EngineId, interval: PMSInterva
 }
 
 // One checklist set per ENGINE (not per vessel): each machinery unit ages on its own
-// odometer, so its 250H routine unlocking must not unlock its neighbour's.
+// odometer, so its 250H routine unlocking must not unlock its neighbour's. Driven by
+// MACHINERY_TABS so a newly added generator gets its full routine set automatically.
 export function createInitialPmsChecklists(vessel: Vessel): PMSChecklist[] {
-  const engines: EngineId[] = ['ME-PORT', 'ME-STBD', 'AUX-1', 'AUX-2']
+  const engines: EngineId[] = MACHINERY_TABS.map((tab) => tab.id)
   return engines.flatMap((engineId) => {
     const templates = engineId.startsWith('ME') ? mainEngineTasks : auxiliaryTasks
     return PMS_INTERVALS.map((interval) => buildChecklist(vessel, engineId, interval, templates[interval]))

@@ -1,4 +1,4 @@
-export type EngineId = 'ME-PORT' | 'ME-STBD' | 'AUX-1' | 'AUX-2'
+export type EngineId = 'ME-PORT' | 'ME-STBD' | 'AUX-1' | 'AUX-2' | 'AUX-3'
 
 export type EngineClass = 'main' | 'auxiliary'
 

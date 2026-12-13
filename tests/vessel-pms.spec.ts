@@ -12,6 +12,9 @@ test("vessel PMS persists meters, recalculates due status, and signs off recurri
   await pms.getByRole("link", { name: "Daily Engine Log" }).click();
   await expect(page).toHaveURL(/\/chief-engineer\/monitoring\?vessel=sedar-1$/);
   await expect(page.getByRole("heading", { name: "Daily Engine Monitoring" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /GEN [123]/ })).toHaveCount(3);
+  await page.getByRole("tab", { name: /GEN 3/ }).click();
+  await expect(page.getByRole("tab", { name: /GEN 3/ })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("All engineering changes saved")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Alerts/ })).toHaveCount(0);
   await expect(page.locator(".engineer-workspace")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
