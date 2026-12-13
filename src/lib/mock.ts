@@ -15,6 +15,17 @@ export type RecordItem = {
   attachments?: string[];
   renewal?: boolean;
   ordered?: boolean;
+  pms?: {
+    kind: "meter" | "planned" | "corrective";
+    system?: string;
+    equipment?: string;
+    intervalHours?: number;
+    intervalDays?: number;
+    dueDate?: string;
+    assignedTo?: string;
+    completed?: { by: string; date: string; hours?: number; notes: string; task: string }[];
+    updatedAt?: string;
+  };
 };
 export const boats = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 // Shared demo particulars already shown on the vessel pages; not verified fleet data.

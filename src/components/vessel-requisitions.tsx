@@ -1,0 +1,113 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { advanceRequisition, createRequisition, loadRequisitions, type Requisition, type RequisitionData, type RequisitionItem, type RequisitionLine } from "@/app/requisition-actions";
+import { loadFleet } from "@/app/fleet-actions";
+import { useAccess } from "./access-provider";
+import { mayEdit } from "@/lib/permissions";
+import { ShellIcon } from "./shell-icon";
+import styles from "./vessel-requisitions.module.css";
+
+type Kind = "SJR" | "SR";
+const categories = ["Lube Oil & Fluids", "Engine Spares", "Deck & Mooring Gear", "Safety & PPE"];
+const systems = ["Main Engines", "Twin Z-Drive", "Towing Winch & Hydraulics", "Safety & Pumps", "Electrical", "Hull & Drydock"];
+const currency = (value: number) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 2 }).format(value);
+const today = () => new Date().toLocaleDateString("en-CA");
+const blankItem = (): RequisitionItem => ({ sku: "", name: "", quantity: 1, unit: "pcs", unitCost: 0, current: 0, minimum: 0 });
+const blankLine = (): RequisitionLine => ({ description: "", hours: 1, cost: 0 });
+const number = (row: Requisition) => `${row.kind}-${new Date(row.created_at).getFullYear()}-${String(row.id).padStart(3, "0")}`;
+
+export function VesselRequisitions({ boat }: { boat: number }) {
+  const created = useSearchParams().get("created");
+  const access = useAccess();
+  const [kind, setKind] = useState<Kind>("SJR");
+  const [rows, setRows] = useState<Requisition[]>([]);
+  const [stock, setStock] = useState<RequisitionItem[]>([]);
+  const [pms, setPms] = useState<{ id: string; name: string }[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [selected, setSelected] = useState<Requisition | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [items, setItems] = useState<RequisitionItem[]>([blankItem()]);
+  const [scope, setScope] = useState<RequisitionLine[]>([blankLine()]);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("All");
+  const canEdit = (type: Kind) => access.id !== "local-demo" && mayEdit(access, type === "SJR" ? "vessel-maintenance" : "vessel-inventory");
+  useEffect(() => {
+    let active = true;
+    Promise.all([loadRequisitions(boat), loadFleet()]).then(([requisitions, fleet]) => {
+      if (!active) return;
+      setRows(requisitions);
+      setStock(fleet.filter((row) => row.data.boat === boat && row.data.section === "consumables" && row.data.quantity !== undefined)
+        .map((row) => ({ stockRecordId: row.id, sku: row.id, name: row.data.name, current: row.data.quantity ?? 0, minimum: row.data.threshold ?? 0, quantity: Math.max(1, (row.data.threshold ?? 0) - (row.data.quantity ?? 0)), unit: row.data.detail || "pcs", unitCost: 0 })));
+      setPms(fleet.filter((row) => row.data.boat === boat && row.data.section === "parts").map((row) => ({ id: row.id, name: row.data.name })));
+    }).catch(() => { if (active) setError("Unable to load requisitions. Reload to try again."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [boat]);
+  const current = rows.filter((row) => row.kind === kind);
+  const visible = current.filter((row) => (filter === "All" || row.status === filter) &&
+    `${number(row)} ${row.data.title} ${row.data.category ?? row.data.system}`.toLowerCase().includes(search.toLowerCase()));
+  const total = (data: RequisitionData, type: Kind) => type === "SJR"
+    ? (data.scope ?? []).reduce((sum, line) => sum + line.cost, 0)
+    : (data.items ?? []).reduce((sum, item) => sum + item.quantity * item.unitCost, 0);
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!canEdit(kind) || busy) return;
+    const form = new FormData(event.currentTarget);
+    const data: RequisitionData = {
+      title: String(form.get("title") ?? "").trim(),
+      targetDate: String(form.get("date") ?? ""),
+      ...(kind === "SJR" ? {
+        system: String(form.get("system")), serviceType: String(form.get("serviceType")),
+        priority: String(form.get("priority")), vendor: String(form.get("vendor")),
+        justification: String(form.get("justification")), pmsReference: String(form.get("pmsReference")),
+        scope,
+      } : {
+        category: String(form.get("category")), priority: String(form.get("priority")),
+        deliveryPort: String(form.get("port")), items,
+      }),
+    };
+    setBusy(true); setError("");
+    try { setRows(await createRequisition(boat, kind, data)); setCreating(false); setNotice(`${kind} submitted for approval.`); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to submit requisition."); }
+    finally { setBusy(false); }
+  };
+  const advance = async (row: Requisition) => {
+    setBusy(true); setError(""); setNotice("");
+    const next = row.status === "Draft" ? "Pending Approval" : row.status === "Pending Approval" ? "Approved" : "Completed";
+    try {
+      const fresh = await advanceRequisition(boat, row.id, next);
+      setRows(fresh);
+      setSelected(fresh.find((item) => item.id === row.id) ?? null);
+      setNotice(next === "Completed" && row.kind === "SR" ? "Received onboard — inventory quantities have been updated." : `Requisition ${next.toLowerCase()}.`);
+      if (next === "Completed" && row.kind === "SR") {
+        try {
+          const fleet = await loadFleet();
+          setStock(fleet.filter((item) => item.data.boat === boat && item.data.section === "consumables" && item.data.quantity !== undefined)
+            .map((item) => ({ stockRecordId: item.id, sku: item.id, name: item.data.name, current: item.data.quantity ?? 0, minimum: item.data.threshold ?? 0, quantity: Math.max(1, (item.data.threshold ?? 0) - (item.data.quantity ?? 0)), unit: item.data.detail || "pcs", unitCost: 0 })));
+        } catch { setNotice("Received onboard and inventory updated. Reload to refresh stock suggestions."); }
+      }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to update requisition."); }
+    finally { setBusy(false); }
+  };
+  const updateItem = (index: number, change: Partial<RequisitionItem>) => setItems((previous) => previous.map((item, i) => i === index ? { ...item, ...change } : item));
+  const updateLine = (index: number, change: Partial<RequisitionLine>) => setScope((previous) => previous.map((line, i) => i === index ? { ...line, ...change } : line));
+  return <section className={styles.module} aria-label="Vessel requisitions">
+    <div className={styles.heading}><div><p className={styles.eyebrow}>FLEET OPERATIONS · VESSEL REQUISITIONS</p><h2>Requisitions</h2><p>Contractor jobs and materials for M/TUG Sedar {boat}</p></div></div>
+    {error && <p className={styles.error} role="alert">{error}</p>}
+    {(notice || created) && <p className={styles.notice} role="status">{notice || (created === "draft" ? "Requisition saved as draft." : "Requisition submitted for approval.")}</p>}
+    {loading && <p role="status">Loading requisitions…</p>}
+    <div className={styles.segment} role="group" aria-label="Requisition type"><button aria-pressed={kind === "SJR"} onClick={() => { setKind("SJR"); setFilter("All"); setSearch(""); }}>Ship Job Requisitions (SJR)</button><button aria-pressed={kind === "SR"} onClick={() => { setKind("SR"); setFilter("All"); setSearch(""); }}>Ship Requisitions (SR)</button></div>
+    <div className={styles.kpis}>{[["Total Requisitions", current.length, "fleet", "lead"], ["Pending Approval", current.filter((row) => row.status === "Pending Approval").length, "attention", "warning"], ["Approved / In Progress", current.filter((row) => row.status === "Approved").length, "activity", "active"], ["Completed / Received", current.filter((row) => row.status === "Completed").length, "check", "clear"]].map(([label, value, icon, tone]) => <div className={styles.kpi} data-tone={tone} key={label}><span>{label}</span><strong>{value}</strong><ShellIcon name={String(icon)} /></div>)}</div>
+    <div className={styles.toolbar}><label><span className="sr-only">Search requisitions</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Search ${kind} number or title…`} /></label><label><span className="sr-only">Filter requisition status</span><select value={filter} onChange={(event) => setFilter(event.target.value)}>{["All", "Draft", "Pending Approval", "Approved", "Completed"].map((value) => <option key={value}>{value}</option>)}</select></label>{canEdit(kind) && <Link className={styles.primary} href={`/boats/${boat}/requisitions/new?type=${kind}`}>+ New {kind === "SJR" ? "Job" : "Material"} Requisition</Link>}</div>
+    {!canEdit(kind) && <p className={styles.help}>View-only: creating and advancing requisitions requires {kind === "SJR" ? "maintenance" : "inventory"} edit permission.</p>}
+    <div className={styles.tableWrap}><table><thead><tr><th>{kind} Number</th><th>{kind === "SJR" ? "Job Title & System" : "Requisition Summary & Category"}</th><th>{kind === "SJR" ? "Service Type" : "Items Count"}</th><th>Requested By</th><th>{kind === "SJR" ? "Target Date" : "Required Date"}</th><th>{kind === "SJR" ? "Est. Cost" : "Est. Total"}</th><th>Status</th><th>Actions</th></tr></thead><tbody>{visible.map((row) => <tr key={row.id}><td><strong>{number(row)}</strong></td><td><strong>{row.data.title}</strong><small>{row.data.system ?? row.data.category}</small></td><td>{kind === "SJR" ? row.data.serviceType : row.data.items?.length}</td><td>{row.requested_by}</td><td>{row.data.targetDate}</td><td>{currency(total(row.data, kind))}</td><td><span className={styles.badge} data-status={row.status}>{row.status}</span></td><td><button className={styles.secondary} onClick={() => setSelected(row)}>View Details →</button></td></tr>)}</tbody></table>{!visible.length && <p className={styles.empty}>{loading ? "Loading…" : "No requisitions match this view. Create one to begin."}</p>}</div>
+    {creating && <div className={styles.backdrop} onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setCreating(false); }}><div className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="new-requisition-title"><div className={styles.modalHeading}><div><p className={styles.eyebrow}>{kind === "SJR" ? "CONTRACTOR SERVICES" : "MATERIALS & SPARES"}</p><h2 id="new-requisition-title">New {kind === "SJR" ? "Job" : "Material"} Requisition</h2></div><button className={styles.secondary} disabled={busy} onClick={() => setCreating(false)} aria-label="Close">×</button></div>{error && <p role="alert" className={styles.error}>{error}</p>}<form onSubmit={submit}><div className={styles.fields}><label>{kind === "SJR" ? "Job Title" : "Requisition Title"}<input name="title" required maxLength={250} /></label><label>{kind === "SJR" ? "Target Completion Date" : "Required Date"}<input name="date" type="date" min={today()} required /></label>{kind === "SJR" ? <><label>Target Vessel System<select name="system">{systems.map((value) => <option key={value}>{value}</option>)}</select></label><label>Service Type<select name="serviceType">{["External Repair", "Drydock Service", "Calibration", "Technical Inspection"].map((value) => <option key={value}>{value}</option>)}</select></label><label>Priority<select name="priority">{["Routine", "Urgent", "Drydock"].map((value) => <option key={value}>{value}</option>)}</select></label><label>Suggested Contractor / Vendor<input name="vendor" required /></label><label>PMS Defect / Work Order Reference<select name="pmsReference"><option value="">No linked work order</option>{pms.map((row) => <option value={row.id} key={row.id}>{row.name}</option>)}</select></label></> : <><label>Category<select name="category">{categories.map((value) => <option key={value}>{value}</option>)}</select></label><label>Urgency<select name="priority"><option>Routine</option><option>Urgent</option></select></label><label>Delivery Port<input name="port" defaultValue="Batangas Port" required /></label></>}</div>{kind === "SJR" ? <><h3>Scope of Work</h3>{scope.map((line, i) => <div className={styles.line} key={i}><input aria-label={`Work description ${i + 1}`} placeholder="Work description" value={line.description} required onChange={(event) => updateLine(i, { description: event.target.value })} /><input aria-label={`Estimated hours ${i + 1}`} type="number" min="0" step=".5" value={line.hours} onChange={(event) => updateLine(i, { hours: Number(event.target.value) })} /><input aria-label={`Estimated cost ${i + 1}`} type="number" min="0" step=".01" value={line.cost} onChange={(event) => updateLine(i, { cost: Number(event.target.value) })} /><button type="button" className={styles.secondary} aria-label={`Remove line ${i + 1}`} disabled={scope.length === 1} onClick={() => setScope(scope.filter((_, n) => n !== i))}>×</button></div>)}<button type="button" className={styles.secondary} onClick={() => setScope([...scope, blankLine()])}>+ Add Scope Line</button><label>Justification / Defect Reference<textarea name="justification" rows={3} required /></label><p className={styles.total}>Estimated Cost: {currency(scope.reduce((sum, line) => sum + line.cost, 0))}</p></> : <><div className={styles.builderHeading}><h3>Requested Items</h3><button type="button" className={styles.secondary} onClick={() => setItems(stock.filter((item) => item.current < item.minimum).map((item) => ({ ...item, quantity: Math.max(1, item.minimum - item.current) })))}>Quick-Fill Low Stock Items</button></div>{items.map((item, i) => <div className={styles.itemLine} key={i}><label>SKU<input aria-label={`SKU ${i + 1}`} value={item.sku} required onChange={(event) => { const found = stock.find((entry) => entry.sku === event.target.value); updateItem(i, found ? { ...found, unitCost: item.unitCost } : { sku: event.target.value, stockRecordId: undefined }); }} /></label><label>Item Name<input value={item.name} required onChange={(event) => updateItem(i, { name: event.target.value })} /></label><label>Onboard / Min<span>{item.current} / {item.minimum}</span></label><label>Qty<input type="number" min="1" value={item.quantity} onChange={(event) => updateItem(i, { quantity: Number(event.target.value) })} /></label><label>Unit<input value={item.unit} onChange={(event) => updateItem(i, { unit: event.target.value })} /></label><label>Unit Cost<input type="number" min="0" step=".01" value={item.unitCost} onChange={(event) => updateItem(i, { unitCost: Number(event.target.value) })} /></label><button type="button" className={styles.secondary} aria-label={`Remove item ${i + 1}`} disabled={items.length === 1} onClick={() => setItems(items.filter((_, n) => n !== i))}>×</button></div>)}<button type="button" className={styles.secondary} onClick={() => setItems([...items, blankItem()])}>+ Add Item</button><p className={styles.total}>Estimated Total: {currency(items.reduce((sum, item) => sum + item.quantity * item.unitCost, 0))}</p></>}<div className={styles.modalActions}><button type="button" className={styles.secondary} disabled={busy} onClick={() => setCreating(false)}>Cancel</button><button type="submit" className={styles.primary} disabled={busy}>{busy ? "Submitting…" : "Submit for Approval"}</button></div></form></div></div>}
+    {selected && <div className={styles.backdrop} onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setSelected(null); }}><div className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="requisition-detail-title"><div className={styles.modalHeading}><div><p className={styles.eyebrow}>{number(selected)}</p><h2 id="requisition-detail-title">{selected.data.title}</h2></div><button className={styles.secondary} disabled={busy} onClick={() => setSelected(null)} aria-label="Close">×</button></div>{error && <p role="alert" className={styles.error}>{error}</p>}<span className={styles.badge} data-status={selected.status}>{selected.status}</span><dl className={styles.facts}><div><dt>Requested By</dt><dd>{selected.requested_by}</dd></div><div><dt>Target Date</dt><dd>{selected.data.targetDate}</dd></div><div><dt>{selected.kind === "SJR" ? "System / Vendor" : "Category / Port"}</dt><dd>{selected.kind === "SJR" ? `${selected.data.system} · ${selected.data.vendor}` : `${selected.data.category} · ${selected.data.deliveryPort}`}</dd></div><div><dt>Estimated Total</dt><dd>{currency(total(selected.data, selected.kind))}</dd></div></dl><h3>{selected.kind === "SJR" ? "Scope of Work" : "Requested Items"}</h3><ul className={styles.detailLines}>{selected.kind === "SJR" ? selected.data.scope?.map((line, i) => <li key={i}>{line.description} · {line.hours} hrs <strong>{currency(line.cost)}</strong></li>) : selected.data.items?.map((item, i) => <li key={i}>{item.name} · {item.sku} · {item.quantity} {item.unit} × {currency(item.unitCost)} <strong>{currency(item.quantity * item.unitCost)}</strong></li>)}</ul>{selected.kind === "SJR" && <p className={styles.help}>Justification: {selected.data.justification} {selected.data.pmsReference && `· PMS: ${selected.data.pmsReference}`}</p>}<h3>Approval Timeline</h3><ol className={styles.timeline}><li>Submitted · {new Date(selected.created_at).toLocaleString()} · {selected.requested_by}</li><li>Superintendent / Purchasing Review · {selected.approved_at ? `${new Date(selected.approved_at).toLocaleString()} · ${selected.approved_by}` : "Pending"}</li><li>Approved · {selected.approved_at ? "Complete" : "Pending"}</li><li>{selected.kind === "SJR" ? "Completed" : "Received onboard"} · {selected.completed_at ? `${new Date(selected.completed_at).toLocaleString()} · ${selected.completed_by}` : "Pending"}</li></ol>{selected.status !== "Completed" && <div className={styles.modalActions}><button className={styles.primary} disabled={!canEdit(selected.kind) || busy} onClick={() => void advance(selected)}>{busy ? "Saving…" : selected.status === "Pending Approval" ? "Approve Requisition" : selected.kind === "SJR" ? "Mark Work Completed" : "Confirm Received Onboard"}</button></div>}</div></div>}
+  </section>;
+}

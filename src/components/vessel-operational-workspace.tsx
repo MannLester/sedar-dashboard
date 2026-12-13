@@ -6,10 +6,12 @@ import Link from "next/link";
 import { useAccess } from "./access-provider";
 import { mayAccess, mayEdit } from "@/lib/permissions";
 import { ShellIcon } from "./shell-icon";
+import { VesselPms } from "./vessel-pms";
+import { VesselRequisitions } from "./vessel-requisitions";
 import { getVesselOperation, sampleVesselParticulars, status, type RecordItem } from "@/lib/mock";
 import styles from "./vessel-operational-workspace.module.css";
 
-type Section = "" | "documents" | "crew" | "parts" | "consumables";
+type Section = "" | "documents" | "crew" | "parts" | "consumables" | "requisitions";
 type DemoRow = { name: string; detail: string; category: string; date: string; due: string; state: string; quantity?: number; minimum?: number };
 const sections: { id: Section; label: string; icon: string }[] = [
   { id: "", label: "Overview", icon: "overview" },
@@ -17,6 +19,7 @@ const sections: { id: Section; label: string; icon: string }[] = [
   { id: "crew", label: "Crew", icon: "crew" },
   { id: "parts", label: "Maintenance", icon: "maintenance" },
   { id: "consumables", label: "Inventory", icon: "inventory" },
+  { id: "requisitions", label: "Requisitions", icon: "documents" },
 ];
 const examples: Record<Exclude<Section, "">, DemoRow[]> = {
   documents: [
@@ -44,6 +47,7 @@ const examples: Record<Exclude<Section, "">, DemoRow[]> = {
     { name: "Towline Shackle", detail: "DECK-208", category: "Deck & Mooring Gear", date: "pcs", due: "", state: "In Stock", quantity: 6, minimum: 2 },
     { name: "Life Jacket", detail: "SAFE-012", category: "Safety & PPE", date: "pcs", due: "", state: "Low Stock", quantity: 5, minimum: 6 },
   ],
+  requisitions: [],
 };
 
 function tone(state: string) {
@@ -65,7 +69,7 @@ export function VesselOperationalWorkspace({ boat, section, records }: { boat: n
   const operation = getVesselOperation(boat);
   const recordCount = (key: Section) => records.filter((record) => record.boat === boat && record.section === key).length;
   const issueCount = (key: Section) => records.filter((record) => record.boat === boat && record.section === key && status(record) !== "green").length;
-  const categories = sections.slice(1).filter((item) => mayAccess(access, `/boats/${boat}/${item.id}`));
+  const categories = sections.slice(1).filter((item) => item.id !== "requisitions" && mayAccess(access, `/boats/${boat}/${item.id}`));
   const attentionCount = categories.reduce((total, item) => total + issueCount(item.id), 0);
   const priority = categories.find((item) => issueCount(item.id));
   const current = active ? rows[active] : [];
@@ -123,12 +127,12 @@ export function VesselOperationalWorkspace({ boat, section, records }: { boat: n
     <nav className={styles.tabs} aria-label="Vessel sections">
       {sections.filter((item) => mayAccess(access, `/boats/${boat}${item.id ? `/${item.id}` : ""}`)).map((item) =>
         <Link key={item.id} href={`/boats/${boat}${item.id ? `/${item.id}` : ""}`} aria-current={active === item.id ? "page" : undefined}>
-          <ShellIcon name={item.icon} />{item.label}{item.id && <span className={styles.tabCount}>{recordCount(item.id)}</span>}
-          {item.id && issueCount(item.id) > 0 && <span className={styles.warningDot} aria-label={`${issueCount(item.id)} items need attention`} />}
+          <ShellIcon name={item.icon} />{item.label}{item.id && item.id !== "requisitions" && <span className={styles.tabCount}>{recordCount(item.id)}</span>}
+          {item.id && item.id !== "requisitions" && issueCount(item.id) > 0 && <span className={styles.warningDot} aria-label={`${issueCount(item.id)} items need attention`} />}
         </Link>)}
     </nav>
     {notice && <div role="status" className={styles.notice}>{notice}<button onClick={() => setNotice("")} aria-label="Dismiss notice">×</button></div>}
-    {!active ? <>
+    {String(active) === "requisitions" ? <VesselRequisitions boat={boat} /> : String(active) === "parts" ? <VesselPms boat={boat} /> : !active ? <>
       <section className={styles.card}>
         <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>OPERATIONAL READINESS</p><h2>Needs Attention</h2><p>{attentionCount} fleet records need review for this vessel</p></div><strong className={styles.attentionNumber}>{attentionCount}</strong></div>
         <div className={styles.categoryGrid}>{categories.map((item) => <Link href={`/boats/${boat}/${item.id}`} key={item.id} className={styles.category}>

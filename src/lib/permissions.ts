@@ -7,7 +7,7 @@ export const permissionGroups = [
   {name:"Chief Engineer",tabs:[["engineer","Console"],["engineer-log","Daily Engine Log"],["engineer-pms","PMS Console"],["engineer-history","History"]]},
   { name: "Vessel tabs · all boats", tabs: [
     ["vessel-overview", "Overview"], ["vessel-documents", "Documents"],
-    ["vessel-crew", "Crew"], ["vessel-inventory", "Inventory"], ["vessel-maintenance", "Maintenance"],
+    ["vessel-crew", "Crew"], ["vessel-inventory", "Inventory"], ["vessel-maintenance", "Maintenance"], ["vessel-requisitions", "Requisitions"],
   ] },
 ] as const;
 export type TabKey = typeof permissionGroups[number]["tabs"][number][0];
@@ -30,7 +30,7 @@ export function normalizePermissions(value: unknown): Permissions {
   return result;
 }
 export function sectionKey(section: string): TabKey {
-  return ({ documents: "vessel-documents", crew: "vessel-crew", consumables: "vessel-inventory", parts: "vessel-maintenance" } as Record<string, TabKey>)[section] || "vessel-overview";
+  return ({ documents: "vessel-documents", crew: "vessel-crew", consumables: "vessel-inventory", parts: "vessel-maintenance", requisitions: "vessel-requisitions" } as Record<string, TabKey>)[section] || "vessel-overview";
 }
 export function routeKey(path: string): TabKey | null {
   if(path.startsWith("/chief-engineer")) return path.includes("history") ? "engineer-history" : path.includes("/pms") ? "engineer-pms" : path.includes("/monitoring") ? "engineer-log" : "engineer";
