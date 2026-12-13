@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { setSidebarCollapsed, useSidebarCollapsed } from "./sidebar-state";
 import { signOut } from "@/app/auth-actions";
 import { useAccess } from "./access-provider";
 import { mayAccess, mayEdit, sectionKey, vesselLanding, landing, vesselPath } from "@/lib/permissions";
@@ -121,7 +122,7 @@ export default function Dashboard({ email }: { email: string }) {
   const [ready, setReady] = useState(false);
   const [lang, setLang] = useState("en");
   const [large, setLarge] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const sidebarCollapsed = useSidebarCollapsed();
   const workspacePopoverId = useId();
   const alertsPopoverId = useId();
   const alertsTitleId = useId();
@@ -157,7 +158,6 @@ export default function Dashboard({ email }: { email: string }) {
 
         setLang(localStorage.getItem("sedar-language") || "en");
         setLarge(localStorage.getItem("sedar-large") === "true");
-        setSidebarCollapsed(localStorage.getItem("sedar-sidebar-collapsed") === "true");
         setReminders(localStorage.getItem("sedar-reminders") !== "false");
       } catch {
 
@@ -188,7 +188,6 @@ export default function Dashboard({ email }: { email: string }) {
 
         localStorage.setItem("sedar-language", lang);
         localStorage.setItem("sedar-large", String(large));
-        localStorage.setItem("sedar-sidebar-collapsed", String(sidebarCollapsed));
         localStorage.setItem("sedar-reminders", String(reminders));
         document.documentElement.lang = lang;
       } catch {
@@ -200,7 +199,7 @@ export default function Dashboard({ email }: { email: string }) {
           ),
         );
       }
-  }, [records, ready, lang, large, reminders, sidebarCollapsed]);
+  }, [records, ready, lang, large, reminders]);
   useEffect(() => {
     queueMicrotask(() => {
       setFilter("All");
@@ -597,14 +596,14 @@ export default function Dashboard({ email }: { email: string }) {
               title={msg("Expand sidebar", "Palawakin ang sidebar")}
             >
               <Image className="sidebar-expand-logo" src="/images/sedar-logo.png" alt="" width={48} height={36} />
-              <PanelLeftOpen className="sidebar-expand-icon" aria-hidden="true" size={20} strokeWidth={1.8} />
+              <PanelLeftOpen className="sidebar-expand-icon" aria-hidden="true" size={16} strokeWidth={1.75} />
             </button>
           ) : (
             <Link href={allowed("/") ? "/" : landing(access)} className="sidebar-brand-link" aria-label="SEDAR">
               <Image src="/images/sedar-logo.png" alt="" width={48} height={36} />
               <span className="sidebar-brand-wordmark">
-                <span className="sidebar-brand-title"><strong>SEDAR</strong><span className="sidebar-brand-tag">ERP</span></span>
-                <small>MARITIME OPS</small>
+                <strong className="sidebar-brand-title">SEDAR</strong>
+                <small className="sidebar-brand-subtitle">FLEET OPS</small>
               </span>
             </Link>
           )}
@@ -620,7 +619,7 @@ export default function Dashboard({ email }: { email: string }) {
               setSidebarCollapsed(true);
             }}
           >
-            <PanelLeftClose aria-hidden="true" size={19} strokeWidth={1.8} />
+            <PanelLeftClose aria-hidden="true" size={16} strokeWidth={1.75} />
           </button>
         </div>
         <nav aria-label={msg("Main navigation", "Pangunahing nabigasyon")}>
@@ -643,7 +642,6 @@ export default function Dashboard({ email }: { email: string }) {
               >
                 <span><ShellIcon name={icon} /></span>
                 <span className="sidebar-link-label">{t(name)}</span>
-                <span className="sidebar-active-dot" aria-hidden="true" />
               </Link>}
               {!vesselAccount && i === 1 && (
                 <div className="fleet-nav" aria-label={msg("Vessel shortcuts", "Mga shortcut ng bangka")}>

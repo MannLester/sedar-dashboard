@@ -59,14 +59,24 @@ test("reference sidebar collapses, keeps routes accessible, and restores focus",
   await expect(page.locator(".workspace:visible")).toHaveCSS("margin-left", "52px");
   await expand.hover();
   await expect(expand.locator(".sidebar-expand-icon")).toHaveCSS("opacity", "1");
+  await expect(expand.locator(".sidebar-expand-icon")).toHaveCSS("width", "16px");
+  await expect(expand.locator(".sidebar-expand-icon")).toHaveCSS("height", "16px");
+  await expect(expand.locator(".sidebar-expand-icon")).toHaveAttribute("stroke-width", "1.75");
   await expect(expand.locator(".sidebar-expand-logo")).toHaveCSS("opacity", "0");
   await expect(sidebar.locator(".sidebar-footer-avatar")).toBeVisible();
   await expect(sidebar.locator(".sidebar-signout-form button")).toHaveAttribute("title", "Sign out");
   await sidebar.getByRole("link", { name: "Reports", exact: true }).click();
   await expect(page).toHaveURL(/\/reports$/);
+  await expect(sidebar).toHaveCSS("width", "52px");
+  await page.reload();
+  await expect(sidebar).toHaveCSS("width", "52px");
   await expect(sidebar.getByRole("link", { name: "Reports", exact: true })).toHaveAttribute("aria-current", "page");
   await expand.click();
-  await expect(page.getByRole("button", { name: "Collapse sidebar", exact: true })).toBeFocused();
+  const collapse = page.getByRole("button", { name: "Collapse sidebar", exact: true });
+  await expect(collapse).toBeFocused();
+  await expect(collapse.locator("svg")).toHaveCSS("width", "16px");
+  await expect(collapse.locator("svg")).toHaveCSS("height", "16px");
+  await expect(collapse.locator("svg")).toHaveAttribute("stroke-width", "1.75");
   await expect(sidebar).toHaveCSS("width", "250px");
   await expect(page.locator(".workspace:visible")).toHaveCSS("margin-left", "250px");
   await page.reload();
@@ -75,11 +85,12 @@ test("reference sidebar collapses, keeps routes accessible, and restores focus",
 
 test("sidebar footer opens the existing ERP workspace options", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".sidebar-brand-wordmark")).toContainText("MARITIME OPS");
-  await expect(page.locator(".sidebar-brand-tag")).toHaveText("ERP");
+  await expect(page.locator(".sidebar-brand-wordmark")).toContainText("FLEET OPS");
+  await expect(page.locator(".sidebar-brand-tag")).toHaveCount(0);
   const active = page.locator('.sidebar nav > div > a[aria-current="page"]');
   await expect(active).toHaveCSS("box-shadow", "none");
-  await expect(active.locator(".sidebar-active-dot")).toBeVisible();
+  await expect(active.locator(".sidebar-active-dot")).toHaveCount(0);
+  await expect(active).toHaveCSS("color", "rgb(245, 158, 11)");
   await expect(active.locator("svg")).toHaveCSS("color", "rgb(245, 158, 11)");
   await expect(page.locator(".sidebar-signout-form button")).toHaveAttribute("aria-label", "Sign out");
   await page.getByRole("button", { name: "Workspace options", exact: true }).click();
