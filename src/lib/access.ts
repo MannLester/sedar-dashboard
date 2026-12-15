@@ -5,11 +5,11 @@ import { defaultPermissions, normalizePermissions, type Access } from "./permiss
 export async function getAccess(): Promise<Access | null> {
   const session = await getSession();
   if (!session || !/^[0-9a-f-]{36}$/i.test(session.id)) return null;
-  const query = new URLSearchParams({ id: `eq.${session.id}`, select: "id,email,role,permissions,assigned_vessel", limit: "1" });
+  const query = new URLSearchParams({ id: `eq.${session.id}`, select: "id,email,role,permissions,assigned_vessel,inventory_profile", limit: "1" });
   const response = await accountsRequest(`?${query}`);
   if (!response.ok) throw new Error("Unable to load account permissions");
   const [account] = await response.json();
   if (!account) return null;
   const developer = account.role === "developer";
-  return { id: account.id, email: account.email, developer, assignedVessel: account.assigned_vessel === "sedar-1" ? "sedar-1" : null, permissions: developer ? defaultPermissions(true) : normalizePermissions(account.permissions) };
+  return { id: account.id, email: account.email, developer, inventoryProfile: account.inventory_profile === "inventory-manager" ? "inventory-manager" : undefined, assignedVessel: account.assigned_vessel === "sedar-1" ? "sedar-1" : null, permissions: developer ? defaultPermissions(true) : normalizePermissions(account.permissions) };
 }

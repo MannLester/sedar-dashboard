@@ -21,7 +21,7 @@ export function defaultPermissions(edit = false): Permissions {
     [key, { allowAccess: true, allowEdits: edit }],
   ))) as Permissions;
 }
-export type Access = { id: string; email: string; developer: boolean; permissions: Permissions; assignedVessel?: AssignedVessel };
+export type Access = { inventoryProfile?: "inventory-manager"; id: string; email: string; developer: boolean; permissions: Permissions; assignedVessel?: AssignedVessel };
 export function vesselPath(access: Access, boat: number, section = "") {
   const base = access.assignedVessel === "sedar-1" && boat === 1 ? "/boats/sedar-1" : `/boats/${boat}`;
   const mapped = access.assignedVessel === "sedar-1" && boat === 1
@@ -65,11 +65,17 @@ export function mayAccess(access: Access, path: string) {
   if (access.assignedVessel) return path === `/boats/${access.assignedVessel}` || path.startsWith(`/boats/${access.assignedVessel}/`)
     ? !!(routeKey(path) && access.permissions[routeKey(path)!].allowAccess) : false;
   if (access.developer) return true;
+  if (access.inventoryProfile === "inventory-manager") {
+    const route = path.split("?")[0];
+    return (route === "/inventory" || /^\/inventory\/items\/[^/]+$/.test(route)) ? access.permissions.inventory.allowAccess : route === "/menu" && access.permissions.menu.allowAccess;
+  }
   if (path === "/dev") return false;
   const key = routeKey(path);
   return (!path.startsWith("/boats/") || access.permissions.fleet.allowAccess) && (key ? access.permissions[key].allowAccess : access.permissions.menu.allowAccess);
 }
 export function mayEdit(access: Access, key: TabKey) {
+  if (!access.developer && !access.assignedVessel && access.inventoryProfile === "inventory-manager")
+    return key === "inventory" && access.permissions.inventory.allowAccess && access.permissions.inventory.allowEdits;
   if (access.assignedVessel) {
     const scopedKey = key === "engineer-log" ? "vessel-maintenance" : key;
     return scopedKey.startsWith("vessel-") && access.permissions[scopedKey].allowAccess && access.permissions[scopedKey].allowEdits;
