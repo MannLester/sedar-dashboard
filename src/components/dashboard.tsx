@@ -18,7 +18,7 @@ import { VesselDocuments } from "@/components/vessel-documents";
 import { VesselCrew } from "@/components/vessel-crew";
 import { VesselMaintenance } from "@/components/vessel-maintenance";
 import { VesselMaintenanceConsole } from "@/components/vessel-maintenance-console";
-import { VesselInventory } from "@/components/vessel-inventory";
+import { UnifiedInventory } from "@/components/unified-inventory";
 import { loadFleet, saveFleet, type FleetRow } from "@/app/fleet-actions";
 import EngineerWorkspace from "./engineer-workspace";
 import { FleetPages } from "./fleet-pages";
@@ -722,7 +722,7 @@ export default function Dashboard({ email }: { email: string }) {
           >
             <span className="sidebar-footer-avatar" aria-hidden="true">{vesselAccount ? "S1" : email.slice(0, 2).toUpperCase()}</span>
             <span className="sidebar-footer-copy">
-              <strong>{vesselAccount ? "M/TUG Sedar 1" : access.developer ? "Developer" : "Fleet Operations"}</strong>
+              <strong>{vesselAccount ? "M/TUG Sedar 1" : access.developer ? "Developer" : access.inventoryProfile === "inventory-manager" ? "Inventory Manager" : "Fleet Operations"}</strong>
               <small>{email}</small>
             </span>
           </button>
@@ -884,7 +884,8 @@ export default function Dashboard({ email }: { email: string }) {
           ) : (
             <>
               {page === "chief-engineer" && <EngineerWorkspace />}
-              {!workspace && ["documents","crew","inventory","maintenance","reports","help"].includes(page) && <FleetPages page={page} records={visibleRecords} lang={lang} t={t} onOpen={open} />}
+              {page === "inventory" && <UnifiedInventory />}
+              {!workspace && ["documents","crew","maintenance","reports","help"].includes(page) && <FleetPages page={page} records={visibleRecords} lang={lang} t={t} onOpen={open} />}
               {!isKnown ? (
                 <div className="coming panel">
                   <span className="coming-icon">&#8250;</span>
@@ -1025,7 +1026,7 @@ export default function Dashboard({ email }: { email: string }) {
               {page === "boats" && boat > 0 && boats.includes(boat) && !workspace && !segments[3] && ["", "documents", "crew", "parts", "consumables", "requisitions"].includes(section) && (
                 <VesselOperationalWorkspace boat={boat} section={section} records={visibleRecords} />
               )}
-              {boat > 0 && boats.includes(boat) && (workspace || !["", "documents", "crew", "parts", "consumables", "requisitions"].includes(section)) && (
+              {page !== "inventory" && boat > 0 && boats.includes(boat) && (workspace || !["", "documents", "crew", "parts", "consumables", "requisitions"].includes(section)) && (
                 <>
                   {workspace ? (pmsConsole ? null : <div className="page-heading"><h1>{t(sectionLabel(section))} - Sedar {boat}</h1><Link href={`/boats/${boat}/${section}`}>Back to vessel</Link></div>) : <VesselOverview boat={boat} section={section} records={records} lang={lang} t={t} />}
                   {!section ? (
@@ -1108,22 +1109,7 @@ export default function Dashboard({ email }: { email: string }) {
                       </div>
                     </div>
                   ) : section === "consumables" ? (
-                    <VesselInventory
-                      key={`${boat}-consumables`}
-                      boat={boat}
-                      records={records}
-                      selected={current?.boat === boat && current.section === "consumables" ? current : null}
-                      lang={lang}
-                      modalOpen={Boolean(action)}
-                      t={t}
-                      onSelect={workspace ? selectWorkspaceRecord : open}
-                      onClose={closeWorkspaceRecord}
-                      onAction={(action, record) => {
-                        if (!workspace || (record.section==="parts" && engineForMeterRow(record.id))) { open(record); return; }
-                        selectWorkspaceRecord(record);
-                        start(action, record);
-                      }}
-                    />
+                    <UnifiedInventory key={boat} boat={boat} />
                   ) : section === "parts" ? (
                     pmsConsole ? (
                       <VesselMaintenanceConsole key={`${boat}-parts`} boat={boat} />

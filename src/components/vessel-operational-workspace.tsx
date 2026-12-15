@@ -1,5 +1,6 @@
 "use client";
 
+import { UnifiedInventory } from "./unified-inventory";
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -120,6 +121,7 @@ export function VesselOperationalWorkspace({ boat, section, records }: { boat: n
   ];
   const action = active === "documents" ? "+ Upload Document" : active === "crew" ? "+ Assign Crew" : active === "parts" ? "+ Create Work Order" : "+ Add Item";
 
+  if (["consumables"].includes(active)) return <UnifiedInventory key={boat} boat={boat} />;
   return <div className={styles.workspace}>
     {!active && <div className={styles.header}>
       <div>
