@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from 'react';
-import { locations, movementAmounts, movementDetails, postMovement, editStockMovement, stockCardMovement, type InventoryReview, type StockItem, type StockRowSnapshot } from '@/lib/inventory-review';
+import { locations, stockHistory, movementAmounts, movementDetails, postMovement, editStockMovement, stockCardMovement, type InventoryReview, type StockItem, type StockRowSnapshot } from '@/lib/inventory-review';
 import styles from './unified-inventory.module.css';
 
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
@@ -118,31 +118,27 @@ export function InventoryStockCard({ state, item, location, month, actor, manage
 export function InventoryStockHistory({ state, item, location }: { state: InventoryReview; item: StockItem; location: string }) {
   const [date, setDate] = useState('');
   const [user, setUser] = useState('');
-  const history = state.movements
-    .filter(row => row.item === item.id && (row.from === location || row.to === location || row.edits?.some(edit => edit.previous.from === location || edit.previous.to === location)))
-    .flatMap(row => (row.edits || []).map((edit, index) => ({ edit, after: row.edits?.[index + 1]?.previous || row, id: `${row.id}:${index}` })))
-    .sort((a, b) => b.edit.at.localeCompare(a.edit.at));
-  const users = [...new Set(history.map(({edit}) => edit.actor))].sort();
-  const fields = (row: typeof state.movements[number]): StockRowSnapshot => ({ date: row.date, details: movementDetails(row, location), ...movementAmounts(row, location), remarks: row.remarks, reference: row.reference });
+  const history = stockHistory(state,item.id,location);
+  const users = [...new Set(history.map(event => event.actor))].sort();
   const columns = [ ['date', 'Date'], ['details', 'Details'], ['incoming', 'IN'], ['outgoing', 'OUT'], ['balance', 'Balance'], ['remarks', 'Remarks'], ['reference', 'Reference'] ] as const;
-  const filtered = history.filter(({ edit }) => (!date || new Date(edit.at).toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }) === date) && (!user || edit.actor === user));
+  const filtered = history.filter(event => (!date || (event.at ? new Date(event.at).toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }) : event.date) === date) && (!user || event.actor === user));
   return <details className={`${styles.card} ${styles.editHistory}`}>
-    <summary><span>History log</span><span className={styles.historyCount}>{history.length} {history.length === 1 ? 'edit' : 'edits'}</span></summary>
-    <div className={styles.historyFilters}><label>Edited on<input aria-label="History date" type="date" value={date} onChange={event => setDate(event.target.value)} /></label><label>Edited by<select aria-label="History user" value={user} onChange={event => setUser(event.target.value)}><option value="">All users</option>{users.map(actor => <option key={actor} value={actor}>{actor}</option>)}</select></label>{date && <button type="button" onClick={() => setDate('')}>All dates</button>}{(date || user) && <button type="button" onClick={() => { setDate(''); setUser(''); }}>Clear filters</button>}</div>
-    {(date || user) && <p role="status">Showing {filtered.length} of {history.length} edits</p>}
-    {!filtered.length && <p>{user ? 'No edits match these filters.' : date ? 'No edits recorded on this date.' : 'No edits recorded yet.'}</p>}
-    {filtered.map(({edit,after,id}) => {
-      const before = edit.snapshots?.[location]?.before || fields(edit.previous);
-      const saved = edit.snapshots?.[location]?.after || fields(after);
+    <summary><span>History log</span><span className={styles.historyCount}>{history.length} {history.length === 1 ? 'event' : 'events'}</span></summary>
+    <div className={styles.historyFilters}><label>Activity date<input aria-label="History date" type="date" value={date} onChange={event => setDate(event.target.value)} /></label><label>Recorded by<select aria-label="History user" value={user} onChange={event => setUser(event.target.value)}><option value="">All users</option>{users.map(actor => <option key={actor} value={actor}>{actor}</option>)}</select></label>{date && <button type="button" onClick={() => setDate('')}>All dates</button>}{(date || user) && <button type="button" onClick={() => { setDate(''); setUser(''); }}>Clear filters</button>}</div>
+    {(date || user) && <p role="status">Showing {filtered.length} of {history.length} events</p>}
+    {!filtered.length && <p>{user ? 'No activity matches these filters.' : date ? 'No activity recorded on this date.' : 'No activity recorded yet.'}</p>}
+    {filtered.map(event => {
+      const {before,after:saved,id} = event;
+      const versions: [string, StockRowSnapshot][] = before ? [['Before',before],['After',saved]] : [['Added',saved]];
       return <article key={id}>
-        <header className={styles.historyHeader}><div><small>Edited by</small><strong>{edit.actor}</strong></div><time dateTime={edit.at}>{new Date(edit.at).toLocaleString('en-GB',{timeZone:'Asia/Manila'})}</time></header>
-        <div className={styles.historyReason}><strong>Reason for change</strong><p>{edit.reason}</p></div>
+        <div className={styles.historyHeader}><div><strong>{event.kind === 'added' ? 'Entry added' : 'Entry edited'}</strong><small>{event.kind === 'added' ? 'Recorded by' : 'Edited by'}</small><strong>{event.actor}</strong></div>{event.at ? <time dateTime={event.at}>{new Date(event.at).toLocaleString('en-GB',{timeZone:'Asia/Manila'})}</time> : <span className={styles.snapshotNote}>Entry date: {event.date} (time not recorded)</span>}</div>
+        {event.kind === 'edited' && <div className={styles.historyReason}><strong>Reason for change</strong><p>{event.reason}</p></div>}
         <div className={styles.tableWrap}><table className={styles.historySnapshot}>
-          <caption className="sr-only">Row snapshot before and after this edit</caption>
+          <caption className="sr-only">{before ? 'Row snapshot before and after this edit' : 'Original row snapshot when added'}</caption>
           <thead><tr><th scope="col">Version</th>{columns.map(([key,label]) => <th scope="col" key={key}>{label}</th>)}</tr></thead>
-          <tbody>{([['Before',before],['After',saved]] as const).map(([label,snapshot]) => <tr key={label}><th scope="row">{label}</th>{columns.map(([key]) => <td key={key} className={before[key] !== saved[key] ? styles.snapshotChanged : undefined}>{key === 'details' ? locationName(snapshot.details) : snapshot[key] ?? '-'}{label === 'After' && before[key] !== saved[key] && <small className="sr-only">Changed</small>}</td>)}</tr>)}</tbody>
+          <tbody>{versions.map(([label,snapshot]) => <tr key={label}><th scope="row">{label}</th>{columns.map(([key]) => <td key={key} className={before && before[key] !== saved[key] ? styles.snapshotChanged : undefined}>{key === 'details' ? locationName(snapshot.details) : snapshot[key] ?? '-'}{label === 'After' && before && before[key] !== saved[key] && <small className="sr-only">Changed</small>}</td>)}</tr>)}</tbody>
         </table></div>
-        {(before.balance === undefined || saved.balance === undefined) && <p className={styles.snapshotNote}>Balance was not recorded for this older edit.</p>}
+        {(saved.balance === undefined || before && before.balance === undefined) && <p className={styles.snapshotNote}>Balance was not recorded for this older activity.</p>}
       </article>;
     })}
   </details>;
