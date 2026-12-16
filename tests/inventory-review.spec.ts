@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { initialInventory, postMovement, stockBalance } from '../src/lib/inventory-review';
-import { allocatedItems, monthlyStock, stockItems, stockCardMovement, editStockMovement, movementAmounts } from '../src/lib/inventory-review';
+import { allocatedItems, monthlyStock, stockItems, stockCardMovement, editStockMovement, movementAmounts, stockHistory } from '../src/lib/inventory-review';
 import { inventoryCapabilities } from '../src/lib/inventory-access';
 import { defaultPermissions, tugboatCrewPreset, mayAccess, mayEdit, type Access } from '../src/lib/permissions';
 const base = { item: 'FF5206', date: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }), actor: 'Stock controller', remarks: '', reference: '' };
@@ -179,4 +179,33 @@ test('audit snapshots retain the row and running balance at each edit', () => {
   expect(audits[1].snapshots!['Supply room'].before.balance).toBe(18);
   expect(audits[1].snapshots!['Supply room'].after.balance).toBe(19);
   expect(audits.map(edit => edit.actor)).toEqual(['manager.one@sedar.com','manager.two@sedar.com']);
+});
+
+
+test('new entries record immutable creation snapshots before later edits',()=>{
+  const posted=postMovement(initialInventory,stockCardMovement({...base,actor:'creator@sedar.com',location:'Supply room',details:'Sedar 1',incoming:0,outgoing:3},true));
+  const row=posted.movements.at(-1)!;
+  expect(row.createdAt).toBeTruthy();
+  expect(stockHistory(posted,base.item,'Supply room')).toMatchObject([{kind:'added',actor:'creator@sedar.com',at:row.createdAt,after:{outgoing:3,balance:17}}]);
+  const changed=editStockMovement(posted,row.id,stockCardMovement({...base,actor:'editor@sedar.com',location:'Supply room',details:'Sedar 1',incoming:0,outgoing:2},true),'Correct issue');
+  const history=stockHistory(changed,base.item,'Supply room');
+  expect(history.map(event=>event.kind)).toEqual(['edited','added']);
+  expect(history.find(event=>event.kind==='added')).toMatchObject({actor:'creator@sedar.com',at:row.createdAt,after:{outgoing:3,balance:17}});
+  expect(history.find(event=>event.kind==='edited')).toMatchObject({actor:'editor@sedar.com',before:{outgoing:3},after:{outgoing:2,balance:18}});
+  expect(stockHistory(changed,base.item,'Sedar 1').find(event=>event.kind==='added')?.after).toMatchObject({incoming:3,balance:8});
+});
+test('legacy creation uses earliest saved values without inventing time or balance',()=>{
+  const old={...initialInventory,movements:[...initialInventory.movements,{...base,id:'legacy',type:'Receive' as const,to:'Supply room',quantity:4,actor:'original@sedar.com'}]};
+  const edited=editStockMovement(old,'legacy',{...base,type:'Receive',to:'Supply room',quantity:2,actor:'editor@sedar.com'},'Correct receipt');
+  const creation=stockHistory(edited,base.item,'Supply room').find(event=>event.kind==='added')!;
+  expect(creation.actor).toBe('original@sedar.com');expect(creation.after.incoming).toBe(4);expect(creation.at).toBeUndefined();expect(creation.after.balance).toBeUndefined();
+  expect(stockHistory(initialInventory,base.item,'Supply room')).toEqual([]);
+});
+test('creation stays scoped to original transfer locations and failed additions add no activity',()=>{
+  const posted=postMovement(initialInventory,{...base,type:'Transfer',from:'Supply room',to:'Sedar 1',quantity:2});
+  const changed=editStockMovement(posted,posted.movements.at(-1)!.id,{...base,type:'Transfer',from:'Supply room',to:'Sedar 2',quantity:2},'Wrong destination');
+  expect(stockHistory(changed,base.item,'Sedar 1').map(event=>event.kind)).toEqual(['edited','added']);
+  expect(stockHistory(changed,base.item,'Sedar 2').map(event=>event.kind)).toEqual(['edited']);
+  expect(()=>postMovement(initialInventory,{...base,type:'Usage',from:'Supply room',quantity:21})).toThrow();
+  expect(stockHistory(initialInventory,base.item,'Supply room')).toEqual([]);
 });

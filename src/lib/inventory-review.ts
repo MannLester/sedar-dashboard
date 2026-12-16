@@ -1,7 +1,7 @@
 import catalogue from "@/data/inventory-catalogue.json";
 export type StockItem = { id: string; name: string; category: string; unit: string; sourceFile?: string; sourceSheet?: string; sourceCell?: string; unitNeedsReview?: boolean };
 export type StockRowSnapshot = { date: string; details: string; incoming: number; outgoing: number; balance?: number; remarks: string; reference: string };
-export type StockMovement = { id: string; item: string; type: 'Opening' | 'Receive' | 'Transfer' | 'Usage' | 'Correction' | 'Stock card'; card?: { location: string; details: string; incoming: number; outgoing: number }; quantity: number; from?: string; to?: string; date: string; actor: string; remarks: string; reference: string; edits?: { previous: Omit<StockMovement, 'edits'>; actor: string; reason: string; at: string; snapshots?: Record<string, { before: StockRowSnapshot; after: StockRowSnapshot }> }[] };
+export type StockMovement = { id: string; item: string; type: 'Opening' | 'Receive' | 'Transfer' | 'Usage' | 'Correction' | 'Stock card'; card?: { location: string; details: string; incoming: number; outgoing: number }; quantity: number; createdAt?: string; createdSnapshots?: Record<string, StockRowSnapshot>; from?: string; to?: string; date: string; actor: string; remarks: string; reference: string; edits?: { previous: Omit<StockMovement, 'edits'>; actor: string; reason: string; at: string; snapshots?: Record<string, { before: StockRowSnapshot; after: StockRowSnapshot }> }[] };
 export type StockRequest = { id: string; item: string; location: string; quantity: number; status: 'Pending' | 'Approved' | 'Completed' };
 export type InventoryReview = { movements: StockMovement[]; requests: StockRequest[]; allocations?: Record<string, string[]>; minimums?: Record<string, number> };
 export const locations = ['Supply room', ...Array.from({ length: 9 }, (_, i) => `Sedar ${i + 1}`)];
@@ -59,7 +59,11 @@ function buildMovement(state: InventoryReview, movement: Omit<StockMovement, 'id
 }
 
 export function postMovement(state: InventoryReview, movement: Omit<StockMovement, 'id'>): InventoryReview {
-  return buildMovement(state, movement, true);
+  const next = buildMovement(state, movement, true);
+  const row = next.movements.at(-1)!;
+  row.createdAt = new Date().toISOString();
+  row.createdSnapshots = Object.fromEntries(locations.filter(location => row.from === location || row.to === location).map(location => [location, stockRowSnapshot(next, row, location)]));
+  return next;
 }
 
 function validateStockHistory(state: InventoryReview, item: string) {
@@ -83,7 +87,7 @@ export function editStockMovement(state: InventoryReview, id: string, replacemen
   // Validate replacement fields and source availability without committing changes.
   const candidate = buildMovement(without, replacement, false);
   const { edits, ...previous } = old;
-  const updated: StockMovement = { ...replacement, id, edits: [...(edits || []), { previous, actor: replacement.actor, reason: reason.trim(), at: new Date().toISOString() }] };
+  const updated: StockMovement = { ...replacement, id, createdAt: old.createdAt, createdSnapshots: old.createdSnapshots, edits: [...(edits || []), { previous, actor: replacement.actor, reason: reason.trim(), at: new Date().toISOString() }] };
   const next = { ...candidate, movements: state.movements.map(m => m.id === id ? updated : m) };
   validateStockHistory(next, old.item);
   updated.edits!.at(-1)!.snapshots = Object.fromEntries(locations.filter(location => [old.from, old.to, updated.from, updated.to].includes(location)).map(location => [location, {
@@ -115,4 +119,21 @@ export function stockCardMovement(input: { item: string; location: string; detai
   if (incoming > 0 && outgoing > 0) return { ...rest, type: 'Stock card', quantity: incoming + outgoing, from: details === location ? undefined : details, to: location, card: { location, details, incoming, outgoing } };
   const transfer = details !== location;
   return { ...rest, quantity: incoming || outgoing, type: transfer ? 'Transfer' : incoming > 0 ? 'Receive' : 'Usage', from: incoming > 0 ? transfer ? details : undefined : location, to: incoming > 0 ? location : transfer ? details : undefined };
+}
+
+export type StockHistoryEvent = { id: string; kind: 'added' | 'edited'; actor: string; at?: string; date: string; before?: StockRowSnapshot; after: StockRowSnapshot; reason?: string };
+export function stockHistory(state: InventoryReview, item: string, location: string): StockHistoryEvent[] {
+  const touches = (row: Omit<StockMovement,'edits'>) => row.from === location || row.to === location;
+  const fields = (row: Omit<StockMovement,'edits'>): StockRowSnapshot => ({date:row.date,details:movementDetails(row,location),...movementAmounts(row,location),remarks:row.remarks,reference:row.reference});
+  return state.movements.filter(row=>row.item===item).flatMap(row=>{
+    const original = row.edits?.[0]?.previous || row;
+    const events: StockHistoryEvent[] = [];
+    if (touches(original) && (original.type !== 'Opening' || row.createdAt)) events.push({id:`${row.id}:added`,kind:'added',actor:original.actor,at:row.createdAt,date:original.date,after:row.createdSnapshots?.[location] || fields(original)});
+    (row.edits || []).forEach((edit,index)=>{
+      const after = row.edits?.[index+1]?.previous || row;
+      if (!touches(edit.previous) && !touches(after)) return;
+      events.push({id:`${row.id}:edit:${index}`,kind:'edited',actor:edit.actor,at:edit.at,date:edit.at.slice(0,10),reason:edit.reason,before:edit.snapshots?.[location]?.before || fields(edit.previous),after:edit.snapshots?.[location]?.after || fields(after)});
+    });
+    return events;
+  }).reverse().sort((a,b)=>new Date(b.at || `${b.date}T00:00:00+08:00`).getTime()-new Date(a.at || `${a.date}T00:00:00+08:00`).getTime());
 }
