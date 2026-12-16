@@ -90,3 +90,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+
+## Shared status badges
+
+All operational status labels must use `StatusBadge` from `@/components/status-badge`. Supply the untranslated status key through `status`; translated/custom wording belongs in children. Semantic tones are centralized in `src/lib/status-tone.ts` and presentation in `status-badge.module.css`. Reuse the existing tokens: teal clear/completed, blue active/received, amber attention/submitted/low stock, red critical/expired, slate draft/unknown. A tone override is allowed only when domain context requires it. Do not introduce page-specific status pill CSS, uppercase transforms, inline colors, or new badge dimensions. Status badges must retain text alongside the decorative dot; color alone is insufficient. Add new status keys to the central mapping and verify both dashboards when a status is shared. Numeric KPI selection colors remain independent of record status semantics.
