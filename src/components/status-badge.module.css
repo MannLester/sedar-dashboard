@@ -1,0 +1,8 @@
+.badge[data-sedar-status][data-status][data-tone] { display:inline-flex; align-items:center; gap:6px; width:fit-content; padding:5px 10px; border:0; border-radius:999px; background:var(--status-bg); color:var(--status-ink); font-family:inherit; font-size:11px; font-weight:600; line-height:18px; letter-spacing:normal; text-transform:none; white-space:nowrap; vertical-align:middle; font-variant-numeric:tabular-nums; box-shadow:none; }
+.badge[data-sedar-status]::before { content:none; }
+.badge[data-tone=success] { --status-bg:#CCFBF1; --status-ink:#0F766E; --status-dot:#14B8A6; }
+.badge[data-tone=active] { --status-bg:#DBEAFE; --status-ink:#1D4ED8; --status-dot:#2563EB; }
+.badge[data-tone=warning] { --status-bg:#FEF3C7; --status-ink:#92400E; --status-dot:#F59E0B; }
+.badge[data-tone=critical] { --status-bg:#FEE2E2; --status-ink:#B91C1C; --status-dot:#EF4444; }
+.badge[data-tone=neutral] { --status-bg:#F1F5F9; --status-ink:#475569; --status-dot:#94A3B8; }
+.badge[data-sedar-status] > .dot { display:inline-block; flex:0 0 6px; width:6px; height:6px; margin:0; border-radius:50%; background:var(--status-dot); }
