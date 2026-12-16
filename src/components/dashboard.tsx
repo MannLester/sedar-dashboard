@@ -532,6 +532,7 @@ export default function Dashboard({ email }: { email: string }) {
       />
     </div>
   );
+  const inventoryManager = !vesselAccount && access.inventoryProfile === "inventory-manager";
   const nav = vesselAccount ? [
     ["overview", "Overview", vesselUrl()],
     ["maintenance", "Maintenance (PMS)", vesselUrl("parts")],
@@ -539,6 +540,10 @@ export default function Dashboard({ email }: { email: string }) {
     ["crew", "Crew", vesselUrl("crew")],
     ["inventory", "Inventory", vesselUrl("consumables")],
     ["documents", "Requisitions", vesselUrl("requisitions")],
+  ] : inventoryManager ? [
+    ["inventory", "Inventory", "/inventory"],
+    ["documents", "Requests", "/inventory?tab=requests"],
+    ["menu", "Menu", "/menu"],
   ] : [
     ["overview", "Dashboard", "/"],
     ["fleet", "Fleet", "/boats"],
@@ -556,6 +561,11 @@ export default function Dashboard({ email }: { email: string }) {
     ["maintenance","PMS History: Transmission","/chief-engineer/pms/history/transmission"],
     ["maintenance","PMS History: Generator","/chief-engineer/pms/history/generator"],
   ];
+  const navActive = (url: string) => {
+    if (url === '/inventory?tab=requests') return path === '/inventory' && query.get('tab') === 'requests';
+    if (url === '/inventory') return (path === '/inventory' && query.get('tab') !== 'requests') || path.startsWith('/inventory/items/');
+    return path === url || path.startsWith(`${url}/`) && url.endsWith('/requisitions') || !!vesselAccount && path === '/chief-engineer/monitoring' && url === vesselUrl('parts');
+  };
   const isKnown = page === "chief-engineer" ||
     ["documents","crew","inventory","maintenance","reports","help"].includes(page) ||
     page === "home" ||
@@ -648,7 +658,7 @@ export default function Dashboard({ email }: { email: string }) {
         <nav aria-label={msg("Main navigation", "Pangunahing nabigasyon")}>
           {nav.map(([icon, name, url], i) => allowed(url) && (
             <div key={url}>
-              {vesselAccount ? i === 0 && <p className="nav-label">Vessel operations</p> : <>
+              {inventoryManager ? i === 0 && <p className="nav-label">Inventory operations</p> : vesselAccount ? i === 0 && <p className="nav-label">Vessel operations</p> : <>
                 {i === 0 && <p className="nav-label">{msg("Overview", "Pangkalahatan")}</p>}
                 {i === 1 && <p className="nav-label fleet-group-heading">{t("Fleet")}</p>}
                 {i === 2 && <p className="nav-label">{msg("Records & resources", "Mga tala at suplay")}</p>}
@@ -656,9 +666,9 @@ export default function Dashboard({ email }: { email: string }) {
                 {i === 8 && <p className="nav-label">Chief Engineer</p>}
                 {i === 7 && <p className="nav-label">{msg("Workspace", "Workspace")}</p>}
               </>}
-              {(vesselAccount || i !== 1 || sidebarCollapsed) && <Link
-                className={path === url || path.startsWith(`${url}/`) && url.endsWith("/requisitions") || vesselAccount && path === "/chief-engineer/monitoring" && url === vesselUrl("parts") ? "active" : ""}
-                aria-current={path === url || path.startsWith(`${url}/`) && url.endsWith("/requisitions") || vesselAccount && path === "/chief-engineer/monitoring" && url === vesselUrl("parts") ? "page" : undefined}
+              {(inventoryManager || vesselAccount || i !== 1 || sidebarCollapsed) && <Link
+                className={navActive(url) ? "active" : ""}
+                aria-current={navActive(url) ? "page" : undefined}
                 href={url}
                 aria-label={t(name)}
                 title={sidebarCollapsed ? t(name) : undefined}
@@ -666,7 +676,7 @@ export default function Dashboard({ email }: { email: string }) {
                 <span><ShellIcon name={icon} /></span>
                 <span className="sidebar-link-label">{t(name)}</span>
               </Link>}
-              {!vesselAccount && i === 1 && (
+              {!inventoryManager && !vesselAccount && i === 1 && (
                 <div className="fleet-nav" aria-label={msg("Vessel shortcuts", "Mga shortcut ng bangka")}>
                   {boats.map((b) => {
                     const tasks = boatIssues(b);
