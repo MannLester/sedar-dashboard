@@ -1,24 +1,95 @@
 import catalogue from "@/data/inventory-catalogue.json";
 export type StockItem = { id: string; name: string; category: string; unit: string; sourceFile?: string; sourceSheet?: string; sourceCell?: string; unitNeedsReview?: boolean };
-export type StockMovement = { id: string; item: string; type: 'Opening' | 'Receive' | 'Transfer' | 'Usage' | 'Correction'; quantity: number; from?: string; to?: string; date: string; actor: string; remarks: string; reference: string };
+export type StockRowSnapshot = { date: string; details: string; incoming: number; outgoing: number; balance?: number; remarks: string; reference: string };
+export type StockMovement = { id: string; item: string; type: 'Opening' | 'Receive' | 'Transfer' | 'Usage' | 'Correction' | 'Stock card'; card?: { location: string; details: string; incoming: number; outgoing: number }; quantity: number; from?: string; to?: string; date: string; actor: string; remarks: string; reference: string; edits?: { previous: Omit<StockMovement, 'edits'>; actor: string; reason: string; at: string; snapshots?: Record<string, { before: StockRowSnapshot; after: StockRowSnapshot }> }[] };
 export type StockRequest = { id: string; item: string; location: string; quantity: number; status: 'Pending' | 'Approved' | 'Completed' };
 export type InventoryReview = { movements: StockMovement[]; requests: StockRequest[]; allocations?: Record<string, string[]>; minimums?: Record<string, number> };
 export const locations = ['Supply room', ...Array.from({ length: 9 }, (_, i) => `Sedar ${i + 1}`)];
 export const stockItems: StockItem[] = catalogue;
 const date = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
 export const initialInventory: InventoryReview = { allocations: Object.fromEntries(locations.map((l,j) => [l, stockItems.filter((_,i) => j === 0 || i < 6).map(i => i.id)])), requests: [], movements: stockItems.flatMap((item, i) => locations.map((location, j) => ({ id: `opening-${i}-${j}`, item: item.id, type: 'Opening' as const, quantity: j > 0 && i >= 6 ? 0 : i === 0 ? (j === 0 ? 20 : j === 1 ? 5 : 0) : j === 0 ? 10 + i * 3 : (i + j) % 7, to: location, date: date(), actor: 'Stock controller', remarks: 'Opening balance', reference: '' }))) };
-export function stockBalance(state: InventoryReview, item: string, location: string) {
-  return state.movements.filter(m => m.item === item).reduce((sum, m) => sum + (m.to === location ? m.quantity : 0) - (m.from === location ? m.quantity : 0), 0);
+// Quantities are kept separately so a row never loses its gross IN/OUT values.
+export function movementAmounts(movement: Omit<StockMovement, 'id'>, location: string) {
+  const card = movement.card;
+  if (card) {
+    if (location === 'All locations') return card.details === card.location
+      ? { incoming: card.incoming, outgoing: card.outgoing }
+      : { incoming: card.incoming + card.outgoing, outgoing: card.incoming + card.outgoing };
+    if (location === card.location) return { incoming: card.incoming, outgoing: card.outgoing };
+    if (location === card.details) return { incoming: card.outgoing, outgoing: card.incoming };
+    return { incoming: 0, outgoing: 0 };
+  }
+  return { incoming: movement.to && (location === 'All locations' || movement.to === location) ? movement.quantity : 0,
+    outgoing: movement.from && (location === 'All locations' || movement.from === location) ? movement.quantity : 0 };
 }
-export function postMovement(state: InventoryReview, movement: Omit<StockMovement, 'id'>): InventoryReview {
+export function movementDetails(movement: Omit<StockMovement, 'id'>, location: string) {
+  return movement.card ? movement.card.location === location ? movement.card.details : movement.card.location : (movement.from === location ? movement.to : movement.from) || location;
+}
+export function stockRowSnapshot(state: InventoryReview, row: StockMovement, location: string): StockRowSnapshot {
+  const ordered = state.movements.filter(m => m.item === row.item).sort((a, b) => a.date.localeCompare(b.date));
+  const index = ordered.findIndex(m => m.id === row.id);
+  const balance = ordered.slice(0, index + 1).reduce((total, m) => {
+    const amount = movementAmounts(m, location);
+    return total + amount.incoming - amount.outgoing;
+  }, 0);
+  return { date: row.date, details: movementDetails(row, location), ...movementAmounts(row, location), balance, remarks: row.remarks, reference: row.reference };
+}
+export function stockBalance(state: InventoryReview, item: string, location: string) {
+  return state.movements.filter(m => m.item === item).reduce((sum, m) => {
+    const { incoming, outgoing } = movementAmounts(m, location);
+    return sum + incoming - outgoing;
+  }, 0);
+}
+function buildMovement(state: InventoryReview, movement: Omit<StockMovement, 'id'>, validateBalances: boolean): InventoryReview {
   const item = stockItems.find(i => i.id === movement.item);
   if (!item || !Number.isFinite(movement.quantity) || movement.quantity <= 0 || (['pcs', 'pairs', 'reams', 'drums', 'units'].includes(item.unit) && !Number.isInteger(movement.quantity))) throw Error('Enter a positive quantity in the item’s unit. Packaged items require whole quantities.');
   if (!movement.date || movement.date > date() || !movement.actor.trim()) throw Error('Enter a valid date and recorded-by name.');
+  if (movement.card) {
+    const { location, details, incoming, outgoing } = movement.card;
+    const whole = item && ['pcs', 'pairs', 'reams', 'drums', 'units'].includes(item.unit);
+    if (movement.type !== 'Stock card' || !locations.includes(location) || !locations.includes(details) || ![incoming, outgoing].every(n => Number.isFinite(n) && n > 0 && (!whole || Number.isInteger(n))) || movement.quantity !== incoming + outgoing || movement.to !== location || movement.from !== (details === location ? undefined : details)) throw Error('Enter valid IN and OUT quantities and locations.');
+  } else if (movement.type === 'Stock card') throw Error('Stock card quantities are required.');
   if ((!movement.to && !movement.from) || (movement.to && !locations.includes(movement.to)) || (movement.from && !locations.includes(movement.from)) || movement.from === movement.to) throw Error('Choose valid, different stock locations.');
-  if (movement.from && stockBalance(state, item.id, movement.from) < movement.quantity) throw Error('Not enough stock at the source location.');
+  if (validateBalances && locations.some(location => { const amount = movementAmounts(movement, location); return stockBalance(state, item.id, location) + amount.incoming - amount.outgoing < 0; })) throw Error('Not enough stock at the source location.');
   const allocations = { ...state.allocations };
-  if (movement.to) allocations[movement.to] = [...new Set([...allocatedItems(state, movement.to), movement.item])];
-  return { ...state, allocations, movements: [...state.movements, { ...movement, id: crypto.randomUUID() }] };
+  for (const location of locations.filter(l => movementAmounts(movement, l).incoming > 0)) allocations[location] = [...new Set([...allocatedItems(state, location), movement.item])];
+  const next = { ...state, allocations, movements: [...state.movements, { ...movement, id: crypto.randomUUID() }] };
+  if (validateBalances) validateStockHistory(next, movement.item);
+  return next;
+}
+
+export function postMovement(state: InventoryReview, movement: Omit<StockMovement, 'id'>): InventoryReview {
+  return buildMovement(state, movement, true);
+}
+
+function validateStockHistory(state: InventoryReview, item: string) {
+  const balances: Record<string, number> = {};
+  for (const movement of state.movements.filter(m => m.item === item).sort((a,b) => a.date.localeCompare(b.date))) {
+    for (const location of locations) {
+      const { incoming, outgoing } = movementAmounts(movement, location);
+      balances[location] = (balances[location] || 0) + incoming - outgoing;
+      if (balances[location] < 0) throw Error('Insufficient stock. This change would make a running balance negative.');
+    }
+  }
+}
+
+export function editStockMovement(state: InventoryReview, id: string, replacement: Omit<StockMovement, 'id' | 'edits'>, reason: string): InventoryReview {
+  const old = state.movements.find(m => m.id === id);
+  if (!old || old.type === 'Opening' || old.type === 'Correction') throw Error('Use stock-count correction for opening balances and count corrections.');
+  if (state.requests.some(r => r.id === old.reference)) throw Error('This entry is linked to a fulfilled request and cannot be edited independently.');
+  if (!reason.trim()) throw Error('Enter a reason for the correction.');
+  if (replacement.item !== old.item) throw Error('The item cannot be changed.');
+  const without = { ...state, movements: state.movements.filter(m => m.id !== id) };
+  // Validate replacement fields and source availability without committing changes.
+  const candidate = buildMovement(without, replacement, false);
+  const { edits, ...previous } = old;
+  const updated: StockMovement = { ...replacement, id, edits: [...(edits || []), { previous, actor: replacement.actor, reason: reason.trim(), at: new Date().toISOString() }] };
+  const next = { ...candidate, movements: state.movements.map(m => m.id === id ? updated : m) };
+  validateStockHistory(next, old.item);
+  updated.edits!.at(-1)!.snapshots = Object.fromEntries(locations.filter(location => [old.from, old.to, updated.from, updated.to].includes(location)).map(location => [location, {
+    before: stockRowSnapshot(state, old, location), after: stockRowSnapshot(next, updated, location),
+  }]));
+  return next;
 }
 
 export function allocatedItems(state: InventoryReview, location: string): string[] {
@@ -27,11 +98,21 @@ export function allocatedItems(state: InventoryReview, location: string): string
 
 export function monthlyStock(state: InventoryReview, item: string, location: string, month: string) {
   const relevant = state.movements.filter(m => m.item === item && (location === 'All locations' || m.from === location || m.to === location));
-  const sign = (m: StockMovement) => (m.to && (location === 'All locations' || m.to === location) ? m.quantity : 0) - (m.from && (location === 'All locations' || m.from === location) ? m.quantity : 0);
+  const sign = (m: StockMovement) => { const amount = movementAmounts(m, location); return amount.incoming - amount.outgoing; };
   const opening = relevant.filter(m => m.date.slice(0,7) < month || m.type === 'Opening' && m.date.slice(0,7) === month).reduce((n,m) => n + sign(m), 0);
   const rows = relevant.filter(m => m.date.slice(0,7) === month && m.type !== 'Opening');
-  const incoming = rows.filter(m => m.to && (location === 'All locations' || m.to === location)).reduce((n,m) => n + m.quantity, 0);
-  const outgoing = rows.filter(m => m.from && (location === 'All locations' || m.from === location)).reduce((n,m) => n + m.quantity, 0);
+  const incoming = rows.reduce((n,m) => n + movementAmounts(m, location).incoming, 0);
+  const outgoing = rows.reduce((n,m) => n + movementAmounts(m, location).outgoing, 0);
   const last = [...rows].sort((a,b) => b.date.localeCompare(a.date) || relevant.indexOf(b)-relevant.indexOf(a))[0];
   return { opening, incoming, outgoing, balance: opening + incoming - outgoing, last };
+}
+
+export function stockCardMovement(input: { item: string; location: string; details: string; incoming: number; outgoing: number; date: string; actor: string; remarks: string; reference: string }, manager: boolean): Omit<StockMovement, 'id'> {
+  const { incoming, outgoing, location, details, ...rest } = input;
+  if (!Number.isFinite(incoming) || !Number.isFinite(outgoing) || incoming < 0 || outgoing < 0 || incoming + outgoing <= 0) throw Error('Enter a positive IN or OUT quantity. Both may be entered on the same row.');
+  if (!locations.includes(details) || !locations.includes(location)) throw Error('Choose a valid location.');
+  if (!manager && (incoming > 0 || details !== location)) throw Error('Boat accounts can only record their own onboard usage.');
+  if (incoming > 0 && outgoing > 0) return { ...rest, type: 'Stock card', quantity: incoming + outgoing, from: details === location ? undefined : details, to: location, card: { location, details, incoming, outgoing } };
+  const transfer = details !== location;
+  return { ...rest, quantity: incoming || outgoing, type: transfer ? 'Transfer' : incoming > 0 ? 'Receive' : 'Usage', from: incoming > 0 ? transfer ? details : undefined : location, to: incoming > 0 ? location : transfer ? details : undefined };
 }

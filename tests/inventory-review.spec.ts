@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { initialInventory, postMovement, stockBalance } from '../src/lib/inventory-review';
-import { allocatedItems, monthlyStock, stockItems } from '../src/lib/inventory-review';
+import { allocatedItems, monthlyStock, stockItems, stockCardMovement, editStockMovement, movementAmounts } from '../src/lib/inventory-review';
 import { inventoryCapabilities } from '../src/lib/inventory-access';
 import { defaultPermissions, tugboatCrewPreset, mayAccess, mayEdit, type Access } from '../src/lib/permissions';
 const base = { item: 'FF5206', date: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }), actor: 'Stock controller', remarks: '', reference: '' };
@@ -72,4 +72,111 @@ test('Excel catalogue preserves all latest stock cards and distinct variants', (
   expect(stockItems.filter(i => i.category === 'Tugboat Maintenance Supplies')).toHaveLength(18);
   expect(stockItems.filter(i => i.name.startsWith('Sedar Jacket'))).toHaveLength(3);
   expect(stockItems.every(i => i.sourceFile && i.sourceSheet && i.sourceCell)).toBe(true);
+});
+
+test('Excel stock-card IN and OUT map to receipts, usage and paired transfers', () => {
+  const entry = { ...base, location: 'Supply room', details: 'Sedar 1', incoming: 0, outgoing: 3 };
+  expect(stockCardMovement(entry, true)).toMatchObject({ type: 'Transfer', from: 'Supply room', to: 'Sedar 1', quantity: 3 });
+  expect(stockCardMovement({ ...entry, details: 'Supply room', incoming: 4, outgoing: 0 },true)).toMatchObject({ type: 'Receive', to: 'Supply room', quantity: 4 });
+  expect(stockCardMovement({ ...entry, incoming: 1 },true)).toMatchObject({ type: 'Stock card', card: { incoming: 1, outgoing: 3 } });
+  expect(() => stockCardMovement({ ...entry, outgoing: 0 },true)).toThrow('positive IN or OUT');
+  expect(() => stockCardMovement(entry,false)).toThrow('own onboard usage');
+  expect(stockCardMovement({ ...entry, location: 'Sedar 1', details: 'Sedar 1' },false)).toMatchObject({ type: 'Usage', from: 'Sedar 1', quantity: 3 });
+});
+
+test('correcting a transfer updates both locations and retains an audit copy', () => {
+  const moved = postMovement(initialInventory, { ...base, type: 'Transfer', from: 'Supply room', to: 'Sedar 1', quantity: 3 });
+  const id = moved.movements.at(-1)!.id;
+  const corrected = editStockMovement(moved, id, { ...base, type: 'Transfer', from: 'Supply room', to: 'Sedar 1', quantity: 2 }, 'Quantity was entered incorrectly');
+  expect(stockBalance(corrected, 'FF5206', 'Supply room')).toBe(18);
+  expect(stockBalance(corrected, 'FF5206', 'Sedar 1')).toBe(7);
+  expect(corrected.movements.at(-1)!.edits?.[0].previous.quantity).toBe(3);
+  expect(corrected.movements.at(-1)!.id).toBe(id);
+  expect(stockBalance(moved, 'FF5206', 'Supply room')).toBe(17);
+});
+test('reducing an earlier receipt cannot invalidate a later usage entry', () => {
+  const received = postMovement(initialInventory, { ...base, type: 'Receive', to: 'Sedar 1', quantity: 4 });
+  const id = received.movements.at(-1)!.id;
+  const used = postMovement(received, { ...base, type: 'Usage', from: 'Sedar 1', quantity: 9 });
+  expect(() => editStockMovement(used, id, { ...base, type: 'Receive', to: 'Sedar 1', quantity: 1 }, 'Correct receipt')).toThrow('negative');
+  expect(() => editStockMovement(received, id, { ...base, type: 'Receive', to: 'Sedar 1', quantity: 3 }, '')).toThrow('reason');
+  expect(() => postMovement(initialInventory, { ...base, type: 'Usage', from: 'Supply room', quantity: 21 })).toThrow('Not enough');
+});
+
+test('successive managers retain separate edit identities and original snapshots', () => {
+  const moved = postMovement(initialInventory, { ...base, type: 'Transfer', from: 'Supply room', to: 'Sedar 1', quantity: 3 });
+  const id = moved.movements.at(-1)!.id;
+  const first = editStockMovement(moved,id,{ ...base, actor: 'manager.one@sedar.com', type: 'Transfer', from: 'Supply room', to: 'Sedar 1', quantity: 2 },'Correct issue');
+  const second = editStockMovement(first,id,{ ...base, actor: 'manager.two@sedar.com', type: 'Transfer', from: 'Supply room', to: 'Sedar 1', quantity: 1 },'Verified actual issue');
+  const audits = second.movements.at(-1)!.edits!;
+  expect(audits.map(e => e.actor)).toEqual(['manager.one@sedar.com','manager.two@sedar.com']);
+  expect(audits.map(e => e.previous.quantity)).toEqual([3,2]);
+  expect(audits.every(e => e.reason && e.at)).toBe(true);
+});
+
+
+test('a single stock-card row retains gross IN and OUT and reconciles local stock', () => {
+  const movement = stockCardMovement({ ...base, location: 'Supply room', details: 'Supply room', incoming: 4, outgoing: 3 }, true);
+  const posted = postMovement(initialInventory, movement);
+  expect(posted.movements).toHaveLength(initialInventory.movements.length + 1);
+  expect(stockBalance(posted, base.item, 'Supply room')).toBe(21);
+  expect(monthlyStock(posted, base.item, 'Supply room', base.date.slice(0,7))).toMatchObject({ opening: 20, incoming: 4, outgoing: 3, balance: 21 });
+  expect(monthlyStock(posted, base.item, 'All locations', base.date.slice(0,7))).toMatchObject({ incoming: 4, outgoing: 3, balance: 26 });
+  const equal = postMovement(initialInventory, stockCardMovement({ ...base, location: 'Supply room', details: 'Supply room', incoming: 3, outgoing: 3 }, true));
+  expect(stockBalance(equal, base.item, 'Supply room')).toBe(20);
+  expect(monthlyStock(equal, base.item, 'Supply room', base.date.slice(0,7))).toMatchObject({ incoming: 3, outgoing: 3 });
+});
+
+test('mixed transfers mirror both quantities without changing combined stock', () => {
+  const posted = postMovement(initialInventory, stockCardMovement({ ...base, location: 'Supply room', details: 'Sedar 1', incoming: 4, outgoing: 3 }, true));
+  const row = posted.movements.at(-1)!;
+  expect(movementAmounts(row, 'Supply room')).toEqual({ incoming: 4, outgoing: 3 });
+  expect(movementAmounts(row, 'Sedar 1')).toEqual({ incoming: 3, outgoing: 4 });
+  expect(stockBalance(posted, base.item, 'Supply room')).toBe(21);
+  expect(stockBalance(posted, base.item, 'Sedar 1')).toBe(4);
+  expect(monthlyStock(posted, base.item, 'All locations', base.date.slice(0,7))).toMatchObject({ incoming: 7, outgoing: 7, balance: 25 });
+});
+
+test('mixed rows validate each quantity and both location balances', () => {
+  const entry = { ...base, location: 'Supply room', details: 'Supply room', incoming: 4, outgoing: 23 };
+  expect(stockBalance(postMovement(initialInventory, stockCardMovement(entry, true)), base.item, 'Supply room')).toBe(1);
+  expect(() => postMovement(initialInventory, stockCardMovement({ ...entry, outgoing: 25 }, true))).toThrow('Not enough stock');
+  expect(() => postMovement(initialInventory, stockCardMovement({ ...entry, details: 'Sedar 1', incoming: 10, outgoing: 1 }, true))).toThrow('Not enough stock');
+  expect(() => postMovement(initialInventory, stockCardMovement({ ...entry, incoming: 0.5, outgoing: 0.5 }, true))).toThrow('valid IN and OUT');
+  expect(() => stockCardMovement({ ...entry, incoming: -1 }, true)).toThrow('positive IN or OUT');
+  expect(() => stockCardMovement({ ...entry, incoming: NaN }, true)).toThrow('positive IN or OUT');
+  expect(() => stockCardMovement({ ...entry, location: 'Sedar 1', details: 'Sedar 1' }, false)).toThrow('own onboard usage');
+});
+
+test('corrections retain both quantities in one audited row and protect later stock', () => {
+  const moved = postMovement(initialInventory, stockCardMovement({ ...base, location: 'Supply room', details: 'Sedar 1', incoming: 0, outgoing: 3 }, true));
+  const id = moved.movements.at(-1)!.id;
+  const mixed = editStockMovement(moved, id, stockCardMovement({ ...base, location: 'Supply room', details: 'Sedar 1', incoming: 1, outgoing: 3 }, true), 'Include returned stock');
+  expect(mixed.movements).toHaveLength(moved.movements.length);
+  expect(mixed.movements.at(-1)!.id).toBe(id);
+  expect(mixed.movements.at(-1)!.edits![0].previous.quantity).toBe(3);
+  const corrected = editStockMovement(mixed, id, stockCardMovement({ ...base, location: 'Supply room', details: 'Sedar 1', incoming: 2, outgoing: 3 }, true), 'Verified return');
+  expect(corrected.movements.at(-1)!.edits![1].previous.card).toMatchObject({ incoming: 1, outgoing: 3 });
+  expect(stockBalance(corrected, base.item, 'Supply room')).toBe(19);
+  expect(stockBalance(corrected, base.item, 'Sedar 1')).toBe(6);
+  const used = postMovement(mixed, { ...base, type: 'Usage', from: 'Sedar 1', quantity: 7 });
+  expect(() => editStockMovement(used, id, stockCardMovement({ ...base, location: 'Supply room', details: 'Sedar 1', incoming: 2, outgoing: 3 }, true), 'Verified return')).toThrow('negative');
+});
+
+
+test('audit snapshots retain the row and running balance at each edit', () => {
+  const moved = postMovement(initialInventory, stockCardMovement({ ...base, location: 'Supply room', details: 'Sedar 1', incoming: 0, outgoing: 3 }, true));
+  const id = moved.movements.at(-1)!.id;
+  const first = editStockMovement(moved, id, stockCardMovement({ ...base, actor: 'manager.one@sedar.com', location: 'Supply room', details: 'Sedar 1', incoming: 1, outgoing: 3 }, true), 'Record returned stock');
+  const snapshot = first.movements.at(-1)!.edits![0].snapshots!;
+  expect(snapshot['Supply room'].before).toMatchObject({ incoming: 0, outgoing: 3, balance: 17, details: 'Sedar 1' });
+  expect(snapshot['Supply room'].after).toMatchObject({ incoming: 1, outgoing: 3, balance: 18 });
+  expect(snapshot['Sedar 1'].before).toMatchObject({ incoming: 3, outgoing: 0, balance: 8 });
+  expect(snapshot['Sedar 1'].after).toMatchObject({ incoming: 3, outgoing: 1, balance: 7 });
+  const second = editStockMovement(first, id, stockCardMovement({ ...base, actor: 'manager.two@sedar.com', location: 'Supply room', details: 'Sedar 1', incoming: 2, outgoing: 3 }, true), 'Verify returned quantity');
+  const audits = second.movements.at(-1)!.edits!;
+  expect(audits[0].snapshots).toEqual(snapshot);
+  expect(audits[1].snapshots!['Supply room'].before.balance).toBe(18);
+  expect(audits[1].snapshots!['Supply room'].after.balance).toBe(19);
+  expect(audits.map(edit => edit.actor)).toEqual(['manager.one@sedar.com','manager.two@sedar.com']);
 });
