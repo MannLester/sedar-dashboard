@@ -7,6 +7,7 @@ import { createRequisition, loadRequisitions, type RequisitionData, type Requisi
 import { loadFleet } from "@/app/fleet-actions";
 import { useAccess } from "./access-provider";
 import { mayEdit, vesselPath } from "@/lib/permissions";
+import { MaterialRequisitionForm } from "./material-requisition-form";
 import styles from "./new-requisition-screen.module.css";
 
 type Kind = "SR" | "SJR";
@@ -36,6 +37,10 @@ const catalog = [
 const num = (value: string | number) => parseFloat(String(value).replace(/,/g, "")) || 0;
 
 export function NewRequisitionScreen({ boat }: { boat: number }) {
+  const params = useSearchParams();
+  return params.get('type') === 'SJR' ? <JobRequisitionScreen boat={boat} /> : <MaterialRequisitionForm boat={boat} />;
+}
+function JobRequisitionScreen({ boat }: { boat: number }) {
   const router = useRouter();
   const params = useSearchParams();
   const access = useAccess();
@@ -112,7 +117,7 @@ export function NewRequisitionScreen({ boat }: { boat: number }) {
     <form ref={formRef} onSubmit={(event) => { event.preventDefault(); void save(false); }} className={styles.layout}>
       <div className={styles.main}>
         <div className={styles.switcher} role="group" aria-label="Requisition type">
-          <button type="button" aria-pressed={kind === "SR"} onClick={() => setForm((old) => ({ ...old, kind: "SR" }))}>
+          <button type="button" aria-pressed={kind === "SR"} onClick={() => router.push(`${vesselPath(access, boat, "requisitions")}/new?type=SR`)}>
             <span className={styles.typeMark} aria-hidden="true">SR</span>
             <strong>Ship Requisition (SR)</strong>
             <span>Materials, spares, lube oil & onboard consumables</span>

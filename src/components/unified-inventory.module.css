@@ -114,3 +114,9 @@
 .locationGroup > .tableWrap { border:0; border-radius:0; margin-bottom:0; }
 
 .locationPagination { padding:0 20px; }.locationPagination > div { align-items:center; gap:12px; }
+
+.requestStatus { display:inline-block; padding:5px 10px; border-radius:20px; background:#fef3c7; color:#92400e; font-size:12px; font-weight:600; white-space:nowrap; }
+.requestStatus[data-status=Received],.requestStatus[data-status=Approved] { background:#dbeafe; color:#1d4ed8; }
+.requestStatus[data-status=Completed] { background:#ccfbf1; color:#0f766e; }
+.requestStatus[data-status=Draft] { background:#f1f5f9; color:#475569; }
+.requestTimeline { margin:16px 0;padding:16px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc; }.requestTimeline h3{padding:12px 0;font-size:16px}.requestTimeline ol{list-style:decimal;padding-left:22px;display:grid;gap:12px}.requestTimeline li{font-size:13px}.requestTimeline p{margin:5px 0;color:#64748b;font-size:12px}
