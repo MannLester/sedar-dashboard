@@ -21,7 +21,7 @@ export function defaultPermissions(edit = false): Permissions {
     [key, { allowAccess: true, allowEdits: edit }],
   ))) as Permissions;
 }
-export type Access = { inventoryProfile?: "inventory-manager"; id: string; email: string; developer: boolean; permissions: Permissions; assignedVessel?: AssignedVessel };
+export type Access = { documentsManager?: boolean; inventoryProfile?: "inventory-manager"; id: string; email: string; developer: boolean; permissions: Permissions; assignedVessel?: AssignedVessel };
 export function vesselPath(access: Access, boat: number, section = "") {
   const base = access.assignedVessel === "sedar-1" && boat === 1 ? "/boats/sedar-1" : `/boats/${boat}`;
   const mapped = access.assignedVessel === "sedar-1" && boat === 1
@@ -60,6 +60,8 @@ export function routeKey(path: string): TabKey | null {
   return ({ documents: "documents", crew: "crew", inventory: "inventory", maintenance: "maintenance", reports: "reports", todo: "todo", menu: "menu" } as Record<string, TabKey>)[parts[0]] || null;
 }
 export function mayAccess(access: Access, path: string) {
+  if (path === '/document-control' || path.startsWith('/document-control/')) return !access.assignedVessel && (access.developer || !!access.documentsManager);
+  if (access.documentsManager && !access.developer) return false;
   if (access.assignedVessel && path === "/chief-engineer/monitoring")
     return access.permissions["vessel-maintenance"].allowAccess;
   if (access.assignedVessel) return path === `/boats/${access.assignedVessel}` || path.startsWith(`/boats/${access.assignedVessel}/`)
@@ -74,6 +76,7 @@ export function mayAccess(access: Access, path: string) {
   return (!path.startsWith("/boats/") || access.permissions.fleet.allowAccess) && (key ? access.permissions[key].allowAccess : access.permissions.menu.allowAccess);
 }
 export function mayEdit(access: Access, key: TabKey) {
+  if(access.documentsManager && !access.developer)return false;
   if (!access.developer && !access.assignedVessel && access.inventoryProfile === "inventory-manager")
     return key === "inventory" && access.permissions.inventory.allowAccess && access.permissions.inventory.allowEdits;
   if (access.assignedVessel) {
@@ -84,6 +87,7 @@ export function mayEdit(access: Access, key: TabKey) {
   return access.developer || (access.permissions[key].allowAccess && access.permissions[key].allowEdits && (!key.startsWith("vessel-") || access.permissions.fleet.allowAccess));
 }
 export function landing(access: Access) {
+  if(access.documentsManager && !access.assignedVessel)return '/document-control';
   if (access.assignedVessel) return mayAccess(access, `/boats/${access.assignedVessel}`) ? `/boats/${access.assignedVessel}` : "/access-pending";
   return ["/boats", "/", "/documents", "/crew", "/inventory", "/maintenance", "/reports", "/todo", "/menu"].find(path => mayAccess(access, path)) || "/access-pending";
 }
