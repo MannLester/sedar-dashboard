@@ -12,14 +12,11 @@
 .kpi span { font-size: 12px; }
 .kpi strong { margin-top: 16px; color: #0e233a; font-size: 32px; }
 .kpi svg { position: absolute; right: -12px; bottom: -12px; width: 110px; height: 110px; opacity: .06; }
-.kpi[data-tone="lead"] { border-color: #0e233a; background: #0e233a; color: white; }
-.kpi[data-tone="lead"] strong { color: white; }
-.kpi[data-tone="warning"] { background: linear-gradient(125deg, white 70%, #fef3c7); }
-.kpi[data-tone="warning"] strong { color: #92400e; }
-.kpi[data-tone="active"] { background: linear-gradient(125deg, white 70%, #dbeafe); }
-.kpi[data-tone="active"] strong { color: #1d4ed8; }
-.kpi[data-tone="clear"] { background: linear-gradient(125deg, white 70%, #ccfbf1); }
-.kpi[data-tone="clear"] strong { color: #0f766e; }
+.kpis > button.kpi { text-align:left; font:inherit; color:#475569; cursor:pointer; }
+.kpis > button.kpi[aria-pressed=true] { background:#0e233a; border-color:#0e233a; color:#fff; }
+.kpis > button.kpi[aria-pressed=true] strong { color:#fff; }
+.kpis > button.kpi:focus-visible { outline:2px solid #f59e0b; outline-offset:2px; }
+.kpis > button.kpi:hover { box-shadow:0 3px 12px #0e233a0d; }
 .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; padding: 16px; border: 1px solid #e2e8f0; border-radius: 12px; background: white; }
 .toolbar label:first-child { flex: 1 1 260px; }
 .toolbar label { flex: 1 1 150px; }
