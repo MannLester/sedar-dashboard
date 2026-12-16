@@ -1,0 +1,28 @@
+import { test, expect } from '@playwright/test';
+import { signatureComplete, materialRequestStatus, matchesMaterialRequest, type RequestSignature } from '../src/lib/material-request';
+test('a blank signature or tap does not enable submission',()=>{
+  expect(signatureComplete([])).toBe(false);
+  expect(signatureComplete([[[20,20]]])).toBe(false);
+  expect(signatureComplete([[[20,20],[21,21]]])).toBe(false);
+  expect(signatureComplete([[[20,20],[80,60],[110,30]]])).toBe(true);
+});
+test('invalid and oversized signature payloads are rejected',()=>{
+  for (const value of [null,{},[[[NaN,1],[80,60]]],[[[-1,1],[80,60]]],[[[401,1],[80,60]]],[[[1,141],[80,60]]],[[[1],[80,60]]],Array.from({length:101},()=>[[20,20],[80,60]])]) expect(signatureComplete(value as RequestSignature)).toBe(false);
+});
+
+import type { Requisition } from '../src/app/requisition-actions';
+
+const request = {id:7,boat:1,kind:'SR',status:'Pending Approval',requested_by:'sedar1@sedar.com',created_at:'2026-12-15T17:00:00Z',approved_by:null,completed_by:null,approved_at:null,completed_at:null,data:{title:'Filter refill',items:[{sku:'FF5206',name:'Fleet Guard filter',unit:'pcs',quantity:3,current:2,minimum:0}],materialForm:{department:'Engine',addressedTo:'Inventory Manager',purpose:'Service',requestDate:'2026-12-15',requestTime:'23:00',requestedBy:'sedar1@sedar.com',signature:[]}}} as Requisition;
+test('both dashboards resolve shared status with completion taking precedence over receipt',()=>{
+  expect(materialRequestStatus(request)).toBe('Submitted');
+  const received={...request,data:{...request.data,materialReceipt:{actor:'inventory@sedar.com',at:'2026-12-16T01:00:00Z',signature:[]}}};
+  expect(materialRequestStatus(received)).toBe('Received');
+  expect(materialRequestStatus({...received,status:'Completed'})).toBe('Completed');
+  expect(materialRequestStatus({...request,status:'Draft'})).toBe('Draft');
+  expect(materialRequestStatus({...received,status:'Approved'})).toBe('Approved');
+});
+test('material search combines item, actor, vessel, status and Manila submission dates',()=>{
+  for(const query of ['ff5206','ENGINE','sedar1@sedar.com','SR-2026-007','SR-7','Sedar 1'])expect(matchesMaterialRequest(request,{query})).toBe(true);
+  expect(matchesMaterialRequest(request,{query:'filter',status:'Submitted',vessel:'1',from:'2026-12-16',to:'2026-12-16'})).toBe(true);
+  for(const filters of [{status:'Received'},{vessel:'2'},{query:'unlisted'},{to:'2026-12-15'},{from:'2026-12-17'}])expect(matchesMaterialRequest(request,filters)).toBe(false);
+});

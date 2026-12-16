@@ -1,16 +1,17 @@
 "use server";
 
+import { signatureComplete, type MaterialForm } from "@/lib/material-request";
 import { getAccess } from "@/lib/access";
 import { dataset, supabase } from "@/lib/fleet-store";
 import { mayAccess, mayEdit, vesselPath } from "@/lib/permissions";
 
 export type RequisitionItem = {
   sku: string; name: string; quantity: number; unit: string; unitCost?: number; category?: string;
-  current: number; minimum: number; stockRecordId?: string;
+  remarks?: string; current: number; minimum: number; stockRecordId?: string;
 };
 export type RequisitionLine = { description: string; hours: number; cost?: number; system?: string; serviceType?: string; vendor?: string };
 export type RequisitionData = {
-  title: string; system?: string; priority?: string; vendor?: string; justification?: string;
+  materialReceipt?: { actor: string; at: string; signature: import("@/lib/material-request").RequestSignature }; materialForm?: MaterialForm; title: string; system?: string; priority?: string; vendor?: string; justification?: string;
   pmsReference?: string; serviceType?: string; targetDate?: string; category?: string;
   deliveryPort?: string; items?: RequisitionItem[]; scope?: RequisitionLine[];
   requestingOfficer?: string; attachments?: { id: string; name: string }[];
@@ -32,6 +33,9 @@ function validateSubmission(kind: "SJR" | "SR", data: RequisitionData) {
         !Array.isArray(data.scope) || !data.scope.length || data.scope.length > 20 ||
          !data.scope.every((line) => validString(line.description, 500) && validMoney(line.hours) && (line.cost === undefined || validMoney(line.cost))))
       throw new Error("Complete the job scope, vendor and justification.");
+  } else if (data.materialForm) {
+    const form = data.materialForm;
+    if (!validDate(form.requestDate) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(form.requestTime) || !validString(form.department) || !validString(form.addressedTo) || !validString(form.purpose, 2000) || !signatureComplete(form.signature) || !Array.isArray(data.items) || !data.items.length || data.items.length > 30 || !data.items.every(item => validString(item.name) && validString(item.sku,80) && validString(item.unit,40) && Number.isFinite(item.quantity) && item.quantity > 0 && validMoney(item.current) && (item.remarks === undefined || typeof item.remarks === 'string' && item.remarks.length <= 1000))) throw new Error('Complete the requisition fields, requested items, ROB and Requested by signature.');
   } else if (!validString(data.category) || !validString(data.deliveryPort) ||
       !Array.isArray(data.items) || !data.items.length || data.items.length > 30 ||
       !data.items.every((item) => validString(item.sku, 80) && validString(item.name) && validString(item.unit, 40) &&
@@ -56,11 +60,13 @@ export async function loadRequisitions(boat: number): Promise<Requisition[]> {
 export async function createRequisition(boat: number, kind: "SJR" | "SR", data: RequisitionData, draft = false) {
   if (kind !== "SJR" && kind !== "SR") throw new Error("Invalid requisition type.");
   const access = await requireAccess(boat, kind, true);
-  if (!data || !validString(data.title) || (!draft && !validDate(data.targetDate)) || (data.targetDate && !validDate(data.targetDate)) || JSON.stringify(data).length > 40000)
+  if (!data || !validString(data.title) || (!draft && !validDate(data.targetDate)) || (data.targetDate && !validDate(data.targetDate)) || JSON.stringify(data).length > 250000)
     throw new Error("Enter a title and valid target date.");
   if (data.attachments && (!Array.isArray(data.attachments) || data.attachments.length > 5 ||
       !data.attachments.every((file) => validString(file.name) && typeof file.id === "string" && file.id.startsWith(`${dataset()}/${boat}/requisitions/`))))
     throw new Error("Invalid supporting files.");
+  if (data.materialForm) data = { ...data, materialForm: { ...data.materialForm, requestedBy: access.email } };
+  data = { ...data, materialReceipt: undefined };
   if (!draft) validateSubmission(kind, data);
   if (kind === "SR" && !draft) {
     const stockIds = (data.items ?? []).map((item) => item.stockRecordId).filter(Boolean);
@@ -84,6 +90,7 @@ export async function advanceRequisition(boat: number, id: number, next: "Pendin
   const requisitions = await loadRequisitions(boat);
   const selected = requisitions.find((row) => row.id === id);
   if (!selected || !mayEdit(access, key(selected.kind, access.assignedVessel))) throw new Error("Requisition unavailable or read-only.");
+  if (selected.data.materialForm && next !== "Pending Approval") throw new Error("Material request verification and approval are handled separately from vessel submission.");
   if ((next === "Pending Approval" && selected.status !== "Draft") || (next === "Approved" && selected.status !== "Pending Approval") || (next === "Completed" && selected.status !== "Approved"))
     throw new Error("This requisition has changed. Reload and try again.");
   if (next === "Pending Approval") validateSubmission(selected.kind, selected.data);
@@ -91,5 +98,36 @@ export async function advanceRequisition(boat: number, id: number, next: "Pendin
     method: "POST",
     body: JSON.stringify({ p_dataset: dataset(), p_id: id, p_status: next, p_actor: access.email }),
   });
+  return loadRequisitions(boat);
+}
+
+async function requireInventoryInbox(write = false) {
+  const access = await getAccess();
+  if (!access || access.assignedVessel || (!access.developer && access.inventoryProfile !== 'inventory-manager') || !mayAccess(access, '/inventory') || (write && !mayEdit(access,'inventory'))) throw new Error('Inventory Manager access required.');
+  return access;
+}
+export async function loadMaterialInbox(): Promise<Requisition[]> {
+  await requireInventoryInbox();
+  return (await supabase(`/rest/v1/vessel_requisitions?dataset=eq.${encodeURIComponent(dataset())}&kind=eq.SR&status=neq.Draft&select=*&order=id.desc`)).json();
+}
+export async function receiveMaterialRequest(id: number, signature: import('@/lib/material-request').RequestSignature): Promise<Requisition[]> {
+  const access = await requireInventoryInbox(true);
+  if (!Number.isSafeInteger(id) || id < 1 || !signatureComplete(signature)) throw new Error('Sign Received by before receiving this request.');
+  const rows = await loadMaterialInbox(); const row = rows.find(r=>r.id===id);
+  if (!row) throw new Error('Material request unavailable.');
+  if (row.data.materialReceipt) return rows;
+  const query = new URLSearchParams({dataset:`eq.${dataset()}`,id:`eq.${id}`,kind:'eq.SR',status:'neq.Draft','data->materialReceipt':'is.null'});
+  await supabase(`/rest/v1/vessel_requisitions?${query}`,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({data:{...row.data,materialReceipt:{actor:access.email,at:new Date().toISOString(),signature}}})});
+  return loadMaterialInbox();
+}
+
+export async function completeMaterialRequest(boat: number, id: number): Promise<Requisition[]> {
+  const access = await requireAccess(boat,'SR',true);
+  if (access.assignedVessel !== `sedar-${boat}` || !Number.isSafeInteger(id) || id < 1) throw new Error('Only the assigned tugboat account can confirm arrival.');
+  const rows = await loadRequisitions(boat); const row = rows.find(r=>r.id===id && r.kind==='SR');
+  if (!row?.data.materialForm || !row.data.materialReceipt || row.status==='Draft') throw new Error('The Inventory Manager must receive this request first.');
+  if (row.status==='Completed') return rows;
+  const query = new URLSearchParams({dataset:`eq.${dataset()}`,id:`eq.${id}`,boat:`eq.${boat}`,kind:'eq.SR',status:`eq.${row.status}`,completed_at:'is.null','data->materialReceipt':'not.is.null'});
+  await supabase(`/rest/v1/vessel_requisitions?${query}`,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({status:'Completed',completed_by:access.email,completed_at:new Date().toISOString()})});
   return loadRequisitions(boat);
 }
