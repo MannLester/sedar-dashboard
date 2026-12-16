@@ -1,4 +1,5 @@
 "use client";
+import { StatusBadge } from "./status-badge";
 
 import { usePathname } from "next/navigation";
 import { useAccess } from "./access-provider";
@@ -90,7 +91,7 @@ export function VesselInventory({ boat, records, selected, lang, modalOpen, t, o
   const amount = (value: number | undefined, unit: string) => Number.isFinite(value) && value! >= 0
     ? `${value!.toLocaleString(lang === "fil" ? "fil-PH" : "en-GB")} ${unit}`
     : "—";
-  const badge = (record: RecordItem) => <span className={styles.status} data-status={stockGroup(record)}>{groupLabel(stockGroup(record))}</span>;
+  const badge = (record: RecordItem) => <StatusBadge status={stockGroup(record)}>{groupLabel(stockGroup(record))}</StatusBadge>;
   const clear = () => { setQuery(""); setFilter("All"); };
   const low = items.filter((record) => stockGroup(record) === "Low stock").length;
   const out = items.filter((record) => stockGroup(record) === "Out of stock").length;

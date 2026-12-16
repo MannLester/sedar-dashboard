@@ -1,4 +1,5 @@
 "use client";
+import { StatusBadge } from "./status-badge";
 
 import { useEffect, useId, useState } from "react";
 import { useAccess } from "./access-provider";
@@ -102,16 +103,15 @@ export function FleetDirectory({
     ? msg("In dry dock until 15 Dec", "Nasa dry dock hanggang 15 Dis")
     : msg("Batangas Port", "Daungan ng Batangas");
   const operationTag = (vessel: Vessel) => (
-    <span className={`badge ${styles.operation}`} data-operation={vessel.operation}>{t(vessel.operation)}</span>
+    <StatusBadge status={vessel.operation}>{t(vessel.operation)}</StatusBadge>
   );
   const attentionTag = (vessel: Vessel) => (
-    <span className={styles.attention} data-attention={vessel.attention}>
-      <ShellIcon name={vessel.issues.length ? "attention" : "check"} />
+    <StatusBadge status={vessel.issues.length ? "Needs attention" : "All clear"}>
       <span>{vessel.issues.length
         ? <><strong>{vessel.issues.length}</strong>{" "}{msg(`${vessel.issues.length === 1 ? "needs" : "need"} attention`, "kailangan ng pansin")}</>
         : <>{msg("All clear", "Maayos lahat")}<span className="sr-only">{msg(" · Nothing needs attention", " · Walang kailangang asikasuhin")}</span></>}
       </span>
-    </span>
+    </StatusBadge>
   );
 
   return (

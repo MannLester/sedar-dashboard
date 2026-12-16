@@ -1,4 +1,5 @@
 "use client";
+import { StatusBadge } from "./status-badge";
 import Link from "next/link";
 import { documentGroup } from "@/lib/documents";
 import { stockGroup } from "@/lib/inventory";
@@ -322,9 +323,9 @@ export function FleetPages({
                           Sedar {r.boat} &middot; {r.role || r.detail}
                         </p>
                       </div>
-                      <span className={"badge " + status(r)}>
+                      <StatusBadge status={status(r)} className="badge">
                         {t(label(r))}
-                      </span>
+                      </StatusBadge>
                       <span aria-hidden="true">&rsaquo;</span>
                     </button>
                   ))}

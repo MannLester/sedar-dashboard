@@ -1,4 +1,5 @@
 "use client";
+import { StatusBadge } from "./status-badge";
 
 import { usePathname } from "next/navigation";
 import { useAccess } from "./access-provider";
@@ -114,11 +115,11 @@ export function VesselRecordWorkspace({
     : record.days === 0 ? msg("Expires today", "Mapapaso ngayon")
     : msg(`${record.days} ${record.days === 1 ? "day" : "days"} left`, `${record.days} araw na lang`);
   const stateBadge = (record: RecordItem) => (
-    <span className={styles.status} data-status={crew ? reviewGroup(record) : documentGroup(record)}>
+    <StatusBadge status={crew ? reviewGroup(record) : documentGroup(record)}>
       {crew
         ? msg(reviewGroup(record), needsReview(record) ? "Kailangang suriin" : record.days === undefined ? "Hindi nakatala" : "Walang babala sa pagkapaso")
         : t(documentGroup(record) === "Expiring soon" ? msg("Due soon", "Malapit nang mapaso") : documentGroup(record))}
-    </span>
+    </StatusBadge>
   );
   const resetFilters = () => { setQuery(""); setFilter("All"); setRole(""); };
   async function downloadCopy(attachment: string, index: number) {

@@ -232,54 +232,7 @@
 .expiryCell small[data-status="Expiring soon"] {
   color: var(--warning);
 }
-.status {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 9px;
-  border-radius: 999px;
-  background: var(--success);
-  color: #fff;
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.4px;
-  line-height: 1.5;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.status[data-status="Expired"] {
-  background: var(--danger);
-}
-.status[data-status="Needs review"] {
-  background: var(--danger);
-}
-.status[data-status="Due now"] {
-  background: var(--danger);
-}
-.status[data-status="Due soon"] {
-  background: var(--warning);
-}
-.status[data-status="Out of stock"] {
-  background: var(--danger);
-}
-.status[data-status="Low stock"] {
-  background: var(--warning);
-}
-.status[data-status="Enough"] {
-  background: #e5f3ed;
-  color: #276c51;
-}
-.status[data-status="Not due"] {
-  background: #e5f3ed;
-  color: #276c51;
-}
-.status[data-status="No expiry flags"] {
-  background: #e5f3ed;
-  color: #276c51;
-}
-.status[data-status="Not recorded"] {
-  background: #edf1f4;
-  color: #52677a;
-}
+
 .documents .avatar {
   display: grid;
   place-items: center;
@@ -306,13 +259,7 @@
 [data-crew-workspace] .hasDetail .table th:nth-child(3) {
   width: 160px;
 }
-.status[data-status="Expiring soon"] {
-  background: var(--warning);
-}
-.status[data-status="No expiry"] {
-  background: #edf1f4;
-  color: #52677a;
-}
+
 .openDocument {
   display: grid;
   place-items: center;

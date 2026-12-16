@@ -1,3 +1,4 @@
+import { StatusBadge } from "@/components/status-badge";
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AlertTriangle, ArrowLeft, LockKeyhole, LockKeyholeOpen, RotateCcw } from 'lucide-react'
@@ -149,9 +150,9 @@ export function ChiefEngineerPmsPage({ headerActions, canEdit = true }: PmsPageP
                   {overdueTier ? 'Action Required' : 'Next Scheduled PMS'}
                 </span>
                 {overdueTier && (
-                  <span className="tech-status-badge tech-status-overdue inline-flex items-center gap-1.5">
+                  <StatusBadge status="Overdue">
                     <AlertTriangle size={12} aria-hidden="true" /> {dueCount} Overdue
-                  </span>
+                  </StatusBadge>
                 )}
               </div>
               <div className="mt-3 flex flex-row items-center gap-3.5">
@@ -329,7 +330,7 @@ export function ChiefEngineerPmsPage({ headerActions, canEdit = true }: PmsPageP
                       /{tier.checklist?.tasks.length ?? 0} tasks
                     </span>
                     {overdue ? (
-                      <span className="tech-status-badge tech-status-overdue">Overdue</span>
+                      <StatusBadge status="Overdue">Overdue</StatusBadge>
                     ) : (
                       <span className="text-[#116437]">Due now</span>
                     )}

@@ -1,3 +1,4 @@
+import { StatusBadge } from "@/components/status-badge";
 import {authorizeEngineer} from "../../persistence";
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
@@ -175,7 +176,7 @@ export function ChiefEngineerPmsReviewPage() {
               {engineTab.label} · {engineTab.className === 'main' ? 'Main Engine' : 'Auxiliary Generator'} · Odometer
               at execution: {odometer.toFixed(1)} HRS
             </span>
-            <span className="tech-status-badge tech-status-completed">All {total} tasks resolved</span>
+            <StatusBadge status="Completed">All {total} tasks resolved</StatusBadge>
           </p>
         </div>
         <div className="tech-header-actions">

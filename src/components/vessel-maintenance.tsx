@@ -1,4 +1,5 @@
 "use client";
+import { StatusBadge } from "./status-badge";
 
 import { usePathname } from "next/navigation";
 import { useAccess } from "./access-provider";
@@ -93,7 +94,7 @@ export function VesselMaintenance({ boat, records, selected, lang, modalOpen, t,
       : remaining === 0 ? msg("Service due now", "Kailangan na ng serbisyo")
       : msg(`${hours(remaining)} left`, `${hours(remaining)} na lang`);
   };
-  const badge = (record: RecordItem) => <span className={styles.status} data-status={maintenanceGroup(record)}>{groupLabel(maintenanceGroup(record))}</span>;
+  const badge = (record: RecordItem) => <StatusBadge status={maintenanceGroup(record)}>{groupLabel(maintenanceGroup(record))}</StatusBadge>;
   const clear = () => { setQuery(""); setFilter("All"); };
   const dueNow = equipment.filter((record) => maintenanceGroup(record) === "Due now").length;
   const dueSoon = equipment.filter((record) => maintenanceGroup(record) === "Due soon").length;

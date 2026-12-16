@@ -1,4 +1,5 @@
 "use client";
+import { StatusBadge } from "./status-badge";
 
 import Link from "next/link";
 import { useId } from "react";
@@ -73,7 +74,7 @@ export function VesselOverview({ boat, section = "", records, lang, t }: VesselO
         <p className={styles.eyebrow}>{msg("FLEET OPERATIONS · VESSEL WORKSPACE", "OPERASYON NG MGA BANGKA · WORKSPACE")}</p>
         <div className={styles.titleRow}>
           <h1 id={titleId}>M/TUG Sedar {boat}</h1>
-          <span className={`badge ${styles.operation}`} data-operation={operation}>{t(operation)}</span>
+          <StatusBadge status={operation}>{t(operation)}</StatusBadge>
         </div>
         <p className={styles.subtitle}>
           {msg(boat === 6 ? "In dry dock until 15 Dec" : "Batangas Port", boat === 6 ? "Nasa dry dock hanggang 15 Dis" : "Daungan ng Batangas")}

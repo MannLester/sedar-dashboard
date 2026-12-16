@@ -12,14 +12,7 @@
 .secondary { background: white; border: 1px solid #cbd5e1; color: #0e233a; }
 .secondary:hover { background: #f8fafc; border-color: #cbd5e1; }
 .primary:disabled, .rowAction:disabled, .adjust button:disabled { opacity: .5; cursor: not-allowed; }
-.pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; text-transform: uppercase; background: #ccfbf1; color: #0f766e; }
-.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #14b8a6; }
-.pill[data-tone="warning"] { background: #fef3c7; color: #92400e; }
-.pill[data-tone="warning"]::before { background: #f59e0b; }
-.pill[data-tone="critical"] { background: #fee2e2; color: #b91c1c; }
-.pill[data-tone="critical"]::before { background: #ef4444; }
-.pill[data-tone="active"] { background: #dbeafe; color: #1d4ed8; }
-.pill[data-tone="active"]::before { background: #2563eb; }
+
 .card, .split, .tableWrap, .kpi { border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px #0e233a0a; }
 .card { padding: 24px; margin-bottom: 20px; }
 .sectionHeading h2 { color: #0e233a; font-size: 20px; font-weight: 700; }

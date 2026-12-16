@@ -1,4 +1,5 @@
 "use client";
+import { StatusBadge } from "./status-badge";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -505,10 +506,10 @@ export default function Dashboard({ email }: { email: string }) {
     if (!mayEdit(access, sectionKey(section))) queueMicrotask(() => setAction(""));
   }, [access, section]);
   const badge = (r: RecordItem) => (
-    <span className={"badge " + status(r)}>
+    <StatusBadge status={status(r)} className="badge">
       {t(label(r))}
       {r.renewal ? " · " + msg("Renewal started", "Sinimulan ang renewal") : ""}
-    </span>
+    </StatusBadge>
   );
   const art = (b: number, hero = false) => (
     <div className={"art " + (hero ? "hero-art" : "")}>

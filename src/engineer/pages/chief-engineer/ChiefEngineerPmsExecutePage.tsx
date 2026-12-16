@@ -1,3 +1,4 @@
+import { StatusBadge } from "@/components/status-badge";
 import Image from "next/image";
 import {saveAttachment} from "@/lib/attachments";
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -280,17 +281,17 @@ export function ChiefEngineerPmsExecutePage() {
             <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-slate-500">
               <span className="tabular-nums">Odometer: {odometer.toFixed(1)} HRS</span>
               {readOnly ? (
-                <span className="tech-status-badge tech-status-completed">
+                <StatusBadge status="Completed">
                   Signed Off · Next due {nextDue.toLocaleString('en-US')} H
-                </span>
+                </StatusBadge>
               ) : due ? (
-                <span className="tech-status-badge inline-flex items-center gap-1.5 bg-[#ff4d2f] text-white shadow-sm">
+                <StatusBadge status="Due now">
                   <AlertTriangle size={12} aria-hidden="true" /> Due Now
-                </span>
+                </StatusBadge>
               ) : (
-                <span className="tech-status-badge tech-status-scheduled">
+                <StatusBadge status="Scheduled">
                   Scheduled · {remaining.toFixed(1)} H remaining
-                </span>
+                </StatusBadge>
               )}
             </p>
           </div>
