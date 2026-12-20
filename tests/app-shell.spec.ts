@@ -21,7 +21,7 @@ test("vessel hero appears only on overview and sections have no top tab strip", 
   for (const [section, title] of [
     ["documents", "Statutory & Certificates"],
     ["crew", "Crewing & Manning"],
-    ["parts", "PMS Console"],
+    ["parts", "Maintenance"],
     ["consumables", "Spares & Consumables"],
     ["requisitions", "Requisitions"],
   ]) {

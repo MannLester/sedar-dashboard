@@ -18,6 +18,7 @@ const paths: Record<string, string> = {
   tasks: "M9 5h12 M9 12h12 M9 19h12 M3 5l1 1 2-2 M3 12l1 1 2-2 M3 19l1 1 2-2",
   search: "M21 21l-5-5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
   anchor: "M12 7v14 M5 12H2a10 10 0 0 0 20 0h-3 M8 12h8 M15 4a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+  shield: "M12 3l8 3v6c0 4.4-3.4 8.2-8 9-4.6-.8-8-4.6-8-9V6z M9 12l2 2 4-4",
 };
 
 export function ShellIcon({ name }: { name: string }) {

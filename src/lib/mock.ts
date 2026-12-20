@@ -26,6 +26,14 @@ export type RecordItem = {
     completed?: { by: string; date: string; hours?: number; notes: string; task: string }[];
     updatedAt?: string;
   };
+  drill?: {
+    conductedAt: string;
+    nextDue: string;
+    officer: string;
+    durationMinutes?: number;
+    crewCount?: number;
+    remarks?: string;
+  };
 };
 export const boats = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 // Shared demo particulars already shown on the vessel pages; not verified fleet data.

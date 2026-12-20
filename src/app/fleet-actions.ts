@@ -19,7 +19,7 @@ export async function loadFleet() {
     return seed().map((data) => ({ id: data.id, data, revision: 0 }));
   }
   return (await rows()).filter((r) =>
-    mayAccess(access, vesselPath(access, r.data.boat, r.data.section)) || (!access.assignedVessel && mayAccess(access, `/${({consumables:"inventory",parts:"maintenance"} as Record<string,string>)[r.data.section] || r.data.section}`)),
+    mayAccess(access, vesselPath(access, r.data.boat, r.data.section)) || (!access.assignedVessel && mayAccess(access, `/${({consumables:"inventory",parts:"maintenance",drills:"maintenance"} as Record<string,string>)[r.data.section] || r.data.section}`)),
   );
 }
 export async function saveFleet(changes: FleetRow[]) {
@@ -42,7 +42,7 @@ export async function saveFleet(changes: FleetRow[]) {
       !Number.isInteger(r.boat) ||
       r.boat < 1 ||
       r.boat > 9 ||
-      !["documents", "crew", "consumables", "parts"].includes(r.section) ||
+      !["documents", "crew", "consumables", "parts", "drills"].includes(r.section) ||
       !r.name?.trim() ||
       !Array.isArray(r.history)
     )

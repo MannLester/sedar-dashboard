@@ -1,0 +1,203 @@
+.page {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  color: #475569;
+  font-size: 14px;
+}
+
+.heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.heading h1 {
+  margin: 0;
+  color: #0e233a;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.subtitle {
+  margin: 6px 0 0;
+  color: #475569;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.column {
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 1px 2px #0e233a0a;
+  overflow: hidden;
+}
+
+.columnHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 16px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.columnHead h2 {
+  margin: 0;
+  color: #0e233a;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.columnHead span {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drill {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.drill:last-child {
+  border-bottom: 0;
+}
+
+.drillTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.drillTop strong {
+  color: #0e233a;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.dates dt {
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.dates dd {
+  margin: 2px 0 0;
+  color: #0e233a;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.logButton {
+  justify-self: start;
+}
+
+/* Modal helpers layered over the shared PMS dialog styles. */
+.helper {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.previewField {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.fieldLabel {
+  color: #0e233a;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.previewField strong {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 7px 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f4f7fa;
+  color: #0e233a;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.participation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  gap: 14px;
+  align-items: end;
+}
+
+.participation .toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  color: #0e233a;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.participation .toggle input {
+  width: 16px;
+  min-height: 16px;
+  accent-color: #f59e0b;
+}
+
+@media (max-width: 1200px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .participation {
+    grid-template-columns: 1fr;
+  }
+}

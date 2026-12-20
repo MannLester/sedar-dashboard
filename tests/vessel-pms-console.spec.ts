@@ -1,7 +1,20 @@
 import { test, expect, database } from "./fixtures";
 import { defaultPermissions } from "../src/lib/permissions";
 
-/** The Maintenance route shows the PMS Console and nothing from the old flat section. */
+/** The maintenance launchpad routes every legacy alias; the console sits behind its CTA. */
+async function expectMaintenanceHub(page: import("@playwright/test").Page) {
+  await expect(page.getByRole("heading", { name: "Maintenance", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "PMS Console", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Safety Drills", exact: true })).toBeVisible();
+  await expect(page.getByText("400.0 hrs")).toBeVisible();
+  await expect(page.getByText("11 Drills")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open PMS Console" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open Safety Drills" })).toBeVisible();
+  // The console itself is not on the hub: no machinery tabs, no odometer strip.
+  await expect(page.getByRole("tablist", { name: "Machinery selector" })).toHaveCount(0);
+  await expect(page.getByText("PMS Odometer (Elapsed)")).toHaveCount(0);
+}
+
 async function expectPmsConsole(page: import("@playwright/test").Page) {
   await expect(page.getByRole("heading", { name: "PMS Console", exact: true })).toBeVisible();
   // Equipment tabs, odometer readout and the due routine are all inspectable.
@@ -24,7 +37,7 @@ async function expectPmsConsole(page: import("@playwright/test").Page) {
   await expect(page.locator("[data-vessel-navigation]")).toHaveCount(0);
 }
 
-test("every sedar 1 maintenance route opens the PMS Console", async ({ page }) => {
+test("every sedar 1 maintenance route opens the launchpad and its PMS Console", async ({ page }) => {
   await page.context().clearCookies();
   await page.goto("/login");
   await page.getByLabel("Email address").fill("sedar1@sedar.com");
@@ -33,7 +46,7 @@ test("every sedar 1 maintenance route opens the PMS Console", async ({ page }) =
   await expect(page).toHaveURL(/\/boats\/sedar-1$/);
 
   // Canonical route, the parts alias, the legacy boat-1 path and the ?boat=1 workspace
-  // URL all resolve to the same Maintenance (PMS) screen for the assigned crew.
+  // URL all resolve to the same Maintenance launchpad for the assigned crew.
   for (const route of [
     "/boats/sedar-1/maintenance",
     "/boats/sedar-1/parts",
@@ -42,8 +55,13 @@ test("every sedar 1 maintenance route opens the PMS Console", async ({ page }) =
   ]) {
     await page.goto(route);
     await expect(page).toHaveURL(/\/boats\/sedar-1\/maintenance$/);
-    await expectPmsConsole(page);
+    await expectMaintenanceHub(page);
   }
+
+  // The console opens from the hub CTA on its own sub-route.
+  await page.getByRole("link", { name: "Open PMS Console" }).click();
+  await expect(page).toHaveURL(/\/boats\/sedar-1\/maintenance\/pms$/);
+  await expectPmsConsole(page);
 
   // Edit permission is on for this account: the due routine can be started.
   await expect(page.getByRole("button", { name: /Start Checklist/ })).toBeEnabled();
@@ -76,6 +94,9 @@ test("view-only maintenance permission blocks checklist start and sign-off", asy
     });
     // A non-vessel (shore) account opens boat 1 maintenance directly.
     await page.goto("/boats/1/parts");
+    await expectMaintenanceHub(page);
+    await page.getByRole("link", { name: "Open PMS Console" }).click();
+    await expect(page).toHaveURL(/\/boats\/1\/parts\/pms$/);
     await expectPmsConsole(page);
     // Inspection of engine readiness stays available…
     await expect(page.getByRole("heading", { name: "PMS Console", exact: true })).toBeVisible();

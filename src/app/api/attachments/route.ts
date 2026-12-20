@@ -10,8 +10,16 @@ export async function POST(request: Request) {
       file = form.get("file"),
       boat = Number(form.get("boat")),
       section = String(form.get("section"));
+    const allowedTypes = [
+      "image/png",
+      "image/jpeg",
+      "image/webp",
+      "image/gif",
+      // Safety drill evidence may be a PDF report as well as a photo.
+      ...(section === "drills" ? ["application/pdf"] : []),
+    ];
     if (
-      !["documents", "crew", "engineer"].includes(section) ||
+      !["documents", "crew", "engineer", "drills"].includes(section) ||
       !mayEdit(access, section === "engineer" ? "engineer-pms" : sectionKey(section)) ||
       (access.assignedVessel && boat !== 1)
     )
@@ -19,9 +27,7 @@ export async function POST(request: Request) {
     if (
       !(file instanceof File) ||
       file.size > 3000000 ||
-      !["image/png", "image/jpeg", "image/webp", "image/gif"].includes(
-        file.type,
-      ) ||
+      !allowedTypes.includes(file.type) ||
       !Number.isInteger(boat) ||
       boat < 1 ||
       boat > 9

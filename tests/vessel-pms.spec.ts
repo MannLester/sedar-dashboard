@@ -1,12 +1,23 @@
 import { test, expect } from "./fixtures";
 
-test("maintenance route renders only the PMS Console with a working Daily Engine Log", async ({ page }) => {
+test("maintenance route opens the launchpad and its PMS Console sub-route", async ({ page }) => {
   await page.goto("/boats/1/parts");
 
-  // The console is the only view: no duplicated lower Maintenance (PMS) section —
-  // header block, Equipment Running Hours strip, KPI row and the schedule /
-  // defect / history tables are all gone.
+  // The bare route is the 2-card launchpad: PMS Console and Safety Drills.
+  // The console itself (and its Daily Engine Log / New Work Order actions)
+  // lives one level down, so none of them render on the hub.
+  await expect(page.getByRole("heading", { name: "Maintenance", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "PMS Console", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Safety Drills", exact: true })).toBeVisible();
+  await expect(page.getByText("400.0 hrs")).toBeVisible();
+  await expect(page.getByText("11 Drills", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 Overdue", { exact: true })).toBeVisible();
+  await expect(page.locator(".tech-header-actions")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "+ New Work Order" })).toHaveCount(0);
+  await expect(page.getByRole("tablist", { name: "Machinery selector" })).toHaveCount(0);
+
+  // No duplicated lower Maintenance (PMS) section either — no work-order table,
+  // no equipment meter strip, no KPI summary row.
   await expect(page.getByRole("region", { name: "Planned maintenance system" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Equipment Running Hours" })).toHaveCount(0);
   await expect(page.getByRole("group", { name: "PMS views" })).toHaveCount(0);
@@ -19,7 +30,10 @@ test("maintenance route renders only the PMS Console with a working Daily Engine
   await expect(page.locator("[data-vessel-navigation]")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /M\/TUG Sedar 1/ })).toHaveCount(0);
 
-  // Both page actions live in the console's top-right header.
+  // The hub CTA opens the PMS Console sub-route with both page actions.
+  await page.getByRole("link", { name: "Open PMS Console" }).click();
+  await expect(page).toHaveURL(/\/boats\/1\/parts\/pms$/);
+  await expect(page.getByRole("heading", { name: "PMS Console", exact: true })).toBeVisible();
   const header = page.locator(".tech-header-actions");
   const logLink = header.getByRole("link", { name: "Daily Engine Log" });
   await expect(logLink).toHaveCount(1);

@@ -25,7 +25,7 @@ export type Access = { documentsManager?: boolean; inventoryProfile?: "inventory
 export function vesselPath(access: Access, boat: number, section = "") {
   const base = access.assignedVessel === "sedar-1" && boat === 1 ? "/boats/sedar-1" : `/boats/${boat}`;
   const mapped = access.assignedVessel === "sedar-1" && boat === 1
-    ? ({ parts: "maintenance", consumables: "inventory" } as Record<string, string>)[section] || section : section;
+    ? ({ parts: "maintenance", drills: "maintenance", consumables: "inventory" } as Record<string, string>)[section] || section : section;
   return `${base}${mapped ? `/${mapped}` : ""}`;
 }
 export function tugboatCrewPreset(): Permissions {
@@ -44,7 +44,7 @@ export function normalizePermissions(value: unknown): Permissions {
   return result;
 }
 export function sectionKey(section: string): TabKey {
-  return ({ documents: "vessel-documents", crew: "vessel-crew", consumables: "vessel-inventory", parts: "vessel-maintenance", requisitions: "vessel-requisitions" } as Record<string, TabKey>)[section] || "vessel-overview";
+  return ({ documents: "vessel-documents", crew: "vessel-crew", consumables: "vessel-inventory", parts: "vessel-maintenance", drills: "vessel-maintenance", requisitions: "vessel-requisitions" } as Record<string, TabKey>)[section] || "vessel-overview";
 }
 export function routeKey(path: string): TabKey | null {
   if(path.startsWith("/chief-engineer")) return path.includes("history") ? "engineer-history" : path.includes("/pms") ? "engineer-pms" : path.includes("/monitoring") ? "engineer-log" : "engineer";
@@ -52,7 +52,9 @@ export function routeKey(path: string): TabKey | null {
   if (!parts.length) return "dashboard";
   if (parts[0] === "boats") {
     if (parts[1] === "sedar-1") {
-      if (parts.length > 3 && !(parts[2] === "requisitions" && parts[3] === "new" && parts.length === 4)) return null;
+      const maintenanceSub =
+        parts[2] === "maintenance" && parts.length === 4 && (parts[3] === "pms" || parts[3] === "drills");
+      if (parts.length > 3 && !maintenanceSub && !(parts[2] === "requisitions" && parts[3] === "new" && parts.length === 4)) return null;
       return ({ "": "vessel-overview", maintenance: "vessel-maintenance", documents: "vessel-documents", crew: "vessel-crew", inventory: "vessel-inventory", requisitions: "vessel-requisitions" } as Record<string, TabKey>)[parts[2] || ""] || null;
     }
     return parts[1] ? sectionKey(parts[2] || "") : "fleet";
@@ -95,8 +97,9 @@ export function landing(access: Access) {
 /**
  * Legacy maintenance URLs all mean the same screen for the assigned Sedar 1 crew:
  * the pre-redesign boat-1 paths, the `parts` alias and the `?boat=1` workspace URL
- * resolve to the canonical Maintenance (PMS) route so they open the PMS Console
- * instead of bouncing to the vessel overview. Returns null for every other path.
+ * resolve to the canonical Maintenance hub route so they open the 2-card launchpad
+ * (PMS Console + Safety Drills) instead of bouncing to the vessel overview.
+ * Returns null for every other path.
  */
 export function legacyMaintenanceLanding(access: Access, path: string, search = "") {
   if (access.assignedVessel !== "sedar-1") return null;

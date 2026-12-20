@@ -11,7 +11,7 @@ export async function saveAttachment(
     method: "POST",
     body: form,
   });
-  if (!response.ok) throw new Error("Unable to upload image (maximum 3 MB).");
+  if (!response.ok) throw new Error("Unable to upload attachment (maximum 3 MB).");
   return (await response.json()).id;
 }
 export async function openAttachment(id: string): Promise<Blob | undefined> {

@@ -16,15 +16,19 @@ test("registered Sedar 1 account sees the shared sidebar and full vessel modules
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
   await expect(navigation.getByRole("link")).toHaveCount(6);
   await expect(navigation.getByRole("link", { name: "Fleet" })).toHaveCount(0);
-  await navigation.getByRole("link", { name: "Maintenance (PMS)" }).click();
+  await navigation.getByRole("link", { name: "Maintenance" }).click();
   await expect(page).toHaveURL(/\/boats\/sedar-1\/maintenance$/);
+  // The hub routes to the PMS Console, which owns the Daily Engine Log entry.
+  await expect(page.getByRole("heading", { name: "Maintenance", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Open PMS Console" }).click();
+  await expect(page).toHaveURL(/\/boats\/sedar-1\/maintenance\/pms$/);
   await expect(page.getByRole("link", { name: "Daily Engine Log" })).toBeVisible();
   await page.getByRole("link", { name: "Daily Engine Log" }).click();
   await expect(page).toHaveURL(/\/chief-engineer\/monitoring\?vessel=sedar-1$/);
   await expect(page.getByRole("heading", { name: "Daily Engine Monitoring" })).toBeVisible();
   await expect(page.getByRole("tab", { name: /GEN 3/ })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Vessel" })).toHaveCount(0);
-  await page.goto("/boats/sedar-1/maintenance");
+  await page.goto("/boats/sedar-1/maintenance/pms");
   await expect(page.getByRole("heading", { name: "PMS Console", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Start Checklist/ })).toBeEnabled();
   await navigation.getByRole("link", { name: "Requisitions" }).click();
@@ -44,16 +48,28 @@ test("registered Sedar 1 account sees the shared sidebar and full vessel modules
 test("vessel crew preset can be applied and shore audit cannot log PMS", async ({ page, testAccount }) => {
   const permissions = defaultPermissions(true);
   permissions["vessel-maintenance"] = { allowAccess: true, allowEdits: false };
+  // Shore accounts resolve Maintenance edits through the unmapped `maintenance` key,
+  // and the Daily Engine Monitoring page is gated by `engineer-log`.
+  permissions["maintenance"] = { allowAccess: true, allowEdits: false };
+  permissions["engineer-log"] = { allowAccess: false, allowEdits: false };
   try {
     await database(`?id=eq.${testAccount.id}`, { method: "PATCH", body: JSON.stringify({ permissions }) });
     await page.goto("/boats/sedar-1");
-    await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Maintenance (PMS)" }).click();
-    await expect(page.getByRole("link", { name: "Daily Engine Log" })).toHaveCount(0);
-    await page.goto("/chief-engineer/monitoring?vessel=sedar-1");
-    await expect(page).toHaveURL(/\/boats\/sedar-1$/);
+    await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Maintenance" }).click();
+    await expect(page).toHaveURL(/\/maintenance$/);
     await page.goto("/boats/sedar-1/maintenance");
+    // The hub carries no console actions of its own…
+    await expect(page.getByRole("heading", { name: "Maintenance", exact: true })).toBeVisible();
+    await expect(page.locator(".tech-header-actions")).toHaveCount(0);
+    // …and the view-only console cannot log either.
+    await page.getByRole("link", { name: "Open PMS Console" }).click();
+    await expect(page).toHaveURL(/\/boats\/sedar-1\/maintenance\/pms$/);
+    await expect(page.locator(".tech-header-actions")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "+ New Work Order" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Start Checklist/ }).first()).toBeDisabled();
+    await page.goto("/chief-engineer/monitoring?vessel=sedar-1");
+    // Without engineer-log access the monitoring route bounces to the fleet landing.
+    await expect(page).toHaveURL(/\/boats$/);
   } finally {
     await database(`?id=eq.${testAccount.id}`, { method: "PATCH", body: JSON.stringify({ permissions: defaultPermissions(true) }) });
   }

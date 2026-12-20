@@ -19,6 +19,8 @@ import { VesselDocuments } from "@/components/vessel-documents";
 import { VesselCrew } from "@/components/vessel-crew";
 import { VesselMaintenance } from "@/components/vessel-maintenance";
 import { VesselMaintenanceConsole } from "@/components/vessel-maintenance-console";
+import { VesselMaintenanceHub } from "@/components/vessel-maintenance-hub";
+import { VesselSafetyDrills } from "@/components/vessel-safety-drills";
 import { UnifiedInventory } from "@/components/unified-inventory";
 import { loadFleet, saveFleet, type FleetRow } from "@/app/fleet-actions";
 import EngineerWorkspace from "./engineer-workspace";
@@ -117,9 +119,18 @@ export default function Dashboard({ email }: { email: string }) {
   const vesselAccount = access.assignedVessel === "sedar-1";
   const boat = segments[0] === "boats" ? segments[1] === "sedar-1" ? 1 : Number(segments[1]) : workspace ? Number(query.get("boat")) : 0;
   const section = workspace ? workSection : vesselAccount ? ({ maintenance: "parts", inventory: "consumables" } as Record<string, string>)[segments[2]] || segments[2] || "" : segments[2] || "";
-  // M/TUG Sedar 1 keeps the Engine Room PMS Console as its primary Maintenance view;
-  // the flat task table stays secondary underneath it.
-  const pmsConsole = boat === 1 && section === "parts";
+  // M/TUG Sedar 1's Maintenance section is a launchpad: the bare route opens the
+  // 2-card hub, `…/pms` opens the Engine Room PMS Console and `…/drills` opens
+  // the Safety Drills record book (aliases land on the hub). The section reads
+  // `parts` for the assigned crew's mapped URLs and `maintenance` elsewhere.
+  const maintenanceRoute = boat === 1 && (section === "parts" || section === "maintenance");
+  const maintenanceView: "" | "hub" | "pms" | "drills" = maintenanceRoute
+    ? segments[3] === "pms"
+      ? "pms"
+      : segments[3] === "drills"
+        ? "drills"
+        : "hub"
+    : "";
   const vesselUrl = (part = "") => vesselPath(access, 1, part);
   const [records, setRecords] = useState<RecordItem[]>([]);
   const [revisions, setRevisions] = useState(new Map<string, number>());
@@ -536,7 +547,7 @@ export default function Dashboard({ email }: { email: string }) {
   const inventoryManager = !vesselAccount && access.inventoryProfile === "inventory-manager";
   const nav = vesselAccount ? [
     ["overview", "Overview", vesselUrl()],
-    ["maintenance", "Maintenance (PMS)", vesselUrl("parts")],
+    ["maintenance", "Maintenance", vesselUrl("parts")],
     ["documents", "Documents", vesselUrl("documents")],
     ["crew", "Crew", vesselUrl("crew")],
     ["inventory", "Inventory", vesselUrl("consumables")],
@@ -565,7 +576,7 @@ export default function Dashboard({ email }: { email: string }) {
   const navActive = (url: string) => {
     if (url === '/inventory?tab=requests') return path === '/inventory' && query.get('tab') === 'requests';
     if (url === '/inventory') return (path === '/inventory' && query.get('tab') !== 'requests') || path.startsWith('/inventory/items/');
-    return path === url || path.startsWith(`${url}/`) && url.endsWith('/requisitions') || !!vesselAccount && path === '/chief-engineer/monitoring' && url === vesselUrl('parts');
+    return path === url || path.startsWith(`${url}/`) && url.endsWith('/requisitions') || !!vesselAccount && path === '/chief-engineer/monitoring' && url === vesselUrl('parts') || !!vesselAccount && url === vesselUrl('parts') && path.startsWith(`${url}/`);
   };
   const isKnown = page === "chief-engineer" ||
     ["documents","crew","inventory","maintenance","reports","help"].includes(page) ||
@@ -766,8 +777,9 @@ export default function Dashboard({ email }: { email: string }) {
                    <li>
                      {section ? <Link href={vesselAccount ? vesselUrl() : vesselLanding(access, boat)}>Sedar {boat}</Link> : <span aria-current="page">Sedar {boat}</span>}
                    </li>
-                    {section && <li>{section === "requisitions" && segments[3] === "new" ? <Link href={vesselPath(access, boat, "requisitions")}>Requisitions</Link> : <span aria-current="page">{t(sectionLabel(section))}</span>}</li>}
+                    {section && <li>{section === "requisitions" && segments[3] === "new" ? <Link href={vesselPath(access, boat, "requisitions")}>Requisitions</Link> : maintenanceRoute && segments[3] ? <Link href={vesselPath(access, boat, "parts")}>{t(sectionLabel(section))}</Link> : <span aria-current="page">{t(sectionLabel(section))}</span>}</li>}
                    {section === "requisitions" && segments[3] === "new" && <li><span aria-current="page">New Request</span></li>}
+                   {maintenanceRoute && segments[3] && <li><span aria-current="page">{segments[3] === "drills" ? "Safety Drills" : "PMS Console"}</span></li>}
                 </> : <li><span aria-current="page">{t("Fleet")}</span></li>}
             </ol>
           </nav>}
@@ -1034,12 +1046,26 @@ export default function Dashboard({ email }: { email: string }) {
                 </>
               )}
               {page === "boats" && boat > 0 && boats.includes(boat) && section === "requisitions" && segments[3] === "new" && <NewRequisitionScreen boat={boat} />}
-              {page === "boats" && boat > 0 && boats.includes(boat) && !workspace && !segments[3] && ["", "documents", "crew", "parts", "consumables", "requisitions"].includes(section) && (
+              {page === "boats" && boat > 0 && boats.includes(boat) && !workspace && !segments[3] && !maintenanceRoute && ["", "documents", "crew", "parts", "consumables", "requisitions"].includes(section) && (
                 <VesselOperationalWorkspace boat={boat} section={section} records={visibleRecords} />
               )}
-              {page !== "inventory" && boat > 0 && boats.includes(boat) && (workspace || !["", "documents", "crew", "parts", "consumables", "requisitions"].includes(section)) && (
+              {page !== "inventory" && boat > 0 && boats.includes(boat) && maintenanceRoute && (
+                maintenanceView === "pms" ? (
+                  <VesselMaintenanceConsole key={`${boat}-pms`} boat={boat} />
+                ) : maintenanceView === "drills" ? (
+                  <VesselSafetyDrills
+                    key={`${boat}-drills`}
+                    boat={boat}
+                    records={visibleRecords}
+                    onPersist={persist}
+                  />
+                ) : (
+                  <VesselMaintenanceHub key={`${boat}-hub`} boat={boat} records={visibleRecords} />
+                )
+              )}
+              {page !== "inventory" && boat > 0 && boats.includes(boat) && !maintenanceRoute && (workspace || !["", "documents", "crew", "parts", "consumables", "requisitions"].includes(section)) && (
                 <>
-                  {workspace ? (pmsConsole ? null : <div className="page-heading"><h1>{t(sectionLabel(section))} - Sedar {boat}</h1><Link href={`/boats/${boat}/${section}`}>Back to vessel</Link></div>) : <VesselOverview boat={boat} section={section} records={records} lang={lang} t={t} />}
+                  {workspace ? <div className="page-heading"><h1>{t(sectionLabel(section))} - Sedar {boat}</h1><Link href={`/boats/${boat}/${section}`}>Back to vessel</Link></div> : <VesselOverview boat={boat} section={section} records={records} lang={lang} t={t} />}
                   {!section ? (
                     <div className="overview-columns">
                       <div className="panel urgent">
@@ -1122,11 +1148,7 @@ export default function Dashboard({ email }: { email: string }) {
                   ) : section === "consumables" ? (
                     <UnifiedInventory key={boat} boat={boat} />
                   ) : section === "parts" ? (
-                    pmsConsole ? (
-                      <VesselMaintenanceConsole key={`${boat}-parts`} boat={boat} />
-                    ) : (
-                      maintenanceWorkspace
-                    )
+                    maintenanceWorkspace
                   ) : section === "documents" || section === "crew" ? (
                     <RecordWorkspace
                       key={`${boat}-${section}`}
