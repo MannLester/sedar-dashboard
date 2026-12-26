@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Dashboard from "@/components/dashboard";
+import { ShellSkeleton } from "@/components/shell-skeleton";
 import { redirect } from "next/navigation";
 import { getAccess } from "@/lib/access";
 import { legacyMaintenanceLanding, landing, mayAccess } from "@/lib/permissions";
@@ -24,7 +25,7 @@ async function AuthenticatedDashboard({ params, searchParams }: PageProps<"/[[..
 
 export default function Page(props: PageProps<"/[[...path]]">) {
   return (
-    <Suspense fallback={<p role="status" className="load-announcer">Loading Sedar</p>}>
+    <Suspense fallback={<ShellSkeleton />}>
       <AuthenticatedDashboard {...props} />
     </Suspense>
   );

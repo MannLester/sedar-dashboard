@@ -11,6 +11,7 @@ import { useAccess } from "./access-provider";
 import { mayAccess, mayEdit, sectionKey, vesselLanding, landing, vesselPath } from "@/lib/permissions";
 import { authorizeEdits } from "@/app/access-actions";
 import { ShellIcon } from "@/components/shell-icon";
+import { ShellSkeleton } from "@/components/shell-skeleton";
 import { FleetDirectory } from "@/components/fleet-directory";
 import { VesselOverview } from "@/components/vessel-overview";
 import { VesselOperationalWorkspace } from "@/components/vessel-operational-workspace";
@@ -136,6 +137,8 @@ export default function Dashboard({ email }: { email: string }) {
   const [revisions, setRevisions] = useState(new Map<string, number>());
   const [loadError, setLoadError] = useState(false);
   const [ready, setReady] = useState(false);
+  const [skeletonExiting, setSkeletonExiting] = useState(false);
+  const [skeletonGone, setSkeletonGone] = useState(false);
   const [lang, setLang] = useState("en");
   const [large, setLarge] = useState(false);
   const sidebarCollapsed = useSidebarCollapsed();
@@ -194,6 +197,15 @@ export default function Dashboard({ email }: { email: string }) {
     window.addEventListener("focus",refresh);
     return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",refresh);};
   }, [action,busy,path]);
+  // Once fleet data is ready the skeleton crossfades out over the incoming
+  // content so the shell swap never cuts to a blank frame. Reduced motion
+  // skips the fade through CSS; an error swaps the skeleton for a panel.
+  useEffect(() => {
+    if (!ready || loadError) return;
+    const fade = window.setTimeout(() => setSkeletonExiting(true), 0);
+    const gone = window.setTimeout(() => setSkeletonGone(true), 450);
+    return () => { window.clearTimeout(fade); window.clearTimeout(gone); };
+  }, [ready, loadError]);
   async function persist(next: RecordItem[]) {
     const changes=next.filter(r=>JSON.stringify(r)!==JSON.stringify(records.find(old=>old.id===r.id))).map(data=>({id:data.id,data,revision:revisions.get(data.id)||0}));
     if(changes.length) acceptRows(await saveFleet(changes));
@@ -621,6 +633,17 @@ export default function Dashboard({ email }: { email: string }) {
   );
   return (
     <div className={`app sidebar-reference${ready ? " sidebar-ready" : ""}${large ? " large" : ""}${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
+      {!ready && loadError && (
+        <div className="shell-load-error" role="alert">
+          <div className="shell-load-error-card">
+            <p className="eyebrow">FLEET OPERATIONS</p>
+            <h1>Unable to load fleet data</h1>
+            <p>Check your connection and try again.</p>
+            <button type="button" className="button" onClick={() => window.location.reload()}>Retry</button>
+          </div>
+        </div>
+      )}
+      {!skeletonGone && !loadError && <ShellSkeleton exiting={skeletonExiting} />}
       <a className="skip-link" href="#main-content">
         {msg("Skip to content", "Lumaktaw sa nilalaman")}
       </a>
@@ -901,11 +924,7 @@ export default function Dashboard({ email }: { email: string }) {
               </button>
             </div>
           )}
-          {!ready ? (
-            <div className="panel">
-              {loadError ? <><p>Unable to load fleet data.</p><button onClick={()=>window.location.reload()}>Retry</button></> : msg("Loading your fleet...", "Kinakarga ang mga bangka...")}
-            </div>
-          ) : (
+          {!ready ? null : (
             <>
               {page === "chief-engineer" && <EngineerWorkspace />}
               {page === "inventory" && <UnifiedInventory />}
