@@ -762,6 +762,7 @@ export default function Dashboard({ email }: { email: string }) {
       </aside>
       <div className="workspace">
         <main
+          key={path}
           id="main-content"
           tabIndex={-1}
           className={`workspace-content${page === "boats" && !boat ? " fleet-page" : ""}${path === "/chief-engineer/monitoring" ? " monitoring-page" : ""}`}

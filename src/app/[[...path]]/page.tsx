@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { getAccess } from "@/lib/access";
 import { legacyMaintenanceLanding, landing, mayAccess } from "@/lib/permissions";
 import { AccessProvider } from "@/components/access-provider";
-import { DashboardLoader } from "@/components/dashboard-loader";
 
 async function AuthenticatedDashboard({ params, searchParams }: PageProps<"/[[...path]]">) {
   const path = "/" + ((await params).path || []).join("/");
@@ -20,12 +19,12 @@ async function AuthenticatedDashboard({ params, searchParams }: PageProps<"/[[..
     ).toString();
     redirect(legacyMaintenanceLanding(session, path, query) ?? landing(session));
   }
-  return <AccessProvider initial={session}><DashboardLoader key={path} opening /><Dashboard email={session.email} /></AccessProvider>;
+  return <AccessProvider initial={session}><Dashboard email={session.email} /></AccessProvider>;
 }
 
 export default function Page(props: PageProps<"/[[...path]]">) {
   return (
-    <Suspense fallback={<DashboardLoader />}>
+    <Suspense fallback={<p role="status" className="load-announcer">Loading Sedar</p>}>
       <AuthenticatedDashboard {...props} />
     </Suspense>
   );

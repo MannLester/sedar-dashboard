@@ -138,3 +138,37 @@
     padding: 0;
   }
 }
+
+/* Screen-change cascade: dashboard.tsx keys <main> by pathname, so these
+   animations replay whenever the user opens a page or changes screen. Gated
+   on `sidebar-ready` so the stagger starts exactly when the shell becomes
+   visible after a route remount. Opacity only ΓÇö layout geometry, fixed
+   overlays and measurement are never shifted. */
+.sidebar-reference.sidebar-ready .workspace-content > * {
+  animation: page-cascade 380ms ease-out backwards;
+}
+.sidebar-reference.sidebar-ready .workspace-content > *:nth-child(2) {
+  animation-delay: 60ms;
+}
+.sidebar-reference.sidebar-ready .workspace-content > *:nth-child(3) {
+  animation-delay: 120ms;
+}
+.sidebar-reference.sidebar-ready .workspace-content > *:nth-child(4) {
+  animation-delay: 180ms;
+}
+.sidebar-reference.sidebar-ready .workspace-content > *:nth-child(5) {
+  animation-delay: 240ms;
+}
+.sidebar-reference.sidebar-ready .workspace-content > *:nth-child(n + 6) {
+  animation-delay: 300ms;
+}
+@keyframes page-cascade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-reference.sidebar-ready .workspace-content > * {
+    animation: none;
+  }
+}
