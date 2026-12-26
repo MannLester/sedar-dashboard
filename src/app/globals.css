@@ -2424,16 +2424,24 @@ html[data-intro].intro-exit body::after {
   gap: 26px;
   overflow: hidden;
 }
-.sidebar-reference.sidebar-collapsed .shell-skeleton-rail {
+/* The pre-paint script mirrors the saved sidebar preference onto <html>, so
+   the skeleton rail matches the real shell from the first frame — including
+   the Suspense fallback, which renders before the dashboard exists. */
+html.sidebar-skeleton-collapsed .shell-skeleton-rail {
   flex-basis: var(--sidebar-collapsed-width, 52px);
+  padding-inline: 6px;
 }
-.sidebar-reference.sidebar-collapsed .sk-brand-name,
-.sidebar-reference.sidebar-collapsed .sk-line,
-.sidebar-reference.sidebar-collapsed .sk-section {
+html.sidebar-skeleton-collapsed .sk-brand-name,
+html.sidebar-skeleton-collapsed .sk-line,
+html.sidebar-skeleton-collapsed .sk-section {
   display: none;
 }
-.sidebar-reference.sidebar-collapsed .sk-nav-item {
+html.sidebar-skeleton-collapsed .sk-brand,
+html.sidebar-skeleton-collapsed .sk-nav-item {
   justify-content: center;
+}
+html.sidebar-skeleton-collapsed .sk-nav-item {
+  padding: 0;
 }
 .sk-block {
   display: block;

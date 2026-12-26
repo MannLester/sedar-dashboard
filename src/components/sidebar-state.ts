@@ -36,6 +36,9 @@ export function useSidebarCollapsed() {
 export function setSidebarCollapsed(value: boolean) {
   collapsed = value;
   notify();
+  // Keep the pre-paint skeleton class in step with the live preference so a
+  // later navigation never renders a skeleton in the wrong width.
+  document.documentElement.classList.toggle("sidebar-skeleton-collapsed", value);
   try {
     localStorage.setItem(key, String(value));
   } catch {

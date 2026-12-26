@@ -28,11 +28,19 @@ const introScript = `(function(){try{
   setTimeout(function(){try{s.setItem("sedar-intro","seen")}catch(e){}r.removeAttribute("data-intro");r.classList.remove("intro-exit")},1850);
 }catch(e){}})()`;
 
+/* Also runs before the first paint: mirrors the saved sidebar preference
+   onto <html> so the loading skeleton opens wide or stays collapsed exactly
+   like the shell will, without waiting for hydration to read localStorage. */
+const sidebarScript = `(function(){try{
+  if(localStorage.getItem("sedar-sidebar-collapsed")==="true")document.documentElement.classList.add("sidebar-skeleton-collapsed");
+}catch(e){}})()`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: introScript }} />
+        <script dangerouslySetInnerHTML={{ __html: sidebarScript }} />
       </head>
       <body className={jakarta.className}>
         <IntroSplash />
