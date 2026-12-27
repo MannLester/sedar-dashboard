@@ -1,0 +1,102 @@
+import { stockItems } from "./inventory-review";
+
+/** Suppliers stay separate from stock items; a link says who sells what, and on which terms. */
+export type Supplier = { id: string; name: string; contact: string; phone: string; email: string; address: string; notes: string; sample?: boolean };
+export type SupplierLink = { supplierId: string; itemId: string; price?: number; leadDays?: number; preferred: boolean; updatedAt: string };
+export type SupplierBook = { suppliers: Supplier[]; links: SupplierLink[] };
+export type SupplierTerms = { price?: number; leadDays?: number; preferred: boolean };
+
+export const supplierDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+export const peso = (value: number) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(value);
+export const deliveryText = (days?: number) => days === undefined ? "Not set" : days === 0 ? "Same day" : `${days} ${days === 1 ? "day" : "days"}`;
+
+const sampleSupplier = (id: string, name: string, n: number, notes: string): Supplier => ({
+  id, name, contact: `Sample Contact ${n}`, phone: `0900 000 000${n}`, email: `supplier${n}@example.com`, address: "Batangas City (sample)", notes, sample: true,
+});
+const sampleLinks = (supplierId: string, category: string, count: number, base: number, leadDays: number, preferred: boolean): SupplierLink[] =>
+  stockItems.filter((item) => item.category === category).slice(0, count).map((item, index) => ({
+    supplierId, itemId: item.id, price: base + index * 15, leadDays, preferred, updatedAt: "2026-12-07",
+  }));
+
+// Demonstration data only: invented suppliers, contact details and prices.
+export const initialSuppliers: SupplierBook = {
+  suppliers: [
+    sampleSupplier("sample-a", "Sample Marine Filters", 1, "Filters and engine spares"),
+    sampleSupplier("sample-b", "Sample Engine Parts Trading", 2, "Lower prices, longer delivery"),
+    sampleSupplier("sample-c", "Sample Safety Gear Supply", 3, "Coveralls, shoes and protective gear"),
+    sampleSupplier("sample-d", "Sample Office & Hardware Depot", 4, "Office and maintenance supplies"),
+  ],
+  links: [
+    ...sampleLinks("sample-a", "Filters", 12, 850, 3, true),
+    ...sampleLinks("sample-b", "Filters", 6, 790, 10, false),
+    ...sampleLinks("sample-c", "PPE", 14, 480, 5, true),
+    ...sampleLinks("sample-d", "PPE", 3, 510, 2, false),
+    ...sampleLinks("sample-d", "Office Supplies", 20, 45, 2, true),
+    ...sampleLinks("sample-d", "Tugboat Maintenance Supplies", 8, 120, 2, true),
+  ],
+};
+
+export function parseSupplierBook(raw: string): SupplierBook {
+  const data = JSON.parse(raw) as SupplierBook;
+  if (!Array.isArray(data?.suppliers) || !Array.isArray(data?.links) ||
+      !data.suppliers.every((s) => typeof s?.id === "string" && typeof s.name === "string") ||
+      !data.links.every((l) => typeof l?.supplierId === "string" && typeof l.itemId === "string"))
+    throw Error("Saved suppliers could not be read.");
+  return data;
+}
+
+export function saveSupplier(book: SupplierBook, supplier: Supplier): SupplierBook {
+  const clean = Object.fromEntries(Object.entries(supplier).map(([key, value]) => [key, typeof value === "string" ? value.trim() : value])) as Supplier;
+  if (!clean.name) throw Error("Enter the supplier name.");
+  if (book.suppliers.some((s) => s.id !== clean.id && s.name.toLowerCase() === clean.name.toLowerCase())) throw Error("A supplier with this name is already on the list.");
+  const exists = book.suppliers.some((s) => s.id === clean.id);
+  return { ...book, suppliers: exists ? book.suppliers.map((s) => s.id === clean.id ? clean : s) : [...book.suppliers, clean] };
+}
+
+export function removeSupplier(book: SupplierBook, id: string): SupplierBook {
+  return { suppliers: book.suppliers.filter((s) => s.id !== id), links: book.links.filter((l) => l.supplierId !== id) };
+}
+
+/** Adds or updates one supplier for one item. An item has at most one preferred supplier. */
+export function saveLink(book: SupplierBook, supplierId: string, itemId: string, terms: SupplierTerms): SupplierBook {
+  if (!book.suppliers.some((s) => s.id === supplierId) || !stockItems.some((i) => i.id === itemId)) throw Error("Choose a supplier and an item from the list.");
+  if (terms.price !== undefined && (!Number.isFinite(terms.price) || terms.price < 0)) throw Error("Enter a valid price, or leave it blank.");
+  if (terms.leadDays !== undefined && (!Number.isInteger(terms.leadDays) || terms.leadDays < 0)) throw Error("Enter delivery time in whole days, or leave it blank.");
+  const link: SupplierLink = { supplierId, itemId, price: terms.price, leadDays: terms.leadDays, preferred: terms.preferred, updatedAt: supplierDay() };
+  const same = (l: SupplierLink) => l.supplierId === supplierId && l.itemId === itemId;
+  const others = terms.preferred ? book.links.map((l) => l.itemId === itemId && l.preferred && !same(l) ? { ...l, preferred: false } : l) : book.links;
+  return { ...book, links: others.some(same) ? others.map((l) => same(l) ? link : l) : [...others, link] };
+}
+
+/** Links many items at once and leaves existing prices alone. */
+export function linkItems(book: SupplierBook, supplierId: string, itemIds: string[]): SupplierBook {
+  const linked = new Set(book.links.filter((l) => l.supplierId === supplierId).map((l) => l.itemId));
+  return [...new Set(itemIds)].filter((id) => !linked.has(id)).reduce((next, id) => saveLink(next, supplierId, id, { preferred: false }), book);
+}
+
+/** Changes only the preference, so the price keeps its own "updated" date. */
+export function togglePreferred(book: SupplierBook, supplierId: string, itemId: string): SupplierBook {
+  return { ...book, links: book.links.map((l) => l.itemId !== itemId ? l : { ...l, preferred: l.supplierId === supplierId ? !l.preferred : false }) };
+}
+
+export function removeLink(book: SupplierBook, supplierId: string, itemId: string): SupplierBook {
+  return { ...book, links: book.links.filter((l) => !(l.supplierId === supplierId && l.itemId === itemId)) };
+}
+
+/** Preferred first, then cheapest; suppliers without a price come last. */
+export function suppliersForItem(book: SupplierBook, itemId: string) {
+  return book.links.filter((l) => l.itemId === itemId)
+    .flatMap((link) => { const supplier = book.suppliers.find((s) => s.id === link.supplierId); return supplier ? [{ link, supplier }] : []; })
+    .sort((a, b) => Number(b.link.preferred) - Number(a.link.preferred) || (a.link.price ?? Infinity) - (b.link.price ?? Infinity) || a.supplier.name.localeCompare(b.supplier.name));
+}
+
+export function itemsForSupplier(book: SupplierBook, supplierId: string) {
+  return book.links.filter((l) => l.supplierId === supplierId)
+    .flatMap((link) => { const item = stockItems.find((i) => i.id === link.itemId); return item ? [{ link, item }] : []; });
+}
+
+/** The lowest price is only worth pointing out when there is something to compare. */
+export function lowestPrice(book: SupplierBook, itemId: string): number | undefined {
+  const prices = book.links.filter((l) => l.itemId === itemId && l.price !== undefined).map((l) => l.price!);
+  return prices.length > 1 && new Set(prices).size > 1 ? Math.min(...prices) : undefined;
+}

@@ -59,6 +59,7 @@ const translations: Record<string, string> = {
   "All documents": "Lahat ng dokumento",
   Inventory: "Imbentaryo",
   Maintenance: "Pagpapanatili",
+  Suppliers: "Mga supplier",
   Reports: "Mga ulat",
   "Most urgent": "Pinakaapurahan",
   "Needs attention": "Kailangan ng pansin",
@@ -567,6 +568,7 @@ export default function Dashboard({ email }: { email: string }) {
   ] : inventoryManager ? [
     ["inventory", "Inventory", "/inventory"],
     ["documents", "Requests", "/inventory?tab=requests"],
+    ["suppliers", "Suppliers", "/inventory?tab=suppliers"],
     ["menu", "Menu", "/menu"],
   ] : [
     ["overview", "Dashboard", "/"],
@@ -587,7 +589,8 @@ export default function Dashboard({ email }: { email: string }) {
   ];
   const navActive = (url: string) => {
     if (url === '/inventory?tab=requests') return path === '/inventory' && query.get('tab') === 'requests';
-    if (url === '/inventory') return (path === '/inventory' && query.get('tab') !== 'requests') || path.startsWith('/inventory/items/');
+    if (url === '/inventory?tab=suppliers') return path === '/inventory' && query.get('tab') === 'suppliers';
+    if (url === '/inventory') return (path === '/inventory' && !['requests', 'suppliers'].includes(query.get('tab') || '')) || path.startsWith('/inventory/items/');
     return path === url || path.startsWith(`${url}/`) && url.endsWith('/requisitions') || !!vesselAccount && path === '/chief-engineer/monitoring' && url === vesselUrl('parts') || !!vesselAccount && url === vesselUrl('parts') && path.startsWith(`${url}/`);
   };
   const isKnown = page === "chief-engineer" ||
@@ -1560,7 +1563,7 @@ export default function Dashboard({ email }: { email: string }) {
                     <h2>Operations</h2>
                     <p>{email}</p>
                     {access.developer && <Link href="/dev">Developer dashboard</Link>}
-                    {nav.slice(2).filter(([, , url]) => allowed(url)).map(([i, n, u]) => (
+                    {(inventoryManager ? nav.filter(([, , url]) => url !== "/menu") : nav.slice(2)).filter(([, , url]) => allowed(url)).map(([i, n, u]) => (
                       <Link key={u} href={u}>
                         <span className="menu-link-label"><ShellIcon name={i} /> {t(n)}</span><span>&#8250;</span>
                       </Link>
@@ -1615,15 +1618,15 @@ export default function Dashboard({ email }: { email: string }) {
         </footer>
       </div>
       <nav className="bottom-nav" aria-label={msg("Mobile navigation", "Nabigasyon sa mobile")}>
-        {(vesselAccount ? nav : [
+        {(vesselAccount || inventoryManager ? nav : [
           ["overview", "Home", "/"],
           ["fleet", "Boats", "/boats"],
           ["tasks", "To do", "/todo"],
           ["menu", "Menu", "/menu"],
         ]).filter(([, , url]) => allowed(url)).map(([i, n, u]) => (
           <Link
-            className={path === u || (u === "/boats" && boat) ? "active" : ""}
-            aria-current={path === u ? "page" : u === "/boats" && boat ? "location" : undefined}
+            className={(inventoryManager ? navActive(u) : path === u) || (u === "/boats" && boat) ? "active" : ""}
+            aria-current={(inventoryManager ? navActive(u) : path === u) ? "page" : u === "/boats" && boat ? "location" : undefined}
             href={u}
             key={u}
           >

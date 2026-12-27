@@ -1,0 +1,55 @@
+.root .primary { background:#f59e0b; border-color:#f59e0b; color:#0e233a; font-weight:700; }
+.root .primary:hover { background:#d97706; border-color:#d97706; }
+.root .primary:disabled { opacity:.5; cursor:default; }
+.root .danger { color:#b91c1c; }
+.root .link { padding:0; border:0; background:transparent; color:#17324f; font-size:14px; font-weight:700; text-align:left; text-decoration:none; }
+.root .link:hover { text-decoration:underline; }
+.root .link:focus-visible, .back:focus-visible { outline:2px solid #f59e0b; outline-offset:2px; }
+.back { display:inline-block; margin-bottom:16px; color:#17324f; font-size:13px; font-weight:600; }
+.sectionHead { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
+.root .sectionHead p { margin:6px 0 0; }
+.root .nameRow { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.wrap { overflow-x:auto; border:1px solid #e2e8f0; border-radius:12px; background:#fff; }
+.table { width:100%; border-collapse:collapse; text-align:left; }
+.table th { padding:14px 18px; background:#f8fafc; color:#64748b; font-size:11px; white-space:nowrap; }
+.table td { padding:16px 18px; border-top:1px solid #e2e8f0; font-size:13px; vertical-align:middle; }
+.table td > a[href^="tel"], .table td > a[href^="mailto"], .facts a { color:#17324f; text-decoration:underline; text-underline-offset:2px; }
+.root .rowActions { display:flex; gap:8px; justify-content:flex-end; }
+.root .star { display:inline-flex; align-items:center; gap:6px; min-height:38px; white-space:nowrap; }
+.root .star svg { color:#94a3b8; }
+.root .star[aria-pressed=true] { background:#fef3c7; border-color:#fcd34d; color:#92400e; font-weight:700; }
+.root .star[aria-pressed=true] svg { color:#d97706; fill:#f59e0b; }
+.facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:18px; margin:0; }
+.facts dt { color:#64748b; font-size:12px; margin-bottom:6px; }
+.facts dd { margin:0; font-size:14px; overflow-wrap:anywhere; }
+.pair { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.root .check { display:flex; align-items:center; gap:10px; font-size:13px; color:#0e233a; cursor:pointer; }
+.root .check input, .root .option input { width:18px; height:18px; min-width:18px; padding:0; accent-color:#d97706; }
+.picker { width:min(680px,100%); display:flex; flex-direction:column; overflow:hidden; }
+.pickerFilters { display:flex; gap:10px; flex-wrap:wrap; }
+.pickerFilters input { flex:1 1 200px; }
+.pickerBar { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:14px 0 8px; font-size:12px; color:#475569; }
+.options { flex:1; min-height:120px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:10px; }
+.root .option { display:flex; align-items:center; gap:12px; padding:12px 14px; border-bottom:1px solid #e2e8f0; color:#0e233a; font-size:13px; cursor:pointer; }
+.root .option:hover { background:#f8fafc; }
+.root .option small { margin-top:3px; }
+.root .footer { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-top:20px; }
+.muted { color:#64748b; }
+.empty { padding:32px 20px; text-align:center; color:#64748b; font-size:13px; }
+.empty button { margin-top:14px; }
+.count { margin:0 0 12px; color:#64748b; font-size:12px; }
+@media (max-width:800px) {
+  .wrap { border:0; background:transparent; overflow:visible; }
+  .table, .table tbody { display:block; }
+  .table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .table tr { display:block; margin-bottom:12px; padding:14px 16px; border:1px solid #e2e8f0; border-radius:12px; background:#fff; }
+  .table td { display:grid; grid-template-columns:104px minmax(0,1fr); gap:10px; align-items:center; padding:7px 0; border:0; overflow-wrap:anywhere; }
+  .table td::before { content:attr(data-label); color:#64748b; font-size:12px; }
+  .table td:first-child, .table td:last-child { display:block; }
+  .table td:first-child::before, .table td:last-child::before { content:none; }
+  .root .rowActions { justify-content:stretch; margin-top:6px; }
+  .root .rowActions > * { flex:1; min-height:44px; text-align:center; }
+  .root .star { justify-self:start; min-height:44px; }
+}
+@media print { .root .primary, .root .rowActions { display:none; } }
+.root [role=alert] { color:#b91c1c; }
