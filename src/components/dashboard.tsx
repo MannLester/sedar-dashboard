@@ -11,7 +11,7 @@ import { useAccess } from "./access-provider";
 import { mayAccess, mayEdit, sectionKey, vesselLanding, landing, vesselPath } from "@/lib/permissions";
 import { authorizeEdits } from "@/app/access-actions";
 import { ShellIcon } from "@/components/shell-icon";
-import { InventoryAlerts } from "./inventory-alerts";
+import { InventoryAlerts, useNewRequests } from "./inventory-alerts";
 import { ShellSkeleton } from "@/components/shell-skeleton";
 import { FleetDirectory } from "@/components/fleet-directory";
 import { VesselOverview } from "@/components/vessel-overview";
@@ -86,7 +86,6 @@ const translations: Record<string, string> = {
   "Search boats, people or documents": "Maghanap ng bangka, tao o dokumento",
   "No results": "Walang resulta",
   "Text size": "Laki ng teksto",
-  Reminders: "Mga paalala",
   Help: "Tulong",
   "Sign out": "Mag-sign out",
   "Upload new copy": "Mag-upload ng bagong kopya",
@@ -152,7 +151,6 @@ export default function Dashboard({ email }: { email: string }) {
   useEffect(() => {
     if (sidebarToggleUsed.current) sidebarToggleRef.current?.focus();
   }, [sidebarCollapsed]);
-  const [reminders, setReminders] = useState(true);
   const [filter, setFilter] = useState("All");
   const [selected, setSelected] = useState<RecordItem | null>(null);
   const [action, setAction] = useState("");
@@ -179,7 +177,6 @@ export default function Dashboard({ email }: { email: string }) {
 
         setLang(localStorage.getItem("sedar-language") || "en");
         setLarge(localStorage.getItem("sedar-large") === "true");
-        setReminders(localStorage.getItem("sedar-reminders") !== "false");
       } catch {
 
         setNotice("Browser storage unavailable. Display preferences last for this visit.");
@@ -218,7 +215,6 @@ export default function Dashboard({ email }: { email: string }) {
 
         localStorage.setItem("sedar-language", lang);
         localStorage.setItem("sedar-large", String(large));
-        localStorage.setItem("sedar-reminders", String(reminders));
         document.documentElement.lang = lang;
       } catch {
         queueMicrotask(() =>
@@ -229,7 +225,7 @@ export default function Dashboard({ email }: { email: string }) {
           ),
         );
       }
-  }, [records, ready, lang, large, reminders]);
+  }, [records, ready, lang, large]);
   useEffect(() => {
     queueMicrotask(() => {
       setFilter("All");
@@ -559,6 +555,9 @@ export default function Dashboard({ email }: { email: string }) {
     </div>
   );
   const inventoryManager = !vesselAccount && access.inventoryProfile === "inventory-manager";
+  const newRequests = useNewRequests(inventoryManager);
+  const linkCount = (url: string) => inventoryManager && url === "/inventory?tab=requests" ? newRequests.requests.length : 0;
+  const linkName = (name: string, url: string) => linkCount(url) ? `${t(name)}, ${linkCount(url)} ${msg("new", "bago")}` : t(name);
   const nav = vesselAccount ? [
     ["overview", "Overview", vesselUrl()],
     ["maintenance", "Maintenance", vesselUrl("parts")],
@@ -709,11 +708,12 @@ export default function Dashboard({ email }: { email: string }) {
                 className={navActive(url) ? "active" : ""}
                 aria-current={navActive(url) ? "page" : undefined}
                 href={url}
-                aria-label={t(name)}
-                title={sidebarCollapsed ? t(name) : undefined}
+                aria-label={linkName(name, url)}
+                title={sidebarCollapsed ? linkName(name, url) : undefined}
               >
                 <span><ShellIcon name={icon} /></span>
                 <span className="sidebar-link-label">{t(name)}</span>
+                {linkCount(url) > 0 && <b className="sidebar-count" aria-hidden="true">{linkCount(url)}</b>}
               </Link>}
               {!inventoryManager && !vesselAccount && i === 1 && (
                 <div className="fleet-nav" aria-label={msg("Vessel shortcuts", "Mga shortcut ng bangka")}>
@@ -812,7 +812,7 @@ export default function Dashboard({ email }: { email: string }) {
             </ol>
           </nav>}
           <div className="page-tools">
-            {inventoryManager ? <InventoryAlerts msg={msg} /> : <>
+            {inventoryManager ? <InventoryAlerts msg={msg} {...newRequests} /> : <>
             <button
               className="alert-link alert-icon"
               popoverTarget={alertsPopoverId}
@@ -1594,10 +1594,6 @@ export default function Dashboard({ email }: { email: string }) {
                       {t("Text size")}{" "}
                       <strong>{t(large ? "Large" : "Standard")}</strong>
                     </button>
-                    <button disabled={!mayEdit(access, "menu")} onClick={() => setReminders(!reminders)}>
-                      {t("Reminders")}{" "}
-                      <strong>{t(reminders ? "On" : "Off")}</strong>
-                    </button>
                     </section>
                     {!inventoryManager && <>
                     <h2 className="settings-pages-title">{msg("More pages", "Iba pang pahina")}</h2>
@@ -1638,6 +1634,7 @@ export default function Dashboard({ email }: { email: string }) {
             <span>
               <ShellIcon name={i} />
               {n === "To do" && <b>{issues.length}</b>}
+              {linkCount(u) > 0 && <b>{linkCount(u)}</b>}
             </span>
             {t(n)}
           </Link>

@@ -460,3 +460,19 @@
     margin-left: 0;
   }
 }
+.sidebar-reference .sidebar-count {
+  margin-left: auto;
+  min-width: 22px;
+  padding: 2px 7px;
+  border-radius: 20px;
+  background: #f59e0b;
+  color: #0e233a;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 601px) {
+  .sidebar-collapsed .sidebar nav > div > a { position: relative; }
+  .sidebar-reference.sidebar-collapsed .sidebar-count { position: absolute; top: 1px; right: 0; min-width: 16px; padding: 0 4px; font-size: 10px; }
+}

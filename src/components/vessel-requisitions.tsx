@@ -141,7 +141,7 @@ export function VesselRequisitions({ boat }: { boat: number }) {
         {error && <p role="alert" className={styles.error}>{error}</p>}
         {selected.data.materialForm && <MaterialRequestTimeline row={selected}/>}
         {selected.data.materialForm && <MaterialRequisitionForm key={selected.id} boat={boat} saved={selected.data} />}
-        <StatusBadge status={selected.kind === "SR" ? materialRequestStatus(selected) : selected.status}>{selected.kind === "SR" ? materialRequestStatus(selected) : selected.status}</StatusBadge>
+        {!selected.data.materialForm && <StatusBadge status={selected.kind === "SR" ? materialRequestStatus(selected) : selected.status} />}
         {!selected.data.materialForm && <><dl className={styles.facts}>
           <div><dt>Requested By</dt><dd>{selected.requested_by}</dd></div>
           <div><dt>Target Date</dt><dd>{selected.data.targetDate}</dd></div>

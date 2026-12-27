@@ -9,7 +9,7 @@ export function InventoryModal({ title, className = "", onClose, children }: { t
   useEffect(() => { close.current = onClose; });
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
-    const controls = () => Array.from(ref.current?.querySelectorAll<HTMLElement>("button,input,select,textarea,a[href]") || []).filter((node) => !node.hasAttribute("disabled"));
+    const controls = () => Array.from(ref.current?.querySelectorAll<HTMLElement>("button,input,select,textarea,a[href]") || []).filter((node) => !node.matches(":disabled"));
     controls()[0]?.focus();
     const listener = (event: KeyboardEvent) => {
       if (event.key === "Escape") close.current();

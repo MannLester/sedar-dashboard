@@ -2,7 +2,7 @@
 import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { loadMaterialInbox, type Requisition } from "@/app/requisition-actions";
-import { inventoryChangeEvent, inventoryStorageKey, stockAlerts, type StockAlert } from "@/lib/inventory-alerts";
+import { inventoryChangeEvent, inventoryStorageKey, requestsChangeEvent, stockAlerts, type StockAlert } from "@/lib/inventory-alerts";
 import { initialInventory } from "@/lib/inventory-review";
 import { materialRequestStatus } from "@/lib/material-request";
 import { ShellIcon } from "./shell-icon";
@@ -10,24 +10,13 @@ import { StatusBadge } from "./status-badge";
 
 const month = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }).slice(0, 7);
 
-/** The Inventory Manager's bell: requests waiting to be received and stock that reached its minimum. */
-export function InventoryAlerts({ msg }: { msg: (en: string, fil: string) => string }) {
-  const router = useRouter();
-  const popoverId = useId();
-  const titleId = useId();
-  const [stock, setStock] = useState<StockAlert[]>([]);
+type NewRequests = { requests: Requisition[]; failed: boolean };
+/** Boat requests the Inventory Manager has not received yet. Shared by the bell and the Requests link. */
+export function useNewRequests(enabled: boolean): NewRequests {
   const [requests, setRequests] = useState<Requisition[]>([]);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    const read = () => {
-      try { const raw = localStorage.getItem(inventoryStorageKey); setStock(stockAlerts(raw ? JSON.parse(raw) : initialInventory, month())); } catch { setStock([]); }
-    };
-    queueMicrotask(read);
-    window.addEventListener("storage", read);
-    window.addEventListener(inventoryChangeEvent, read);
-    return () => { window.removeEventListener("storage", read); window.removeEventListener(inventoryChangeEvent, read); };
-  }, []);
-  useEffect(() => {
+    if (!enabled) return;
     let active = true;
     const check = () => {
       if (document.visibilityState !== "visible") return;
@@ -36,7 +25,26 @@ export function InventoryAlerts({ msg }: { msg: (en: string, fil: string) => str
     check();
     const timer = setInterval(check, 30000);
     window.addEventListener("focus", check);
-    return () => { active = false; clearInterval(timer); window.removeEventListener("focus", check); };
+    window.addEventListener(requestsChangeEvent, check);
+    return () => { active = false; clearInterval(timer); window.removeEventListener("focus", check); window.removeEventListener(requestsChangeEvent, check); };
+  }, [enabled]);
+  return { requests, failed };
+}
+
+/** The Inventory Manager's bell: requests waiting to be received and stock that reached its minimum. */
+export function InventoryAlerts({ msg, requests, failed }: { msg: (en: string, fil: string) => string } & NewRequests) {
+  const router = useRouter();
+  const popoverId = useId();
+  const titleId = useId();
+  const [stock, setStock] = useState<StockAlert[]>([]);
+  useEffect(() => {
+    const read = () => {
+      try { const raw = localStorage.getItem(inventoryStorageKey); setStock(stockAlerts(raw ? JSON.parse(raw) : initialInventory, month())); } catch { setStock([]); }
+    };
+    queueMicrotask(read);
+    window.addEventListener("storage", read);
+    window.addEventListener(inventoryChangeEvent, read);
+    return () => { window.removeEventListener("storage", read); window.removeEventListener(inventoryChangeEvent, read); };
   }, []);
   const count = requests.length + stock.length;
   const close = () => document.getElementById(popoverId)?.hidePopover();
