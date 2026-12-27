@@ -142,6 +142,24 @@ export function monthlyStock(state: InventoryReview, item: string, location: str
   return { opening, incoming, outgoing, balance: opening + incoming - outgoing, last };
 }
 
+/** Where an item is right now: the supply room, all tugboats together, and how many boats carry it. */
+export function stockSpread(state: InventoryReview, item: string) {
+  const onboard = locations.filter(l => l !== 'Supply room').map(l => stockBalance(state, item, l));
+  const supply = stockBalance(state, item, 'Supply room'), boats = onboard.reduce((sum, n) => sum + n, 0);
+  return { supply, boats, carrying: onboard.filter(n => n > 0).length, total: supply + boats };
+}
+/** Short status for a list row. Across all locations it names the one that needs attention. */
+export function stockStatusLabel(state: InventoryReview, item: string, location: string, month: string): { text: string; alert: boolean } {
+  const levels = stockLevels(state, item, location, month);
+  if (levels[0] === 'Minimum not set') return { text: 'No minimum set', alert: false };
+  if (levels[0] === 'Enough' || levels[0] === 'Not recorded') return { text: levels[0], alert: false };
+  const flagged = location === 'All locations' ? flaggedLocations(state, item, month) : [];
+  if (!flagged.length) return { text: levels[0], alert: true };
+  const out = flagged.filter(f => f.balance <= 0).length, low = flagged.length - out;
+  if (out && low) return { text: `${out} out, ${low} low`, alert: true };
+  return { text: `${out ? 'Out' : 'Low'}: ${flagged.length === 1 ? flagged[0].location : `${flagged.length} locations`}`, alert: true };
+}
+
 export type StockLevel = 'Out of stock' | 'Low stock' | 'Enough' | 'Minimum not set' | 'Not recorded';
 /** Where an item has reached its minimum, at the end of a month. Locations without a minimum are never flagged. */
 export function flaggedLocations(state: InventoryReview, item: string, month: string, scope: string[] = locations) {

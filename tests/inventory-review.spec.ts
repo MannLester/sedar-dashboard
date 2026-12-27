@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { initialInventory, postMovement, stockBalance } from '../src/lib/inventory-review';
 import { allocatedItems, monthlyStock, stockItems, stockCardMovement, editStockMovement, movementAmounts, stockHistory } from '../src/lib/inventory-review';
 import { updateLocationStock, reachedMinimum, minimumFor, describeStockEvent } from '../src/lib/inventory-review';
-import { flaggedLocations, stockLevels } from '../src/lib/inventory-review';
+import { flaggedLocations, stockLevels, stockSpread, stockStatusLabel } from '../src/lib/inventory-review';
 import { stockAlerts } from '../src/lib/inventory-alerts';
 import { inventoryCapabilities } from '../src/lib/inventory-access';
 import { defaultPermissions, tugboatCrewPreset, mayAccess, mayEdit, type Access } from '../src/lib/permissions';
@@ -278,4 +278,17 @@ test('the bell lists each location at its minimum, empty ones first', () => {
   expect(stockAlerts(initialInventory, month)).toEqual([]);
   const state = withMinimum(withMinimum(initialInventory, 'Sedar 1', 5), 'Sedar 2', 1);
   expect(stockAlerts(state, month).map(a => [a.location, a.balance, a.status])).toEqual([['Sedar 2', 0, 'Out of stock'], ['Sedar 1', 5, 'Low stock']]);
+});
+test('list rows show where stock is and name the location that needs attention', () => {
+  expect(stockSpread(initialInventory, 'FF5206')).toEqual({ supply: 20, boats: 5, carrying: 1, total: 25 });
+  for (const item of stockItems) expect(stockSpread(initialInventory, item.id).total).toBe(stockBalance(initialInventory, item.id, 'All locations'));
+  const text = (state: typeof initialInventory, location = 'All locations') => stockStatusLabel(state, 'FF5206', location, month);
+  expect(text(initialInventory)).toEqual({ text: 'No minimum set', alert: false });
+  expect(text(withMinimum(initialInventory, 'Sedar 1', 2))).toEqual({ text: 'Enough', alert: false });
+  const low = withMinimum(initialInventory, 'Sedar 1', 5);
+  expect(text(low)).toEqual({ text: 'Low: Sedar 1', alert: true });
+  expect(text(low, 'Sedar 1')).toEqual({ text: 'Low stock', alert: true });
+  expect(text(withMinimum(low, 'Supply room', 20)).text).toBe('Low: 2 locations');
+  expect(text(withMinimum(low, 'Sedar 2', 1)).text).toBe('1 out, 1 low');
+  expect(text(withMinimum(initialInventory, 'Sedar 2', 1)).text).toBe('Out: Sedar 2');
 });

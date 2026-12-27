@@ -10,8 +10,10 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Boxes, PackageCheck, AlertTriangle, MapPin } from 'lucide-react';
 import { useAccess } from './access-provider';
 import { inventoryCapabilities, type InventoryCapabilities } from '@/lib/inventory-access';
-import { initialInventory, locations, stockItems, monthlyStock, minimumFor, reachedMinimum, flaggedLocations, stockLevels, allocatedItems, postMovement, type InventoryReview } from '@/lib/inventory-review';
+import { initialInventory, locations, stockItems, stockBalance, stockSpread, stockStatusLabel, minimumFor, reachedMinimum, stockLevels, allocatedItems, postMovement, type InventoryReview } from '@/lib/inventory-review';
+import { StatusBadge } from './status-badge';
 import styles from './unified-inventory.module.css';
+import list from './inventory-list.module.css';
 const storageKey = inventoryStorageKey;
 const listKey = (scope: string) => `sedar-inventory-list:${scope}`;
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
@@ -60,7 +62,7 @@ function InventoryWorkspace({ capabilities }: { capabilities: InventoryCapabilit
         const saved = JSON.parse(sessionStorage.getItem(listKey(fixed || 'all')) || 'null');
         if (!saved) return;
         sessionStorage.removeItem(listKey(fixed || 'all'));
-        setQuery(saved.query); setCategory(saved.category); setStatus(saved.status); setView(saved.view); setMonth(saved.month);
+        setQuery(saved.query); setCategory(saved.category); setStatus(saved.status); setView(saved.view);
         if (!fixed) setLocation(saved.location);
         setPagination(saved.pagination); setLocationPages(saved.locationPages);
       } catch { /* A list that cannot be restored simply opens unfiltered. */ }
@@ -73,12 +75,12 @@ function InventoryWorkspace({ capabilities }: { capabilities: InventoryCapabilit
   const usageEdit = capabilities.use;
   const ownItems = fixed ? stockItems.filter(i => allocatedItems(state, fixed).includes(i.id)) : stockItems;
   const shownLocation = fixed || location;
-  const balance = (id: string, loc = shownLocation) => monthlyStock(state, id, loc, month).balance;
-  const recorded = (id: string) => state.movements.some(m => m.item === id && m.date.slice(0,7) <= month && (shownLocation === 'All locations' || m.from === shownLocation || m.to === shownLocation));
-  const hasStatus = (id: string, wanted: string) => stockLevels(state, id, shownLocation, month).some(level => level === wanted);
-  const flagged = (id: string) => flaggedLocations(state, id, month).filter(f => status === 'Low stock' || status === 'Out of stock' && f.balance <= 0);
+  // The list always shows current stock; the month picker belongs to an item's stock card.
+  const thisMonth = today().slice(0, 7);
+  const balance = (id: string, loc = shownLocation) => stockBalance(state, id, loc);
+  const hasStatus = (id: string, wanted: string) => stockLevels(state, id, shownLocation, thisMonth).some(level => level === wanted);
   const items = ownItems.filter(i => `${i.name} ${i.id}`.toLowerCase().includes(query.toLowerCase()) && (category === 'All categories' || i.category === category) && (status === 'All stock' || hasStatus(i.id, status)));
-  const pageKey = JSON.stringify([query,category,status,shownLocation,month]);
+  const pageKey = JSON.stringify([query,category,status,shownLocation]);
   const pageCount = Math.max(1, Math.ceil(items.length / 10));
   const currentPage = pagination.key === pageKey ? Math.min(pagination.page, pageCount) : 1;
   const pageItems = items.slice((currentPage - 1) * 10, currentPage * 10);
@@ -93,32 +95,47 @@ function InventoryWorkspace({ capabilities }: { capabilities: InventoryCapabilit
     setView(low ? 'low-locations' : 'locations'); setStatus('All stock'); setQuery(''); setCategory('All categories'); setLocation(fixed || 'All locations');
   }
   function viewItem(id: string, loc = shownLocation) {
-    try { sessionStorage.setItem(listKey(fixed || 'all'), JSON.stringify({ query, category, status, view, month, location, pagination, locationPages })); } catch { /* The item still opens. */ }
-    const target = new URLSearchParams({ month });
+    try { sessionStorage.setItem(listKey(fixed || 'all'), JSON.stringify({ query, category, status, view, location, pagination, locationPages })); } catch { /* The item still opens. */ }
+    const target = new URLSearchParams();
     if (locations.includes(loc)) target.set('location', loc);
     if (fixed) target.set('item', id);
     router.push(`${fixed ? pathname : `/inventory/items/${encodeURIComponent(id)}`}?${target}`);
   }
   const metrics = [
-    { Icon: Boxes, title: 'Item variants', value: ownItems.length, active: view === 'items' && status === 'All stock', action: () => showItems() },
+    { Icon: Boxes, title: 'Items', value: ownItems.length, active: view === 'items' && status === 'All stock', action: () => showItems() },
     { Icon: MapPin, title: fixed ? 'Onboard requests' : 'Stock locations', value: fixed ? state.requests.filter(r => r.location === fixed && r.status !== 'Completed').length : locations.length, active: !fixed && view === 'locations', action: () => fixed ? document.getElementById('material-requests')?.scrollIntoView({ behavior: 'smooth' }) : showLocations() },
     { Icon: AlertTriangle, title: fixed ? 'Low-stock items' : 'Low-stock locations', value: fixed ? lowItems(fixed).length : lowLocations.length, active: fixed ? view === 'items' && status === 'Low stock' : view === 'low-locations', action: () => fixed ? showItems('Low stock') : showLocations(true) },
     { Icon: PackageCheck, title: 'Out of stock', value: ownItems.filter(i => hasStatus(i.id, 'Out of stock')).length, active: view === 'items' && status === 'Out of stock', action: () => { setView('items'); setStatus('Out of stock'); setQuery(''); setCategory('All categories'); } },
   ];
   const requests = state.requests.filter(r => !fixed || r.location === fixed);
   return <section className={styles.page} aria-busy={!ready}>
-    <div className={styles.heading}><div><p className={styles.eyebrow}>{fixed ? 'VESSEL OPERATIONS / ONBOARD SUPPLIES' : 'INVENTORY MANAGER / STOCK CONTROL'}</p><h1>{detail ? item?.name || 'Item unavailable' : fixed ? `${fixed} Onboard Inventory` : requestsTab ? 'Material Requests' : 'Inventory Management'}</h1><p>{fixed ? 'Supplies physically onboard this vessel.' : requestsTab ? 'Review and receive material requests from the tugboats.' : 'Supply room and onboard stock, clearly identified by location.'}</p></div>{!fixed && !detail && !requestsTab && access.developer && <div className={styles.actions}><Link href="/inventory?tab=suppliers">Suppliers</Link></div>}</div>
+    <div className={styles.heading}><div><p className={styles.eyebrow}>{fixed ? 'VESSEL OPERATIONS / ONBOARD SUPPLIES' : 'INVENTORY MANAGER / STOCK CONTROL'}</p><h1>{detail ? item?.name || 'Item unavailable' : fixed ? `${fixed} Onboard Inventory` : requestsTab ? 'Material Requests' : 'Inventory Management'}</h1><p>{fixed ? 'Supplies physically onboard this vessel.' : requestsTab ? 'Review and receive material requests from the tugboats.' : detail ? 'Supply room and onboard stock, clearly identified by location.' : 'Where every item is, and whether there is enough.'}</p></div>{!fixed && !detail && !requestsTab && access.developer && <div className={styles.actions}><Link href="/inventory?tab=suppliers">Suppliers</Link></div>}</div>
     {notice && <p role="status" className={styles.notice}>{notice}</p>}
     {!ready ? <p role="status">Loading inventory…</p> : <>
     {detail && !item && <Link className={styles.backLink} href={fixed ? pathname.split("?")[0] + "?" : "/inventory"}>Back to inventory</Link>}
     {!detail && !requestsTab && <>
     <div className={styles.metrics}>{metrics.map(({Icon,title,value,active,action}) => <button type="button" key={title} aria-pressed={active} onClick={action}><Icon aria-hidden="true" /><span>{title}</span><strong>{value}</strong><small>{title === 'Stock locations' ? 'Browse locations' : title === 'Onboard requests' ? 'View requests' : 'View items'}</small></button>)}</div>
-    <div className={styles.toolbar}><label><input aria-label="Inventory month" type="month" value={month} onChange={event => setMonth(event.target.value)} /></label><input aria-label="Search inventory" placeholder="Search item or part number" value={query} onChange={e => setQuery(e.target.value)} />{!fixed && <select aria-label="Stock location" value={location} onChange={e => setLocation(e.target.value)}><option>All locations</option>{locations.map(l => <option key={l}>{l}</option>)}</select>}<select aria-label="Inventory category" value={category} onChange={e => setCategory(e.target.value)}><option>All categories</option>{[...new Set(stockItems.map(i => i.category))].map(c => <option key={c}>{c}</option>)}</select><select aria-label="Stock status" value={status} onChange={e => { setStatus(e.target.value); setView('items'); }}><option>All stock</option><option>Out of stock</option><option>Low stock</option><option>Enough</option><option>Minimum not set</option><option>Not recorded</option></select></div>
+    <div className={`${styles.toolbar} ${list.toolbar}`}><input aria-label="Search inventory" placeholder="Search item or part number" value={query} onChange={e => setQuery(e.target.value)} />{!fixed && <select aria-label="Stock location" value={location} onChange={e => setLocation(e.target.value)}><option>All locations</option>{locations.map(l => <option key={l}>{l}</option>)}</select>}<select aria-label="Inventory category" value={category} onChange={e => setCategory(e.target.value)}><option>All categories</option>{[...new Set(stockItems.map(i => i.category))].map(c => <option key={c}>{c}</option>)}</select><select aria-label="Stock status" value={status} onChange={e => { setStatus(e.target.value); setView('items'); }}><option>All stock</option><option>Out of stock</option><option>Low stock</option><option>Enough</option><option value="Minimum not set">No minimum set</option></select></div>
     {view === 'items' ? <>
-    <div className={styles.tableWrap}><table><thead><tr><th>Item / variant</th><th>Location</th><th>IN</th><th>OUT</th><th>Balance</th><th>Unit</th><th>Latest date</th><th>Details</th><th>Remarks / reference</th><th>Actions</th></tr></thead><tbody>{pageItems.map(i => { const period = monthlyStock(state,i.id,shownLocation,month); return <tr key={i.id}><td><strong>{i.name}</strong><small>{i.category}</small></td><td>{shownLocation}{shownLocation === 'All locations' && flagged(i.id).length > 0 && <small>{flagged(i.id).map(f => `${f.location}: ${f.balance}`).join(', ')}</small>}</td><td>{recorded(i.id) ? period.incoming : "-"}</td><td>{recorded(i.id) ? period.outgoing : "-"}</td><td><b>{recorded(i.id) ? period.balance : "Not recorded"}</b></td><td>{i.unit}<small>{i.unitNeedsReview ? 'Confirm unit' : ''}</small></td><td>{period.last?.date || 'No movement'}</td><td>{period.last ? period.last.card ? `${period.last.type}: ${period.last.card.location} / ${period.last.card.details}` : `${period.last.type}: ${period.last.from || 'External receipt'}${period.last.to ? ' to ' + period.last.to : ''}` : recorded(i.id) ? 'Opening stock only' : 'No balance recorded'}</td><td>{period.last?.remarks || 'No movement this month'}<small>{period.last?.reference}</small></td><td><button onClick={() => viewItem(i.id)}>View</button></td></tr>; })}</tbody></table>{!items.length && <p className={styles.empty}>No matching items. Try another filter.</p>}</div>
+    {items.length ? <div className={list.wrap}><table className={list.table}><caption className="sr-only">Current stock</caption><thead><tr><th>Item</th>{shownLocation === 'All locations' ? <><th>Supply room</th><th>On tugboats</th><th>Total</th></> : <th>{fixed ? 'Onboard' : shownLocation}</th>}<th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
+      {pageItems.map(i => {
+        const spread = stockSpread(state, i.id);
+        const label = stockStatusLabel(state, i.id, shownLocation, thisMonth);
+        return <tr key={i.id}>
+          <td className={list.name}><strong>{i.name}</strong><small>{i.category}</small></td>
+          {shownLocation === 'All locations' ? <>
+            <td className={list.number} data-label="Supply room">{spread.supply.toLocaleString()}</td>
+            <td className={list.number} data-label="On tugboats">{spread.boats.toLocaleString()}<small>{spread.carrying ? `on ${spread.carrying} ${spread.carrying === 1 ? 'boat' : 'boats'}` : 'none onboard'}</small></td>
+            <td className={`${list.number} ${list.total}`} data-label="Total">{spread.total.toLocaleString()}<small>{i.unit}</small></td>
+          </> : <td className={`${list.number} ${list.total}`} data-label={`${i.unit} ${fixed ? 'onboard' : `at ${shownLocation}`}`}>{balance(i.id).toLocaleString()}<small>{i.unit}</small></td>}
+          <td className={list.status}><StatusBadge status={label.text} tone={label.alert ? 'critical' : undefined} /></td>
+          <td className={list.action}><button type="button" aria-label={`View ${i.name}`} onClick={() => viewItem(i.id)}>View</button></td>
+        </tr>;
+      })}
+    </tbody></table></div> : <p className={styles.empty}>No matching items. Try another filter.</p>}
     <nav className={styles.pagination} aria-label="Inventory pagination"><span role="status">Showing {items.length ? (currentPage - 1) * 10 + 1 : 0} to {Math.min(currentPage * 10,items.length)} of {items.length} items | Page {currentPage} of {pageCount}</span><div><button disabled={currentPage === 1} onClick={() => setPagination({ key: pageKey, page: currentPage - 1 })}>Prev</button>{Array.from({ length: pageCount }, (_,index) => index + 1).map(n => <button key={n} aria-label={`Page ${n}`} aria-current={n === currentPage ? 'page' : undefined} onClick={() => setPagination({key:pageKey,page:n})}>{n}</button>)}<button disabled={currentPage === pageCount} onClick={() => setPagination({key:pageKey,page:currentPage + 1})}>Next</button></div></nav>
     </> : <section aria-label={view === 'low-locations' ? 'Low-stock locations' : 'Stock locations'} className={styles.locationBrowser}>
-      <div className={styles.locationBrowserHeading}><h2>{view === 'low-locations' ? 'Low-stock locations' : 'Stock locations'}</h2><span>Item counts show allocated variants</span></div>
+      <div className={styles.locationBrowserHeading}><h2>{view === 'low-locations' ? 'Low-stock locations' : 'Stock locations'}</h2><span>Items kept at each location</span></div>
       {(view === 'low-locations' ? lowLocations : scopeLocations).filter(loc => shownLocation === 'All locations' || shownLocation === loc).map(loc => {
         const allocated = allocatedItems(state, loc);
         const available = (view === 'low-locations' ? lowItems(loc) : ownItems.filter(i => allocated.includes(i.id)));
@@ -128,8 +145,8 @@ function InventoryWorkspace({ capabilities }: { capabilities: InventoryCapabilit
         const groupPage = locationPages.key === groupKey ? Math.min(locationPages.pages[loc] || 1, groupPageCount) : 1;
         const changePage = (page: number) => setLocationPages(previous => ({ key: groupKey, pages: { ...(previous.key === groupKey ? previous.pages : {}), [loc]: page } }));
         return <details className={styles.locationGroup} key={`${view}:${loc}`}>
-          <summary><span>{loc}</span><span className={styles.locationCount}>{matched.length !== available.length ? `${matched.length} of ` : ''}{available.length} {view === 'low-locations' ? 'low-stock ' : ''}item {available.length === 1 ? 'variant' : 'variants'}</span></summary>
-          <div className={styles.tableWrap}><table><caption className="sr-only">Inventory at {loc}</caption><thead><tr><th>Item / variant</th><th>Balance</th><th>Unit</th><th>Minimum</th><th>Actions</th></tr></thead><tbody>{matched.slice((groupPage - 1) * 10, groupPage * 10).map(i => <tr key={i.id}><td><strong>{i.name}</strong><small>{i.category}</small></td><td><b>{balance(i.id,loc)}</b></td><td>{i.unit}</td><td>{state.minimums?.[i.id + ':' + loc] ?? 'Not set'}</td><td><button type="button" aria-label={`View ${i.name} at ${loc}`} onClick={() => viewItem(i.id,loc)}>View</button></td></tr>)}</tbody></table>{!matched.length && <p className={styles.empty}>{available.length ? 'No matching items. Try another filter.' : 'No items allocated to this location.'}</p>}</div>
+          <summary><span>{loc}</span><span className={styles.locationCount}>{matched.length !== available.length ? `${matched.length} of ` : ''}{available.length} {view === 'low-locations' ? 'low-stock ' : ''}{available.length === 1 ? 'item' : 'items'}</span></summary>
+          {matched.length ? <div className={`${list.wrap} ${list.nested}`}><table className={list.table}><caption className="sr-only">Inventory at {loc}</caption><thead><tr><th>Item</th><th>In stock</th><th>Minimum</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{matched.slice((groupPage - 1) * 10, groupPage * 10).map(i => <tr key={i.id}><td className={list.name}><strong>{i.name}</strong><small>{i.category}</small></td><td className={`${list.number} ${list.total}`} data-label={`${i.unit} in stock`}>{balance(i.id, loc).toLocaleString()}<small>{i.unit}</small></td><td className={list.number} data-label="Minimum">{minimumFor(state, i.id, loc) ?? 'Not set'}</td><td className={list.action}><button type="button" aria-label={`View ${i.name} at ${loc}`} onClick={() => viewItem(i.id,loc)}>View</button></td></tr>)}</tbody></table></div> : <p className={styles.empty}>{available.length ? 'No matching items. Try another filter.' : 'No items kept at this location.'}</p>}
           {matched.length > 10 && <nav className={`${styles.pagination} ${styles.locationPagination}`} aria-label={`${loc} pagination`}><span>Showing {(groupPage - 1) * 10 + 1} to {Math.min(groupPage * 10,matched.length)} of {matched.length} items</span><div><button type="button" disabled={groupPage === 1} onClick={() => changePage(groupPage - 1)}>Prev</button><span>Page {groupPage} of {groupPageCount}</span><button type="button" disabled={groupPage === groupPageCount} onClick={() => changePage(groupPage + 1)}>Next</button></div></nav>}
         </details>;
       })}
