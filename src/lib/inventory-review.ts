@@ -3,7 +3,9 @@ export type StockItem = { id: string; name: string; category: string; unit: stri
 export type StockRowSnapshot = { date: string; details: string; incoming: number; outgoing: number; balance?: number; remarks: string; reference: string };
 export type StockMovement = { id: string; item: string; type: 'Opening' | 'Receive' | 'Transfer' | 'Usage' | 'Correction' | 'Stock card'; card?: { location: string; details: string; incoming: number; outgoing: number }; quantity: number; createdAt?: string; createdSnapshots?: Record<string, StockRowSnapshot>; from?: string; to?: string; date: string; actor: string; remarks: string; reference: string; edits?: { previous: Omit<StockMovement, 'edits'>; actor: string; reason: string; at: string; snapshots?: Record<string, { before: StockRowSnapshot; after: StockRowSnapshot }> }[] };
 export type StockRequest = { id: string; item: string; location: string; quantity: number; status: 'Pending' | 'Approved' | 'Completed' };
-export type InventoryReview = { movements: StockMovement[]; requests: StockRequest[]; allocations?: Record<string, string[]>; minimums?: Record<string, number> };
+/** One change to the reorder minimum of an item at one location. Undefined means no minimum. */
+export type MinimumEdit = { id: string; item: string; location: string; from?: number; to?: number; actor: string; at: string };
+export type InventoryReview = { movements: StockMovement[]; requests: StockRequest[]; allocations?: Record<string, string[]>; minimums?: Record<string, number>; minimumEdits?: MinimumEdit[] };
 export const locations = ['Supply room', ...Array.from({ length: 9 }, (_, i) => `Sedar ${i + 1}`)];
 export const stockItems: StockItem[] = catalogue;
 const date = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
@@ -66,6 +68,35 @@ export function postMovement(state: InventoryReview, movement: Omit<StockMovemen
   return next;
 }
 
+export const minimumFor = (state: InventoryReview, item: string, location: string): number | undefined => state.minimums?.[`${item}:${location}`];
+/** Stock is low as soon as it reaches the minimum. Without a minimum there is nothing to compare with. */
+export const reachedMinimum = (balance: number, minimum?: number) => minimum !== undefined && balance <= minimum;
+
+/** Sets the counted stock and minimum of one location. A count change is posted as a logged correction, never an overwrite. */
+export function updateLocationStock(state: InventoryReview, input: { item: string; location: string; count: number; minimum?: number; reason: string; actor: string }): InventoryReview {
+  const { item, location, count, minimum, actor } = input;
+  const stock = stockItems.find(i => i.id === item);
+  if (!stock || !locations.includes(location)) throw Error('Choose an item and location from the list.');
+  const whole = ['pcs', 'pairs', 'reams', 'drums', 'units'].includes(stock.unit);
+  const valid = (value: number) => Number.isFinite(value) && value >= 0 && (!whole || Number.isInteger(value));
+  if (!valid(count)) throw Error(`Enter the count as ${whole ? 'a whole number' : 'a number'}, 0 or more.`);
+  if (minimum !== undefined && !valid(minimum)) throw Error(`Enter the minimum as ${whole ? 'a whole number' : 'a number'}, 0 or more, or leave it blank.`);
+  const balance = stockBalance(state, item, location);
+  const previous = minimumFor(state, item, location);
+  if (count === balance && minimum === previous) throw Error('Nothing has changed yet.');
+  let next = state;
+  if (count !== balance) {
+    if (!input.reason.trim()) throw Error('Choose a reason for changing the count.');
+    next = postMovement(next, { item, type: 'Correction', quantity: Math.abs(count - balance), from: count < balance ? location : undefined, to: count > balance ? location : undefined, date: date(), actor, remarks: input.reason.trim(), reference: '' });
+  }
+  if (minimum !== previous) {
+    const minimums = { ...next.minimums };
+    if (minimum === undefined) delete minimums[`${item}:${location}`]; else minimums[`${item}:${location}`] = minimum;
+    next = { ...next, minimums, minimumEdits: [...(next.minimumEdits || []), { id: crypto.randomUUID(), item, location, from: previous, to: minimum, actor, at: new Date().toISOString() }] };
+  }
+  return next;
+}
+
 function validateStockHistory(state: InventoryReview, item: string) {
   const balances: Record<string, number> = {};
   for (const movement of state.movements.filter(m => m.item === item).sort((a,b) => a.date.localeCompare(b.date))) {
@@ -121,19 +152,39 @@ export function stockCardMovement(input: { item: string; location: string; detai
   return { ...rest, quantity: incoming || outgoing, type: transfer ? 'Transfer' : incoming > 0 ? 'Receive' : 'Usage', from: incoming > 0 ? transfer ? details : undefined : location, to: incoming > 0 ? location : transfer ? details : undefined };
 }
 
-export type StockHistoryEvent = { id: string; kind: 'added' | 'edited'; actor: string; at?: string; date: string; before?: StockRowSnapshot; after: StockRowSnapshot; reason?: string };
+export type StockHistoryEvent = { id: string; kind: 'added' | 'edited' | 'minimum'; type?: StockMovement['type']; minimum?: { from?: number; to?: number }; actor: string; at?: string; date: string; before?: StockRowSnapshot; after: StockRowSnapshot; reason?: string };
 export function stockHistory(state: InventoryReview, item: string, location: string): StockHistoryEvent[] {
   const touches = (row: Omit<StockMovement,'edits'>) => row.from === location || row.to === location;
   const fields = (row: Omit<StockMovement,'edits'>): StockRowSnapshot => ({date:row.date,details:movementDetails(row,location),...movementAmounts(row,location),remarks:row.remarks,reference:row.reference});
-  return state.movements.filter(row=>row.item===item).flatMap(row=>{
+  const minimumEvents: StockHistoryEvent[] = (state.minimumEdits || []).filter(edit=>edit.item===item && edit.location===location)
+    .map(edit=>({id:`${edit.id}:minimum`,kind:'minimum',actor:edit.actor,at:edit.at,date:edit.at.slice(0,10),minimum:{from:edit.from,to:edit.to},after:{date:edit.at.slice(0,10),details:location,incoming:0,outgoing:0,remarks:'',reference:''}}));
+  return [...state.movements.filter(row=>row.item===item).flatMap(row=>{
     const original = row.edits?.[0]?.previous || row;
     const events: StockHistoryEvent[] = [];
-    if (touches(original) && (original.type !== 'Opening' || row.createdAt)) events.push({id:`${row.id}:added`,kind:'added',actor:original.actor,at:row.createdAt,date:original.date,after:row.createdSnapshots?.[location] || fields(original)});
+    if (touches(original) && (original.type !== 'Opening' || row.createdAt)) events.push({id:`${row.id}:added`,kind:'added',type:original.type,actor:original.actor,at:row.createdAt,date:original.date,after:row.createdSnapshots?.[location] || fields(original)});
     (row.edits || []).forEach((edit,index)=>{
       const after = row.edits?.[index+1]?.previous || row;
       if (!touches(edit.previous) && !touches(after)) return;
-      events.push({id:`${row.id}:edit:${index}`,kind:'edited',actor:edit.actor,at:edit.at,date:edit.at.slice(0,10),reason:edit.reason,before:edit.snapshots?.[location]?.before || fields(edit.previous),after:edit.snapshots?.[location]?.after || fields(after)});
+      events.push({id:`${row.id}:edit:${index}`,kind:'edited',type:after.type,actor:edit.actor,at:edit.at,date:edit.at.slice(0,10),reason:edit.reason,before:edit.snapshots?.[location]?.before || fields(edit.previous),after:edit.snapshots?.[location]?.after || fields(after)});
     });
     return events;
-  }).reverse().sort((a,b)=>new Date(b.at || `${b.date}T00:00:00+08:00`).getTime()-new Date(a.at || `${a.date}T00:00:00+08:00`).getTime());
+  }),...minimumEvents].reverse().sort((a,b)=>new Date(b.at || `${b.date}T00:00:00+08:00`).getTime()-new Date(a.at || `${a.date}T00:00:00+08:00`).getTime());
+}
+
+/** Plain-language title and detail for one history event, seen from its location. */
+export function describeStockEvent(event: StockHistoryEvent, location: string, unit: string): { title: string; detail: string } {
+  if (event.kind === 'minimum') {
+    const text = (value?: number) => value === undefined ? 'not set' : `${value} ${unit}`;
+    return { title: 'Minimum changed', detail: `${text(event.minimum?.from)} → ${text(event.minimum?.to)}` };
+  }
+  const { incoming, outgoing, details, balance, remarks, reference } = event.after;
+  const note = [remarks, reference].filter(Boolean).join(' · ');
+  if (event.type === 'Correction') {
+    const change = incoming - outgoing;
+    const counts = balance === undefined ? '' : `${balance - change} → ${balance} ${unit} (${change > 0 ? '+' : '−'}${Math.abs(change)})`;
+    return { title: 'Count corrected', detail: [counts, note].filter(Boolean).join(' · ') };
+  }
+  const other = details !== location;
+  const moves = [incoming ? `${other ? 'Received' : 'Stock in'} ${incoming} ${unit}${other ? ` from ${details}` : ''}` : '', outgoing ? `${other ? 'Sent' : 'Used'} ${outgoing} ${unit}${other ? ` to ${details}` : ''}` : ''].filter(Boolean).join(', ');
+  return { title: event.kind === 'edited' ? `Entry edited: ${moves}` : moves, detail: [balance === undefined ? '' : `Balance ${balance}`, note, event.reason && `Reason: ${event.reason}`].filter(Boolean).join(' · ') };
 }

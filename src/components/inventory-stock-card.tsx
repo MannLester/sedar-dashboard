@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from 'react';
-import { locations, stockHistory, movementAmounts, movementDetails, postMovement, editStockMovement, stockCardMovement, type InventoryReview, type StockItem, type StockRowSnapshot } from '@/lib/inventory-review';
+import { locations, stockHistory, describeStockEvent, movementAmounts, movementDetails, postMovement, editStockMovement, stockCardMovement, type InventoryReview, type StockItem, type StockRowSnapshot } from '@/lib/inventory-review';
 import styles from './unified-inventory.module.css';
 
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
-const locationName = (value: string) => value === 'Supply room' ? 'Sedar Office' : value;
+const locationName = (value: string) => value;
 const remarkOptions = ['On stock', 'Out of stock', 'For vessel use', 'For office use', 'Returned stock', 'Damaged stock', 'Other'];
 export function InventoryStockCard({ state, item, location, month, actor, manager, canUse, onSave }: { state: InventoryReview; item: StockItem; location: string; month: string; actor: string; manager: boolean; canUse: boolean; onSave: (state: InventoryReview) => boolean }) {
   const [entryDate, setEntryDate] = useState(today());
@@ -128,10 +128,14 @@ export function InventoryStockHistory({ state, item, location }: { state: Invent
     {(date || user) && <p role="status">Showing {filtered.length} of {history.length} events</p>}
     {!filtered.length && <p>{user ? 'No activity matches these filters.' : date ? 'No activity recorded on this date.' : 'No activity recorded yet.'}</p>}
     {filtered.map(event => {
+      if (event.kind === 'minimum') {
+        const text = describeStockEvent(event, location, item.unit);
+        return <article key={event.id}><div className={styles.historyHeader}><div><strong>{text.title}: {text.detail}</strong><small>Changed by</small><strong>{event.actor}</strong></div><time dateTime={event.at}>{new Date(event.at!).toLocaleString('en-GB',{timeZone:'Asia/Manila'})}</time></div></article>;
+      }
       const {before,after:saved,id} = event;
       const versions: [string, StockRowSnapshot][] = before ? [['Before',before],['After',saved]] : [['Added',saved]];
       return <article key={id}>
-        <div className={styles.historyHeader}><div><strong>{event.kind === 'added' ? 'Entry added' : 'Entry edited'}</strong><small>{event.kind === 'added' ? 'Recorded by' : 'Edited by'}</small><strong>{event.actor}</strong></div>{event.at ? <time dateTime={event.at}>{new Date(event.at).toLocaleString('en-GB',{timeZone:'Asia/Manila'})}</time> : <span className={styles.snapshotNote}>Entry date: {event.date} (time not recorded)</span>}</div>
+        <div className={styles.historyHeader}><div><strong>{event.type === 'Correction' ? 'Count corrected' : event.kind === 'added' ? 'Entry added' : 'Entry edited'}</strong><small>{event.kind === 'added' ? 'Recorded by' : 'Edited by'}</small><strong>{event.actor}</strong></div>{event.at ? <time dateTime={event.at}>{new Date(event.at).toLocaleString('en-GB',{timeZone:'Asia/Manila'})}</time> : <span className={styles.snapshotNote}>Entry date: {event.date} (time not recorded)</span>}</div>
         {event.kind === 'edited' && <div className={styles.historyReason}><strong>Reason for change</strong><p>{event.reason}</p></div>}
         <div className={styles.tableWrap}><table className={styles.historySnapshot}>
           <caption className="sr-only">{before ? 'Row snapshot before and after this edit' : 'Original row snapshot when added'}</caption>

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { initialInventory, postMovement, stockBalance } from '../src/lib/inventory-review';
 import { allocatedItems, monthlyStock, stockItems, stockCardMovement, editStockMovement, movementAmounts, stockHistory } from '../src/lib/inventory-review';
+import { updateLocationStock, reachedMinimum, minimumFor, describeStockEvent } from '../src/lib/inventory-review';
 import { inventoryCapabilities } from '../src/lib/inventory-access';
 import { defaultPermissions, tugboatCrewPreset, mayAccess, mayEdit, type Access } from '../src/lib/permissions';
 const base = { item: 'FF5206', date: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }), actor: 'Stock controller', remarks: '', reference: '' };
@@ -208,4 +209,43 @@ test('creation stays scoped to original transfer locations and failed additions 
   expect(stockHistory(changed,base.item,'Sedar 2').map(event=>event.kind)).toEqual(['edited']);
   expect(()=>postMovement(initialInventory,{...base,type:'Usage',from:'Supply room',quantity:21})).toThrow();
   expect(stockHistory(initialInventory,base.item,'Supply room')).toEqual([]);
+});
+
+const locationEdit = { item: 'FF5206', location: 'Sedar 1', actor: 'manager@example.com' };
+test('stock is low when it reaches the minimum, and never without one', () => {
+  expect(reachedMinimum(6, 5)).toBe(false);
+  expect(reachedMinimum(5, 5)).toBe(true);
+  expect(reachedMinimum(0, 5)).toBe(true);
+  expect(reachedMinimum(0, undefined)).toBe(false);
+});
+test('a count update posts a logged correction for that location only', () => {
+  const next = updateLocationStock(initialInventory, { ...locationEdit, count: 3, reason: 'Physical count' });
+  expect(stockBalance(next, 'FF5206', 'Sedar 1')).toBe(3);
+  expect(stockBalance(next, 'FF5206', 'Supply room')).toBe(20);
+  const [event] = stockHistory(next, 'FF5206', 'Sedar 1');
+  expect(event.actor).toBe('manager@example.com');
+  expect(describeStockEvent(event, 'Sedar 1', 'units')).toEqual({ title: 'Count corrected', detail: '5 → 3 units (−2) · Physical count' });
+  expect(stockHistory(next, 'FF5206', 'Supply room')).toEqual([]);
+});
+test('minimum changes are logged and can be cleared without moving stock', () => {
+  const set = updateLocationStock(initialInventory, { ...locationEdit, count: 5, minimum: 5, reason: '' });
+  expect(minimumFor(set, 'FF5206', 'Sedar 1')).toBe(5);
+  expect(set.movements).toEqual(initialInventory.movements);
+  const cleared = updateLocationStock(set, { ...locationEdit, count: 5, minimum: undefined, reason: '' });
+  expect(minimumFor(cleared, 'FF5206', 'Sedar 1')).toBeUndefined();
+  expect(cleared.minimumEdits?.map(e => [e.from, e.to])).toEqual([[undefined, 5], [5, undefined]]);
+  expect(stockHistory(cleared, 'FF5206', 'Sedar 1').length).toBe(2);
+});
+test('location updates reject missing reasons, invalid numbers and empty changes', () => {
+  expect(() => updateLocationStock(initialInventory, { ...locationEdit, count: 3, reason: ' ' })).toThrow('reason');
+  expect(() => updateLocationStock(initialInventory, { ...locationEdit, count: -1, reason: 'Lost' })).toThrow('whole number');
+  expect(() => updateLocationStock(initialInventory, { ...locationEdit, count: 1.5, reason: 'Lost' })).toThrow('whole number');
+  expect(() => updateLocationStock(initialInventory, { ...locationEdit, count: 5, minimum: -2, reason: '' })).toThrow('minimum');
+  expect(() => updateLocationStock(initialInventory, { ...locationEdit, count: 5, reason: '' })).toThrow('Nothing has changed');
+});
+test('transfers read as sent and received from each side', () => {
+  const next = postMovement(initialInventory, { ...base, type: 'Transfer', quantity: 3, from: 'Supply room', to: 'Sedar 1' });
+  const title = (location: string) => describeStockEvent(stockHistory(next, 'FF5206', location)[0], location, 'units').title;
+  expect(title('Supply room')).toBe('Sent 3 units to Sedar 1');
+  expect(title('Sedar 1')).toBe('Received 3 units from Supply room');
 });

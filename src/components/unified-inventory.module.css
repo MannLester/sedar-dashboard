@@ -38,8 +38,6 @@
 @media(max-width:800px) { .heading { flex-direction:column; }.metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }.toolbar > * { width:100%; }.card { padding:16px; }.tableWrap table { min-width:650px; } }
 .stockCard { scroll-margin-top:24px; }
 .ledger { margin-top:24px; }
-.distribution { margin-top:20px; border:1px solid #e2e8f0; border-radius:10px; padding:14px; }
-.distribution summary { cursor:pointer; color:#475569; font-size:13px; font-weight:600; }
 .ledgerTitle { display:flex; align-items:center; justify-content:space-between; gap:20px; margin:16px 0; }
 .ledgerTitle h3 { padding:0; margin:6px 0; font-size:18px; }
 .ledgerTitle p { margin:0; font-size:11px; letter-spacing:.1em; font-weight:700; color:#d97706; }
