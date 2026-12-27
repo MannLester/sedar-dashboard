@@ -51,7 +51,7 @@ const translations: Record<string, string> = {
   Boats: "Mga bangka",
   Home: "Home",
   "To do": "Mga gagawin",
-  Menu: "Menu",
+  Settings: "Mga setting",
   Documents: "Mga dokumento",
   Crew: "Mga tauhan",
   Consumables: "Mga suplay",
@@ -569,7 +569,7 @@ export default function Dashboard({ email }: { email: string }) {
     ["inventory", "Inventory", "/inventory"],
     ["documents", "Requests", "/inventory?tab=requests"],
     ["suppliers", "Suppliers", "/inventory?tab=suppliers"],
-    ["menu", "Menu", "/menu"],
+    ["settings", "Settings", "/menu"],
   ] : [
     ["overview", "Dashboard", "/"],
     ["fleet", "Fleet", "/boats"],
@@ -578,7 +578,7 @@ export default function Dashboard({ email }: { email: string }) {
     ["inventory", "Inventory", "/inventory"],
     ["maintenance", "Maintenance", "/maintenance"],
     ["reports", "Reports", "/reports"],
-    ["menu", "Menu", "/menu"],
+    ["settings", "Settings", "/menu"],
     ["maintenance","Console","/chief-engineer"],
     ["clock","Daily Engine Log","/chief-engineer/monitoring"],
     ["maintenance","PMS Console","/chief-engineer/pms"],
@@ -780,7 +780,7 @@ export default function Dashboard({ email }: { email: string }) {
           <div id={workspacePopoverId} className="workspace-popover" popover="auto" aria-label={msg("Workspace options", "Mga opsyon ng workspace")}>
             <p>{msg("Your workspace", "Iyong workspace")}</p>
             {access.developer && <Link href="/dev">Developer dashboard</Link>}
-            {allowed("/menu") && <Link href="/menu" onClick={() => document.getElementById(workspacePopoverId)?.hidePopover()}>{msg("Preferences", "Mga kagustuhan")}</Link>}
+            {allowed("/menu") && <Link href="/menu" onClick={() => document.getElementById(workspacePopoverId)?.hidePopover()}>{t("Settings")}</Link>}
             {allowed("/todo") && <Link href="/todo" onClick={() => document.getElementById(workspacePopoverId)?.hidePopover()}>{t("To do")} <span>{issues.length}</span></Link>}
             <form action={signOut} className="signout-form"><button type="submit">{t("Sign out")}</button></form>
           </div>
@@ -1558,18 +1558,11 @@ export default function Dashboard({ email }: { email: string }) {
               )}
               {page === "menu" && (
                 <>
-                  <h1>{t("Menu")}</h1>
+                  <h1>{t("Settings")}</h1>
                   <div className="panel menu-panel">
-                    <h2>Operations</h2>
                     <p>{email}</p>
-                    {access.developer && <Link href="/dev">Developer dashboard</Link>}
-                    {(inventoryManager ? nav.filter(([, , url]) => url !== "/menu") : nav.slice(2)).filter(([, , url]) => allowed(url)).map(([i, n, u]) => (
-                      <Link key={u} href={u}>
-                        <span className="menu-link-label"><ShellIcon name={i} /> {t(n)}</span><span>&#8250;</span>
-                      </Link>
-                    ))}
                     <section className="settings-section" aria-labelledby="settings-title">
-                      <h2 id="settings-title">{msg("Settings", "Mga setting")}</h2>
+                      <h2 id="settings-title">{msg("Preferences", "Mga kagustuhan")}</h2>
                       <div className="settings-language-row">
                         <div>
                           <strong>{msg("Language", "Wika")}</strong>
@@ -1603,9 +1596,18 @@ export default function Dashboard({ email }: { email: string }) {
                       <strong>{t(reminders ? "On" : "Off")}</strong>
                     </button>
                     </section>
-                    <Link href="/help">
+                    {!inventoryManager && <>
+                    <h2 className="settings-pages-title">{msg("More pages", "Iba pang pahina")}</h2>
+                    {access.developer && <Link href="/dev">Developer dashboard</Link>}
+                    {nav.slice(2).filter(([, , url]) => url !== "/menu" && allowed(url)).map(([i, n, u]) => (
+                      <Link key={u} href={u}>
+                        <span className="menu-link-label"><ShellIcon name={i} /> {t(n)}</span><span>&#8250;</span>
+                      </Link>
+                    ))}
+                    </>}
+                    {allowed("/help") && <Link href="/help">
                       {t("Help")} <span>&#8250;</span>
-                    </Link>
+                    </Link>}
                     <form action={signOut} className="signout-form"><button type="submit">{t("Sign out")}</button></form>
                   </div>
                 </>
@@ -1622,7 +1624,7 @@ export default function Dashboard({ email }: { email: string }) {
           ["overview", "Home", "/"],
           ["fleet", "Boats", "/boats"],
           ["tasks", "To do", "/todo"],
-          ["menu", "Menu", "/menu"],
+          ["settings", "Settings", "/menu"],
         ]).filter(([, , url]) => allowed(url)).map(([i, n, u]) => (
           <Link
             className={(inventoryManager ? navActive(u) : path === u) || (u === "/boats" && boat) ? "active" : ""}

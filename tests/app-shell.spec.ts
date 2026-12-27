@@ -118,7 +118,7 @@ test("sidebar footer opens the existing ERP workspace options", async ({ page })
   await page.keyboard.press("Escape");
   await expect(options).toHaveCount(0);
   await page.getByRole("button", { name: "Workspace options", exact: true }).click();
-  await options.getByRole("link", { name: "Preferences", exact: true }).click();
+  await options.getByRole("link", { name: "Settings", exact: true }).click();
   await expect(page).toHaveURL(/\/menu$/);
   await expect(options).toHaveCount(0);
 });

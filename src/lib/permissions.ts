@@ -2,7 +2,7 @@ export const permissionGroups = [
   { name: "Sidebar destinations", tabs: [
     ["dashboard", "Dashboard"], ["fleet", "Fleet"], ["documents", "All documents"],
     ["crew", "Crew"], ["inventory", "Inventory"], ["maintenance", "Maintenance"],
-    ["reports", "Reports"], ["todo", "To do"], ["menu", "Menu"],
+    ["reports", "Reports"], ["todo", "To do"], ["menu", "Settings"],
   ] },
   {name:"Chief Engineer",tabs:[["engineer","Console"],["engineer-log","Daily Engine Log"],["engineer-pms","PMS Console"],["engineer-history","History"]]},
   { name: "Vessel tabs · all boats", tabs: [
