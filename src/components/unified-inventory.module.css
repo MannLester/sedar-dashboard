@@ -37,6 +37,7 @@
 .error { color:#b91c1c; background:#fee2e2; padding:12px; border-radius:8px; }
 @media(max-width:800px) { .heading { flex-direction:column; }.metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }.toolbar > * { width:100%; }.card { padding:16px; }.tableWrap table { min-width:650px; } }
 .stockCard { scroll-margin-top:24px; }
+.stockCard > .heading { padding-right:0; }
 .ledger { margin-top:24px; }
 .ledgerTitle { display:flex; align-items:center; justify-content:space-between; gap:20px; margin:16px 0; }
 .ledgerTitle h3 { padding:0; margin:6px 0; font-size:18px; }
