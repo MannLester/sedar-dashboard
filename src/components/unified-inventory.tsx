@@ -4,14 +4,16 @@ import { MaterialRequestInbox } from "./material-request-inbox";
 import { InventoryStockCard, InventoryStockHistory } from "./inventory-stock-card";
 import { ItemSuppliers, SupplierDirectory } from "./suppliers";
 import { LocationCards } from "./location-cards";
+import { inventoryChanged, inventoryStorageKey } from "@/lib/inventory-alerts";
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Boxes, PackageCheck, AlertTriangle, MapPin } from 'lucide-react';
 import { useAccess } from './access-provider';
 import { inventoryCapabilities, type InventoryCapabilities } from '@/lib/inventory-access';
-import { initialInventory, locations, stockItems, monthlyStock, minimumFor, reachedMinimum, allocatedItems, postMovement, type InventoryReview } from '@/lib/inventory-review';
+import { initialInventory, locations, stockItems, monthlyStock, minimumFor, reachedMinimum, flaggedLocations, stockLevels, allocatedItems, postMovement, type InventoryReview } from '@/lib/inventory-review';
 import styles from './unified-inventory.module.css';
-const storageKey = 'sedar-inventory-review-v1';
+const storageKey = inventoryStorageKey;
+const listKey = (scope: string) => `sedar-inventory-list:${scope}`;
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
 export function UnifiedInventory({ boat }: { boat?: number }) {
   const access = useAccess();
@@ -51,17 +53,31 @@ function InventoryWorkspace({ capabilities }: { capabilities: InventoryCapabilit
   const [notice, setNotice] = useState('');
   useEffect(() => {
     const restore = () => { try { const raw = localStorage.getItem(storageKey); if (raw) { const parsed = JSON.parse(raw); if (!Array.isArray(parsed.movements) || !Array.isArray(parsed.requests)) throw Error(); setState(parsed); } } catch { setNotice('Saved inventory could not be read. Opening balances are shown.'); } setReady(true); };
-    queueMicrotask(restore); window.addEventListener('storage', restore); return () => window.removeEventListener('storage', restore);
+    // Returning from an item puts the list back the way it was left.
+    const restoreList = () => {
+      if (detail || requestsTab || params.get('boat')) return;
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(listKey(fixed || 'all')) || 'null');
+        if (!saved) return;
+        sessionStorage.removeItem(listKey(fixed || 'all'));
+        setQuery(saved.query); setCategory(saved.category); setStatus(saved.status); setView(saved.view); setMonth(saved.month);
+        if (!fixed) setLocation(saved.location);
+        setPagination(saved.pagination); setLocationPages(saved.locationPages);
+      } catch { /* A list that cannot be restored simply opens unfiltered. */ }
+    };
+    queueMicrotask(() => { restoreList(); restore(); }); window.addEventListener('storage', restore); return () => window.removeEventListener('storage', restore);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- restored once, when this screen opens
   }, []);
-  function save(next: InventoryReview) { try { const stored = localStorage.getItem(storageKey); if (stored && JSON.stringify(JSON.parse(stored)) !== JSON.stringify(state)) { setState(JSON.parse(stored)); setNotice('Stock changed in another tab. Review the latest values before saving again.'); return false; } localStorage.setItem(storageKey, JSON.stringify(next)); setState(next); setNotice('Inventory updated.'); return true; } catch { setNotice('Unable to save in this browser. Your balances have not changed.'); return false; } }
+  function save(next: InventoryReview) { try { const stored = localStorage.getItem(storageKey); if (stored && JSON.stringify(JSON.parse(stored)) !== JSON.stringify(state)) { setState(JSON.parse(stored)); setNotice('Stock changed in another tab. Review the latest values before saving again.'); return false; } localStorage.setItem(storageKey, JSON.stringify(next)); setState(next); inventoryChanged(); setNotice('Inventory updated.'); return true; } catch { setNotice('Unable to save in this browser. Your balances have not changed.'); return false; } }
   const shoreEdit = capabilities.manage;
   const usageEdit = capabilities.use;
   const ownItems = fixed ? stockItems.filter(i => allocatedItems(state, fixed).includes(i.id)) : stockItems;
   const shownLocation = fixed || location;
   const balance = (id: string, loc = shownLocation) => monthlyStock(state, id, loc, month).balance;
   const recorded = (id: string) => state.movements.some(m => m.item === id && m.date.slice(0,7) <= month && (shownLocation === 'All locations' || m.from === shownLocation || m.to === shownLocation));
-  const stockStatus = (id: string) => !recorded(id) ? 'Not recorded' : balance(id) === 0 ? 'Out of stock' : shownLocation === 'All locations' ? (locations.some(l => reachedMinimum(balance(id, l), minimumFor(state, id, l))) ? 'Low stock' : 'See location minimums') : state.minimums?.[id + ':' + shownLocation] === undefined ? 'Minimum not set' : reachedMinimum(balance(id), minimumFor(state, id, shownLocation)) ? 'Low stock' : 'Enough';
-  const items = ownItems.filter(i => `${i.name} ${i.id}`.toLowerCase().includes(query.toLowerCase()) && (category === 'All categories' || i.category === category) && (status === 'All stock' || stockStatus(i.id) === status));
+  const hasStatus = (id: string, wanted: string) => stockLevels(state, id, shownLocation, month).some(level => level === wanted);
+  const flagged = (id: string) => flaggedLocations(state, id, month).filter(f => status === 'Low stock' || status === 'Out of stock' && f.balance <= 0);
+  const items = ownItems.filter(i => `${i.name} ${i.id}`.toLowerCase().includes(query.toLowerCase()) && (category === 'All categories' || i.category === category) && (status === 'All stock' || hasStatus(i.id, status)));
   const pageKey = JSON.stringify([query,category,status,shownLocation,month]);
   const pageCount = Math.max(1, Math.ceil(items.length / 10));
   const currentPage = pagination.key === pageKey ? Math.min(pagination.page, pageCount) : 1;
@@ -77,16 +93,17 @@ function InventoryWorkspace({ capabilities }: { capabilities: InventoryCapabilit
     setView(low ? 'low-locations' : 'locations'); setStatus('All stock'); setQuery(''); setCategory('All categories'); setLocation(fixed || 'All locations');
   }
   function viewItem(id: string, loc = shownLocation) {
-    const query = new URLSearchParams({ month });
-    if (locations.includes(loc)) query.set('location', loc);
-    if (fixed) query.set('item', id);
-    router.push(`${fixed ? pathname : `/inventory/items/${encodeURIComponent(id)}`}?${query}`);
+    try { sessionStorage.setItem(listKey(fixed || 'all'), JSON.stringify({ query, category, status, view, month, location, pagination, locationPages })); } catch { /* The item still opens. */ }
+    const target = new URLSearchParams({ month });
+    if (locations.includes(loc)) target.set('location', loc);
+    if (fixed) target.set('item', id);
+    router.push(`${fixed ? pathname : `/inventory/items/${encodeURIComponent(id)}`}?${target}`);
   }
   const metrics = [
     { Icon: Boxes, title: 'Item variants', value: ownItems.length, active: view === 'items' && status === 'All stock', action: () => showItems() },
     { Icon: MapPin, title: fixed ? 'Onboard requests' : 'Stock locations', value: fixed ? state.requests.filter(r => r.location === fixed && r.status !== 'Completed').length : locations.length, active: !fixed && view === 'locations', action: () => fixed ? document.getElementById('material-requests')?.scrollIntoView({ behavior: 'smooth' }) : showLocations() },
     { Icon: AlertTriangle, title: fixed ? 'Low-stock items' : 'Low-stock locations', value: fixed ? lowItems(fixed).length : lowLocations.length, active: fixed ? view === 'items' && status === 'Low stock' : view === 'low-locations', action: () => fixed ? showItems('Low stock') : showLocations(true) },
-    { Icon: PackageCheck, title: 'Out of stock', value: ownItems.filter(i => stockStatus(i.id) === 'Out of stock').length, active: view === 'items' && status === 'Out of stock', action: () => { setView('items'); setStatus('Out of stock'); setQuery(''); setCategory('All categories'); } },
+    { Icon: PackageCheck, title: 'Out of stock', value: ownItems.filter(i => hasStatus(i.id, 'Out of stock')).length, active: view === 'items' && status === 'Out of stock', action: () => { setView('items'); setStatus('Out of stock'); setQuery(''); setCategory('All categories'); } },
   ];
   const requests = state.requests.filter(r => !fixed || r.location === fixed);
   return <section className={styles.page} aria-busy={!ready}>
@@ -98,7 +115,7 @@ function InventoryWorkspace({ capabilities }: { capabilities: InventoryCapabilit
     <div className={styles.metrics}>{metrics.map(({Icon,title,value,active,action}) => <button type="button" key={title} aria-pressed={active} onClick={action}><Icon aria-hidden="true" /><span>{title}</span><strong>{value}</strong><small>{title === 'Stock locations' ? 'Browse locations' : title === 'Onboard requests' ? 'View requests' : 'View items'}</small></button>)}</div>
     <div className={styles.toolbar}><label><input aria-label="Inventory month" type="month" value={month} onChange={event => setMonth(event.target.value)} /></label><input aria-label="Search inventory" placeholder="Search item or part number" value={query} onChange={e => setQuery(e.target.value)} />{!fixed && <select aria-label="Stock location" value={location} onChange={e => setLocation(e.target.value)}><option>All locations</option>{locations.map(l => <option key={l}>{l}</option>)}</select>}<select aria-label="Inventory category" value={category} onChange={e => setCategory(e.target.value)}><option>All categories</option>{[...new Set(stockItems.map(i => i.category))].map(c => <option key={c}>{c}</option>)}</select><select aria-label="Stock status" value={status} onChange={e => { setStatus(e.target.value); setView('items'); }}><option>All stock</option><option>Out of stock</option><option>Low stock</option><option>Enough</option><option>Minimum not set</option><option>Not recorded</option></select></div>
     {view === 'items' ? <>
-    <div className={styles.tableWrap}><table><thead><tr><th>Item / variant</th><th>Location</th><th>IN</th><th>OUT</th><th>Balance</th><th>Unit</th><th>Latest date</th><th>Details</th><th>Remarks / reference</th><th>Actions</th></tr></thead><tbody>{pageItems.map(i => { const period = monthlyStock(state,i.id,shownLocation,month); return <tr key={i.id}><td><strong>{i.name}</strong><small>{i.category}</small></td><td>{shownLocation}</td><td>{recorded(i.id) ? period.incoming : "-"}</td><td>{recorded(i.id) ? period.outgoing : "-"}</td><td><b>{recorded(i.id) ? period.balance : "Not recorded"}</b></td><td>{i.unit}<small>{i.unitNeedsReview ? 'Confirm unit' : ''}</small></td><td>{period.last?.date || 'No movement'}</td><td>{period.last ? period.last.card ? `${period.last.type}: ${period.last.card.location} / ${period.last.card.details}` : `${period.last.type}: ${period.last.from || 'External receipt'}${period.last.to ? ' to ' + period.last.to : ''}` : recorded(i.id) ? 'Opening stock only' : 'No balance recorded'}</td><td>{period.last?.remarks || 'No movement this month'}<small>{period.last?.reference}</small></td><td><button onClick={() => viewItem(i.id)}>View</button></td></tr>; })}</tbody></table>{!items.length && <p className={styles.empty}>No matching items. Try another filter.</p>}</div>
+    <div className={styles.tableWrap}><table><thead><tr><th>Item / variant</th><th>Location</th><th>IN</th><th>OUT</th><th>Balance</th><th>Unit</th><th>Latest date</th><th>Details</th><th>Remarks / reference</th><th>Actions</th></tr></thead><tbody>{pageItems.map(i => { const period = monthlyStock(state,i.id,shownLocation,month); return <tr key={i.id}><td><strong>{i.name}</strong><small>{i.category}</small></td><td>{shownLocation}{shownLocation === 'All locations' && flagged(i.id).length > 0 && <small>{flagged(i.id).map(f => `${f.location}: ${f.balance}`).join(', ')}</small>}</td><td>{recorded(i.id) ? period.incoming : "-"}</td><td>{recorded(i.id) ? period.outgoing : "-"}</td><td><b>{recorded(i.id) ? period.balance : "Not recorded"}</b></td><td>{i.unit}<small>{i.unitNeedsReview ? 'Confirm unit' : ''}</small></td><td>{period.last?.date || 'No movement'}</td><td>{period.last ? period.last.card ? `${period.last.type}: ${period.last.card.location} / ${period.last.card.details}` : `${period.last.type}: ${period.last.from || 'External receipt'}${period.last.to ? ' to ' + period.last.to : ''}` : recorded(i.id) ? 'Opening stock only' : 'No balance recorded'}</td><td>{period.last?.remarks || 'No movement this month'}<small>{period.last?.reference}</small></td><td><button onClick={() => viewItem(i.id)}>View</button></td></tr>; })}</tbody></table>{!items.length && <p className={styles.empty}>No matching items. Try another filter.</p>}</div>
     <nav className={styles.pagination} aria-label="Inventory pagination"><span role="status">Showing {items.length ? (currentPage - 1) * 10 + 1 : 0} to {Math.min(currentPage * 10,items.length)} of {items.length} items | Page {currentPage} of {pageCount}</span><div><button disabled={currentPage === 1} onClick={() => setPagination({ key: pageKey, page: currentPage - 1 })}>Prev</button>{Array.from({ length: pageCount }, (_,index) => index + 1).map(n => <button key={n} aria-label={`Page ${n}`} aria-current={n === currentPage ? 'page' : undefined} onClick={() => setPagination({key:pageKey,page:n})}>{n}</button>)}<button disabled={currentPage === pageCount} onClick={() => setPagination({key:pageKey,page:currentPage + 1})}>Next</button></div></nav>
     </> : <section aria-label={view === 'low-locations' ? 'Low-stock locations' : 'Stock locations'} className={styles.locationBrowser}>
       <div className={styles.locationBrowserHeading}><h2>{view === 'low-locations' ? 'Low-stock locations' : 'Stock locations'}</h2><span>Item counts show allocated variants</span></div>

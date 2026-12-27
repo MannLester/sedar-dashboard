@@ -2,6 +2,8 @@ import { test, expect } from '@playwright/test';
 import { initialInventory, postMovement, stockBalance } from '../src/lib/inventory-review';
 import { allocatedItems, monthlyStock, stockItems, stockCardMovement, editStockMovement, movementAmounts, stockHistory } from '../src/lib/inventory-review';
 import { updateLocationStock, reachedMinimum, minimumFor, describeStockEvent } from '../src/lib/inventory-review';
+import { flaggedLocations, stockLevels } from '../src/lib/inventory-review';
+import { stockAlerts } from '../src/lib/inventory-alerts';
 import { inventoryCapabilities } from '../src/lib/inventory-access';
 import { defaultPermissions, tugboatCrewPreset, mayAccess, mayEdit, type Access } from '../src/lib/permissions';
 const base = { item: 'FF5206', date: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }), actor: 'Stock controller', remarks: '', reference: '' };
@@ -248,4 +250,32 @@ test('transfers read as sent and received from each side', () => {
   const title = (location: string) => describeStockEvent(stockHistory(next, 'FF5206', location)[0], location, 'units').title;
   expect(title('Supply room')).toBe('Sent 3 units to Sedar 1');
   expect(title('Sedar 1')).toBe('Received 3 units from Supply room');
+});
+
+const month = base.date.slice(0, 7);
+const withMinimum = (state: typeof initialInventory, location: string, minimum: number, count = stockBalance(state, 'FF5206', location)) =>
+  updateLocationStock(state, { item: 'FF5206', location, count, minimum, reason: 'Physical count', actor: 'manager@example.com' });
+test('stock levels cover every item and find a problem at any single location', () => {
+  const levels = (state: typeof initialInventory, location = 'All locations') => stockLevels(state, 'FF5206', location, month);
+  expect(levels(initialInventory)).toEqual(['Minimum not set']);
+  // A boat that does not carry the item is not a shortage until someone sets a minimum there.
+  expect(levels(initialInventory, 'Sedar 2')).toEqual(['Minimum not set']);
+  expect(levels(withMinimum(initialInventory, 'Sedar 1', 2))).toEqual(['Enough']);
+  expect(levels(withMinimum(initialInventory, 'Sedar 1', 5))).toEqual(['Low stock']);
+  const empty = withMinimum(initialInventory, 'Sedar 2', 1);
+  expect(levels(empty)).toEqual(['Out of stock', 'Low stock']);
+  expect(levels(empty, 'Sedar 2')).toEqual(['Out of stock', 'Low stock']);
+  expect(levels(empty, 'Sedar 1')).toEqual(['Minimum not set']);
+  expect(flaggedLocations(empty, 'FF5206', month)).toEqual([{ location: 'Sedar 2', balance: 0 }]);
+  expect(stockLevels(initialInventory, 'FF5206', 'All locations', '2000-01')).toEqual(['Not recorded']);
+});
+test('an item that is gone everywhere is out of stock without a minimum', () => {
+  let state = initialInventory;
+  for (const location of ['Supply room', 'Sedar 1']) state = updateLocationStock(state, { item: 'FF5206', location, count: 0, reason: 'Physical count', actor: 'manager' });
+  expect(stockLevels(state, 'FF5206', 'All locations', month)).toEqual(['Out of stock']);
+});
+test('the bell lists each location at its minimum, empty ones first', () => {
+  expect(stockAlerts(initialInventory, month)).toEqual([]);
+  const state = withMinimum(withMinimum(initialInventory, 'Sedar 1', 5), 'Sedar 2', 1);
+  expect(stockAlerts(state, month).map(a => [a.location, a.balance, a.status])).toEqual([['Sedar 2', 0, 'Out of stock'], ['Sedar 1', 5, 'Low stock']]);
 });

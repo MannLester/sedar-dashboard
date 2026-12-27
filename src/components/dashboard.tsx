@@ -11,6 +11,7 @@ import { useAccess } from "./access-provider";
 import { mayAccess, mayEdit, sectionKey, vesselLanding, landing, vesselPath } from "@/lib/permissions";
 import { authorizeEdits } from "@/app/access-actions";
 import { ShellIcon } from "@/components/shell-icon";
+import { InventoryAlerts } from "./inventory-alerts";
 import { ShellSkeleton } from "@/components/shell-skeleton";
 import { FleetDirectory } from "@/components/fleet-directory";
 import { VesselOverview } from "@/components/vessel-overview";
@@ -811,6 +812,7 @@ export default function Dashboard({ email }: { email: string }) {
             </ol>
           </nav>}
           <div className="page-tools">
+            {inventoryManager ? <InventoryAlerts msg={msg} /> : <>
             <button
               className="alert-link alert-icon"
               popoverTarget={alertsPopoverId}
@@ -917,6 +919,7 @@ export default function Dashboard({ email }: { email: string }) {
                 {msg("View all tasks", "Tingnan ang lahat ng gawain")}
               </Link>}
             </section>
+            </>}
           </div>
           </div>}
           {notice && (

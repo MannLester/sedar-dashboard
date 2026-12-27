@@ -142,6 +142,26 @@ export function monthlyStock(state: InventoryReview, item: string, location: str
   return { opening, incoming, outgoing, balance: opening + incoming - outgoing, last };
 }
 
+export type StockLevel = 'Out of stock' | 'Low stock' | 'Enough' | 'Minimum not set' | 'Not recorded';
+/** Where an item has reached its minimum, at the end of a month. Locations without a minimum are never flagged. */
+export function flaggedLocations(state: InventoryReview, item: string, month: string, scope: string[] = locations) {
+  return scope.filter(l => minimumFor(state, item, l) !== undefined).map(l => ({ location: l, balance: monthlyStock(state, item, l, month).balance }))
+    .filter(({ location, balance }) => reachedMinimum(balance, minimumFor(state, item, location)));
+}
+/** Every level that applies to an item at one location, or across all of them. An item can be out on one boat and low on another. */
+export function stockLevels(state: InventoryReview, item: string, location: string, month: string): StockLevel[] {
+  const all = location === 'All locations';
+  if (!state.movements.some(m => m.item === item && m.date.slice(0,7) <= month && (all || m.from === location || m.to === location))) return ['Not recorded'];
+  const scope = all ? locations : [location];
+  const flagged = flaggedLocations(state, item, month, scope);
+  const levels: StockLevel[] = [];
+  // Nothing left anywhere is out of stock even when nobody has set a minimum.
+  if (flagged.some(f => f.balance <= 0) || (all && monthlyStock(state, item, location, month).balance <= 0)) levels.push('Out of stock');
+  if (flagged.length) levels.push('Low stock');
+  if (levels.length) return levels;
+  return [scope.some(l => minimumFor(state, item, l) !== undefined) ? 'Enough' : 'Minimum not set'];
+}
+
 export function stockCardMovement(input: { item: string; location: string; details: string; incoming: number; outgoing: number; date: string; actor: string; remarks: string; reference: string }, manager: boolean): Omit<StockMovement, 'id'> {
   const { incoming, outgoing, location, details, ...rest } = input;
   if (!Number.isFinite(incoming) || !Number.isFinite(outgoing) || incoming < 0 || outgoing < 0 || incoming + outgoing <= 0) throw Error('Enter a positive IN or OUT quantity. Both may be entered on the same row.');
