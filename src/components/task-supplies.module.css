@@ -1,7 +1,7 @@
-.supplies { margin-top:10px; padding:10px 12px; border:1px solid #e2e8f0; border-radius:8px; background:#f8fafc; color:#475569; font-size:13px; line-height:1.4; }
+.supplies { padding:10px 12px; border:1px solid #e2e8f0; border-radius:8px; background:#f8fafc; color:#475569; font-size:17px; line-height:1.4; }
 .supplies strong { color:#0e233a; }
 .supplies p { display:flex; flex-wrap:wrap; align-items:center; gap:2px 14px; margin:4px 0; }
 .supplies b { color:#0e233a; }
 .supplies b[data-low] { color:#b91c1c; }
-.supplies a { display:inline-flex; align-items:center; min-height:36px; color:#0e233a; font-weight:700; text-decoration:underline; text-underline-offset:3px; }
-.supplies small { display:block; font-size:12px; }
+.supplies a { display:inline-flex; align-items:center; min-height:44px; color:#0e233a; font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+.supplies small { display:block; font-size:16px; }

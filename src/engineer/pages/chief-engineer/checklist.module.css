@@ -1,0 +1,42 @@
+/* Doubled class names keep these ahead of the console's scoped element rules. */
+.page.page { display:flex; flex-direction:column; gap:20px; width:100%; max-width:760px; margin:0 auto; padding:4px 0 32px; box-sizing:border-box; color:#0e233a; font-size:18px; line-height:1.45; }
+.page.page h1 { margin:0; color:#0e233a; font-size:32px; font-weight:800; line-height:1.18; letter-spacing:-.3px; text-transform:none; }
+.back.back { display:inline-flex; align-items:center; align-self:flex-start; gap:8px; min-height:44px; color:#0e233a; font-size:18px; font-weight:700; text-decoration:underline; text-underline-offset:4px; }
+.lead.lead { margin:4px 0 0; color:#334155; font-size:20px; }
+.signed.signed { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:0; font-size:18px; }
+.progress.progress { display:grid; gap:8px; }
+.progress strong { font-size:20px; }
+.progress span { color:#475569; font-size:17px; }
+.progress progress { width:100%; height:14px; border:0; border-radius:7px; overflow:hidden; appearance:none; background:#cbd5e1; }
+.progress progress::-webkit-progress-bar { background:#cbd5e1; }
+.progress progress::-webkit-progress-value { background:#0f766e; }
+.progress progress::-moz-progress-bar { background:#0f766e; }
+.tasks.tasks { display:grid; gap:16px; margin:0; padding:0; list-style:none; }
+.tasks.tasks > li { display:grid; gap:14px; min-width:0; padding:18px; border:1px solid #cbd5e1; border-radius:14px; background:#fff; }
+.tasks.tasks > li[data-missing] { border:3px solid #b91c1c; padding:16px; }
+.tasks.tasks h2 { margin:0; color:#0e233a; font-size:20px; font-weight:700; line-height:1.35; letter-spacing:0; text-transform:none; overflow-wrap:anywhere; }
+.answers.answers { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.answers.answers button { display:flex; align-items:center; justify-content:center; gap:10px; min-height:60px; padding:8px 10px; border:2px solid #94a3b8; border-radius:12px; background:#fff; color:#0e233a; font-size:19px; font-weight:800; line-height:1.2; text-transform:none; letter-spacing:0; cursor:pointer; }
+.answers.answers button[data-answer="done"][aria-pressed="true"] { border-color:#0f766e; background:#0f766e; color:#fff; }
+.answers.answers button[data-answer="problem"][aria-pressed="true"] { border-color:#b91c1c; background:#b91c1c; color:#fff; }
+.answers.answers button:disabled { cursor:default; opacity:1; }
+.answers.answers button:disabled[aria-pressed="false"] { opacity:.45; }
+.extra.extra { display:grid; gap:8px; }
+.extra.extra label { font-size:18px; font-weight:700; }
+.extra.extra textarea, .extra.extra input[type="datetime-local"] { width:100%; min-height:58px; box-sizing:border-box; padding:12px 14px; border:2px solid #94a3b8; border-radius:10px; background:#fff; color:#0e233a; font-family:inherit; font-size:19px; font-weight:500; line-height:1.4; }
+.extra.extra textarea { resize:vertical; }
+.extra.extra textarea[aria-invalid="true"] { border-color:#b91c1c; }
+.extra.extra :is(textarea, input):focus-visible { outline:3px solid #f59e0b; outline-offset:1px; }
+.row.row { display:flex; flex-wrap:wrap; align-items:center; gap:4px 20px; }
+.time { color:#475569; font-size:17px; }
+.link.link { min-height:44px; padding:0; border:0; background:none; color:#0e233a; font-size:17px; font-weight:700; text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
+.row.row .upload { position:relative; display:inline-flex; align-items:center; gap:10px; min-height:54px; box-sizing:border-box; padding:0 18px; border:2px solid #94a3b8; border-radius:10px; background:#fff; font-size:18px; font-weight:700; cursor:pointer; }
+.upload input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.upload:focus-within { outline:3px solid #f59e0b; outline-offset:2px; }
+.photo { width:160px; height:120px; border-radius:10px; object-fit:cover; }
+.note.note { margin:0; padding:12px 14px; border-radius:10px; background:#f1f5f9; font-size:18px; overflow-wrap:anywhere; }
+.error.error { margin:0; padding:12px 14px; border-radius:10px; background:#fee2e2; color:#b91c1c; font-size:18px; font-weight:700; }
+.finish.finish { display:grid; gap:12px; }
+.finish.finish p { margin:0; color:#b91c1c; font-size:18px; font-weight:700; text-align:center; }
+.finish.finish button { width:100%; min-height:62px; padding:8px 16px; border:0; border-radius:12px; background:#f59e0b; color:#0e233a; font-size:20px; font-weight:800; text-transform:none; cursor:pointer; }
+.finish.finish button:hover { background:#fbbf24; }

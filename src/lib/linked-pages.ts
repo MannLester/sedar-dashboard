@@ -25,11 +25,11 @@ const isOilFilter = (item: StockItem) => item.category === "Filters" && !/fuel|h
 const isAirFilter = (item: StockItem) => item.category === "Filters" && /air filter/i.test(item.name);
 const isLubeOil = (item: StockItem) => /^lube oil #/i.test(item.name);
 /** What a checklist task may use up. The list does not say which engine a part fits, so the crew still checks the part number. */
-export function taskSupplies(task: string): { label: string; matches: (item: StockItem) => boolean } | null {
+export function taskSupplies(task: string): { label: string; labelFilipino: string; matches: (item: StockItem) => boolean } | null {
   const changes = /\b(change|renew|replace)\b/i.test(task);
-  if (changes && /lube oil and filter/i.test(task)) return { label: "oil filters or lube oil", matches: (item) => isOilFilter(item) || isLubeOil(item) };
-  if (changes && /lube oil filter/i.test(task)) return { label: "oil filters", matches: isOilFilter };
-  if (/air filter|turbocharger suction filter/i.test(task)) return { label: "air filters", matches: isAirFilter };
+  if (changes && /lube oil and filter/i.test(task)) return { label: "oil filters or lube oil", labelFilipino: "oil filter o lube oil", matches: (item) => isOilFilter(item) || isLubeOil(item) };
+  if (changes && /lube oil filter/i.test(task)) return { label: "oil filters", labelFilipino: "oil filter", matches: isOilFilter };
+  if (/air filter|turbocharger suction filter/i.test(task)) return { label: "air filters", labelFilipino: "air filter", matches: isAirFilter };
   return null;
 }
 export type SupplyOnboard = { item: StockItem; balance: number; low: boolean };

@@ -1832,3 +1832,6 @@
 /* SEDAR Amber accents per the brand guide: amber hover and focus ring, never red. */
 .vessel-pms-console .button-primary:hover { background: #d97706; border-color: #d97706; }
 .vessel-pms-console button:focus-visible { outline-color: #f59e0b; }
+
+/* Floats, so an answer never moves the page while it is being saved. */
+.engineer-workspace .engine-saving { position:fixed; z-index:200; top:12px; left:50%; transform:translateX(-50%); margin:0; padding:8px 18px; border-radius:999px; background:#0e233a; color:#fff; font-size:16px; font-weight:700; pointer-events:none; }

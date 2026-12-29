@@ -1,5 +1,6 @@
 import { useRouter } from "next/navigation";
 import { engineerRequest } from "../persistence";
+import { useWords } from "@/components/use-language";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import {
   assignedVessels,
@@ -59,6 +60,7 @@ export function EngineRoomProvider({
   children: React.ReactNode;initialVesselId?:string;
 }) {
   const router = useRouter();
+  const say = useWords();
   const [activeVesselId] = useState(
     initialVesselId || (typeof window !== "undefined"
       ? new URLSearchParams(window.location.search).get("vessel") ||
@@ -559,7 +561,7 @@ export function EngineRoomProvider({
     return <p role="status">{saveError || "Loading engineering records..."}</p>;
   return (
     <>
-      {saving && <p role="status">Saving engineering records...</p>}
+      {saving && <p role="status" className="engine-saving">{say(["Saving…", "Sine-save…"])}</p>}
       <EngineRoomContext.Provider value={value}>
         {children}
       </EngineRoomContext.Provider>
