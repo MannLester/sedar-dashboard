@@ -1,4 +1,4 @@
-import { status, type RecordItem } from "./mock";
+import { daysLeft, status, type RecordItem } from "./mock";
 
 export type FleetSort = "name" | "urgent";
 type SortableVessel = { name: string; issues: RecordItem[] };
@@ -11,7 +11,7 @@ export function compareFleetVessels(a: SortableVessel, b: SortableVessel, sort: 
     const expired = vessel.issues.filter((record) => status(record) === "red");
     return {
       severity: expired.length ? 0 : vessel.issues.length ? 1 : 2,
-      oldestExpiry: expired.length ? Math.min(...expired.map((record) => record.days ?? 0)) : 0,
+      oldestExpiry: expired.length ? Math.min(...expired.map((record) => daysLeft(record) ?? 0)) : 0,
     };
   };
   const first = urgency(a);

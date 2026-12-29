@@ -1,21 +1,21 @@
 import { test, expect } from "./fixtures";
 import { documentExpiry, documentGroup } from "../src/lib/documents";
-import { seed } from "../src/lib/mock";
+import { expiryBase, seed } from "../src/lib/mock";
 
 test("document groups are exclusive and expiry dates match demo records", () => {
   const document = seed()[0];
-  expect(documentGroup({ ...document, days: undefined })).toBe("No expiry");
-  expect(documentGroup({ ...document, days: 31 })).toBe("Valid");
-  expect(documentGroup({ ...document, days: 30 })).toBe("Expiring soon");
-  expect(documentGroup({ ...document, days: 0 })).toBe("Expiring soon");
-  expect(documentGroup({ ...document, days: -1 })).toBe("Expired");
+  expect(documentGroup({ ...document, days: undefined }, expiryBase)).toBe("No expiry");
+  expect(documentGroup({ ...document, days: 31 }, expiryBase)).toBe("Valid");
+  expect(documentGroup({ ...document, days: 30 }, expiryBase)).toBe("Expiring soon");
+  expect(documentGroup({ ...document, days: 0 }, expiryBase)).toBe("Expiring soon");
+  expect(documentGroup({ ...document, days: -1 }, expiryBase)).toBe("Expired");
   expect(documentExpiry(document)?.toISOString().slice(0, 10)).toBe("2026-12-04");
 });
 
 test("documents show meaningful expiry dates, counted filters, search, and sorting", async ({ page }) => {
   await page.goto("/documents?boat=1");
   const filters = page.getByRole("group", { name: "Document status", exact: true });
-  await expect(filters.getByRole("button")).toHaveText(["All 14", "Expired 1", "Expiring soon 2", "Valid 10", "No expiry 1"]);
+  await expect(filters.getByRole("button")).toHaveText([/^All 14$/, /^Expired \d+$/, /^Expiring soon \d+$/, /^Valid \d+$/, /^No expiry 1$/]);
   await expect(page.getByRole("table", { name: "Documents for Sedar 1" })).toBeVisible();
   await expect(page.getByText("MARINA · 2026", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("cell", { name: /04 Dec 2026/ })).toBeVisible();

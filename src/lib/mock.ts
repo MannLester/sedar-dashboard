@@ -66,22 +66,33 @@ export function meterRowIdForEngine(boat: number, engineId: string): string | nu
   const index = METER_ENGINES.indexOf(engineId);
   return index < 0 ? null : `${boat}-p${index}`;
 }
-export const today = new Date("2026-12-07T12:00:00");
-export function status(r: RecordItem): "red" | "amber" | "green" {
+/** `days` on a record is its expiry date, stored as days after this fixed date. It is not a countdown. */
+export const expiryBase = "2026-12-07";
+const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86400000;
+export const manilaDay = (now = new Date()) => now.toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+/** What to store in `days` for an expiry date such as 2027-12-28. */
+export const expiryDays = (until: string) => dayNumber(until) - dayNumber(expiryBase);
+/** Days from today until a record expires: 0 is its last valid day, negative means expired. */
+export function daysLeft(r: Pick<RecordItem, "days">, day = manilaDay()): number | undefined {
+  return r.days === undefined ? undefined : r.days - (dayNumber(day) - dayNumber(expiryBase));
+}
+export function status(r: RecordItem, day = manilaDay()): "red" | "amber" | "green" {
   if(r.issues?.length) return "amber";
-  if (r.days !== undefined)
-    return r.days < 0 ? "red" : r.days <= 30 ? "amber" : "green";
+  const left = daysLeft(r, day);
+  if (left !== undefined)
+    return left < 0 ? "red" : left <= 30 ? "amber" : "green";
   if (r.quantity !== undefined)
     return r.quantity < (r.threshold || 0) ? "amber" : "green";
   if (r.hours !== undefined)
     return (r.next || 0) - r.hours <= 50 ? "amber" : "green";
   return "green";
 }
-export function label(r: RecordItem) {
+export function label(r: RecordItem, day = manilaDay()) {
   if(r.issues?.length)return `${r.issues.length} outstanding finding${r.issues.length===1?"":"s"}`;
   if (r.section === "documents" && r.days === undefined) return "No expiry";
-  if (r.days !== undefined)
-    return r.days < 0 ? `Expired ${-r.days} days ago` : `${r.days} days left`;
+  const left = daysLeft(r, day);
+  if (left !== undefined)
+    return left < 0 ? `Expired ${-left} ${left === -1 ? "day" : "days"} ago` : left === 0 ? "Expires today" : `${left} ${left === 1 ? "day" : "days"} left`;
   if (r.quantity !== undefined)
     return r.quantity < (r.threshold || 0) ? "Low stock" : "Enough";
   if (r.hours !== undefined) return `${(r.next || 0) - r.hours} h left`;

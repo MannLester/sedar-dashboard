@@ -6,6 +6,8 @@ import { stockGroup } from "@/lib/inventory";
 import { maintenanceGroup } from "@/lib/maintenance";
 import { useState } from "react";
 import { boats, status, label, type RecordItem } from "@/lib/mock";
+const reportDay = (locale: string) => new Date().toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Manila" });
+
 export function FleetPages({
   page,
   records,
@@ -263,8 +265,8 @@ export function FleetPages({
             <div className="panel" style={{ overflowX: "auto", padding: 20 }}>
               <p>
                 {msg(
-                  "Issues / total records - 7 December 2026",
-                  "Mga isyu / kabuuang tala - 7 Disyembre 2026",
+                  `Issues / total records - ${reportDay("en-GB")}`,
+                  `Mga isyu / kabuuang tala - ${reportDay("fil-PH")}`,
                 )}
               </p>
               <table

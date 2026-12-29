@@ -8,7 +8,7 @@ import { mayAccess } from "@/lib/permissions";
 import Image from "next/image";
 import { ShellIcon } from "@/components/shell-icon";
 import { VesselNavigation } from "@/components/vessel-navigation";
-import { getVesselOperation, label, sampleVesselParticulars as particulars, status, type RecordItem } from "@/lib/mock";
+import { daysLeft, getVesselOperation, label, sampleVesselParticulars as particulars, status, type RecordItem } from "@/lib/mock";
 import styles from "./vessel-overview.module.css";
 
 type VesselOverviewProps = {
@@ -30,12 +30,12 @@ export function VesselOverview({ boat, section = "", records, lang, t }: VesselO
   const crew = vesselRecords.filter((record) => record.section === "crew").length;
   const crewReviews = vesselRecords.filter((record) => record.section === "crew" && status(record) !== "green").length;
   const documents = vesselRecords.filter((record) => record.section === "documents");
-  const expired = documents.filter((record) => (record.days ?? Infinity) < 0).length;
-  const soon = documents.filter((record) => (record.days ?? Infinity) >= 0 && (record.days ?? Infinity) <= 30).length;
+  const expired = documents.filter((record) => (daysLeft(record) ?? Infinity) < 0).length;
+  const soon = documents.filter((record) => (daysLeft(record) ?? Infinity) >= 0 && (daysLeft(record) ?? Infinity) <= 30).length;
   const lowStock = vesselRecords.filter((record) => record.section === "consumables" && record.quantity !== undefined && record.threshold !== undefined && record.quantity < record.threshold).length;
   const dueService = vesselRecords.filter((record) => record.section === "parts" && record.hours !== undefined && record.next !== undefined && record.next - record.hours <= 50).length;
   const attention: { section: string; label: string; count: number; records: RecordItem[] }[] = [
-    { section: "documents", label: msg("Documents", "Mga dokumento"), count: expired + soon, records: documents.filter((record) => (record.days ?? Infinity) <= 30).sort((a, b) => (a.days ?? 999) - (b.days ?? 999)) },
+    { section: "documents", label: msg("Documents", "Mga dokumento"), count: expired + soon, records: documents.filter((record) => (daysLeft(record) ?? Infinity) <= 30).sort((a, b) => (a.days ?? 999) - (b.days ?? 999)) },
     { section: "crew", label: msg("Crew", "Mga tauhan"), count: crewReviews, records: vesselRecords.filter((record) => record.section === "crew" && status(record) !== "green") },
     { section: "parts", label: msg("Maintenance", "Pagpapanatili"), count: dueService, records: vesselRecords.filter((record) => record.section === "parts" && record.hours !== undefined && record.next !== undefined && record.next - record.hours <= 50) },
     { section: "consumables", label: msg("Inventory", "Imbentaryo"), count: lowStock, records: vesselRecords.filter((record) => record.section === "consumables" && record.quantity !== undefined && record.threshold !== undefined && record.quantity < record.threshold) },

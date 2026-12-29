@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures";
-import { boats, seed, status, label, extendSavedFleet } from "../src/lib/mock";
+import { expiryBase, boats, seed, status, label, extendSavedFleet } from "../src/lib/mock";
 test("coherent sample data and warning boundaries", () => {
   const records = seed();
   expect(records.filter((r) => status(r) !== "green")).toHaveLength(10);
@@ -13,8 +13,8 @@ test("coherent sample data and warning boundaries", () => {
       records.filter((r) => r.boat === 1 && r.section === section),
     ).toHaveLength(count);
   const r = records[0];
-  expect(status({ ...r, days: 30 })).toBe("amber");
-  expect(status({ ...r, days: 31 })).toBe("green");
+  expect(status({ ...r, days: 30 }, expiryBase)).toBe("amber");
+  expect(status({ ...r, days: 31 }, expiryBase)).toBe("green");
   expect(label({ ...r, days: undefined })).toBe("No expiry");
 });
 test("nine-vessel fleet extends saved data without overwriting or duplicating records", () => {

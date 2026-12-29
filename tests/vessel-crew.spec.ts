@@ -30,7 +30,7 @@ test("crew profile preserves upload, downloads, history, and deep links", async 
   const detail = page.getByRole("region", { name: "Jose Dela Cruz", exact: true });
   await expect(detail).toContainText("Oiler · Sedar 1");
   await expect(detail).toContainText("Credential type is not specified");
-  await expect(detail).toContainText("5 days overdue");
+  await expect(detail).toContainText(/\d+ days overdue/);
   await detail.getByRole("button", { name: "Upload new copy", exact: true }).click();
   const upload = page.getByRole("dialog", { name: "Upload new copy", exact: true });
   await upload.locator('input[type="file"]').setInputFiles("public/images/certificate.png");

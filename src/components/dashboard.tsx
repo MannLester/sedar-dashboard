@@ -28,7 +28,7 @@ import { loadFleet, saveFleet, type FleetRow } from "@/app/fleet-actions";
 import EngineerWorkspace from "./engineer-workspace";
 import { FleetPages } from "./fleet-pages";
 import { saveAttachment, openAttachment } from "@/lib/attachments";
-import { boats, status, label, engineForMeterRow, RecordItem } from "@/lib/mock";
+import { boats, status, label, engineForMeterRow, expiryDays, manilaDay, RecordItem } from "@/lib/mock";
 const translations: Record<string, string> = {
   "Fuel on board": "Nakasakay na gasolina",
   "Main engine hours": "Oras ng pangunahing makina",
@@ -100,11 +100,14 @@ const translations: Record<string, string> = {
   History: "Kasaysayan",
   Saved: "Nai-save",
   "No expiry": "Walang pagkapaso",
+  "Expires today": "Mapapaso ngayon",
   Valid: "Balido",
   Enough: "Sapat",
   "All documents valid": "Balido lahat ng dokumento",
 };
 const sections = ["documents", "crew", "consumables", "parts"];
+const fullDay = (locale: string) => new Date().toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Manila" });
+const nextYearDay = () => { const day = new Date(); day.setFullYear(day.getFullYear() + 1); return manilaDay(day); };
 const recordDay = () => new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Manila" });
 const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const sectionLabel = (section: string) =>
@@ -167,9 +170,9 @@ export default function Dashboard({ email }: { email: string }) {
   const t = (s: string): string => {
     if (lang !== "fil") return s;
     if (translations[s]) return translations[s];
-    let m = s.match(/^Expired (\d+) days ago$/);
+    let m = s.match(/^Expired (\d+) days? ago$/);
     if (m) return `Paso na ${m[1]} araw na ang nakalipas`;
-    m = s.match(/^(\d+) days left$/);
+    m = s.match(/^(\d+) days? left$/);
     if (m) return `${m[1]} araw na lang`;
     m = s.match(/^(\d+) h left$/);
     if (m) return `${m[1]} oras na lang`;
@@ -385,10 +388,7 @@ export default function Dashboard({ email }: { email: string }) {
         );
         return;
       }
-      const days = Math.ceil(
-        (new Date(until).getTime() - new Date("2026-12-07").getTime()) /
-          86400000,
-      );
+      const days = expiryDays(until);
       if (current && action === "Upload new copy")
         update(current.id, {
           days,
@@ -494,7 +494,7 @@ export default function Dashboard({ email }: { email: string }) {
                   ...r,
                   next: (r.hours || 0) + 250,
                   history: [
-                    `7 Dec · ${note || "Oil change"} at ${r.hours} h · used ${n} L oil`,
+                    `${recordDay()} · ${note || "Oil change"} at ${r.hours} h · used ${n} L oil`,
                     ...r.history,
                   ],
                 }
@@ -979,8 +979,8 @@ export default function Dashboard({ email }: { email: string }) {
                       <h1>{t("All boats")}</h1>
                       <p>
                         {msg(
-                          "Monday, 7 December 2026",
-                          "Lunes, 7 Disyembre 2026",
+                          fullDay("en-GB"),
+                          fullDay("fil-PH"),
                         )}
                       </p>
                     </div>
@@ -1761,7 +1761,7 @@ export default function Dashboard({ email }: { email: string }) {
                           type="date"
                           name="from"
                           required
-                          defaultValue="2026-12-04"
+                          defaultValue={manilaDay()}
                         />
                       </label>
                       <label>
@@ -1770,7 +1770,7 @@ export default function Dashboard({ email }: { email: string }) {
                           type="date"
                           name="until"
                           required
-                          defaultValue="2027-12-04"
+                          defaultValue={nextYearDay()}
                         />
                       </label>
                     </div>

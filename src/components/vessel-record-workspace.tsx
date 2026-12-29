@@ -8,7 +8,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import { ShellIcon } from "@/components/shell-icon";
 import { openAttachment } from "@/lib/attachments";
 import { documentExpiry, documentGroup, type DocumentFilter } from "@/lib/documents";
-import { type RecordItem } from "@/lib/mock";
+import { daysLeft, type RecordItem } from "@/lib/mock";
 import styles from "./vessel-record-workspace.module.css";
 
 const filters: DocumentFilter[] = ["All", "Expired", "Expiring soon", "Valid", "No expiry"];
@@ -98,7 +98,7 @@ export function VesselRecordWorkspace({
   }, [compact, selected?.id]);
 
   const documents = records.filter((record) => record.boat === boat && record.section === mode);
-  const needsReview = (record: RecordItem) => record.days !== undefined && record.days <= 30;
+  const needsReview = (record: RecordItem) => (daysLeft(record) ?? Infinity) <= 30;
   const reviewGroup = (record: RecordItem) => needsReview(record) ? "Needs review" : record.days === undefined ? "Not recorded" : "No expiry flags";
   const activeFilters = crew ? ["All", "Needs review", "No expiry flags", "Not recorded"] : filters;
   const visible = documents.filter((record) =>
@@ -114,10 +114,13 @@ export function VesselRecordWorkspace({
       ? new Intl.DateTimeFormat(lang === "fil" ? "fil-PH" : "en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).format(expiry)
       : crew ? msg("Not recorded", "Hindi nakatala") : t("No expiry");
   };
-  const timeLabel = (record: RecordItem) => record.days === undefined ? ""
-    : record.days < 0 ? msg(`${-record.days} ${record.days === -1 ? "day" : "days"} overdue`, `${-record.days} araw nang paso`)
-    : record.days === 0 ? msg("Expires today", "Mapapaso ngayon")
-    : msg(`${record.days} ${record.days === 1 ? "day" : "days"} left`, `${record.days} araw na lang`);
+  const timeLabel = (record: RecordItem) => {
+    const left = daysLeft(record);
+    return left === undefined ? ""
+      : left < 0 ? msg(`${-left} ${left === -1 ? "day" : "days"} overdue`, `${-left} araw nang paso`)
+      : left === 0 ? msg("Expires today", "Mapapaso ngayon")
+      : msg(`${left} ${left === 1 ? "day" : "days"} left`, `${left} araw na lang`);
+  };
   const stateBadge = (record: RecordItem) => (
     <StatusBadge status={crew ? reviewGroup(record) : documentGroup(record)}>
       {crew
