@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { MemoryRouter, Navigate, Route, Routes } from "react-router-dom";
 import { EngineRoomProvider } from "@/engineer/context/EngineRoomContext";
 import { ChiefEngineerLayout } from "@/engineer/pages/chief-engineer/ChiefEngineerLayout";
 import { ChiefEngineerPmsPage } from "@/engineer/pages/chief-engineer/ChiefEngineerPmsPage";
 import { ChiefEngineerPmsExecutePage } from "@/engineer/pages/chief-engineer/ChiefEngineerPmsExecutePage";
+import { ChiefEngineerPmsSignedPage } from "@/engineer/pages/chief-engineer/ChiefEngineerPmsSignedPage";
 import { ChiefEngineerPmsReviewPage } from "@/engineer/pages/chief-engineer/ChiefEngineerPmsReviewPage";
 import { useAccess } from "./access-provider";
 import { mayEdit, type Access } from "@/lib/permissions";
@@ -41,11 +43,15 @@ export function VesselPmsConsole({
   // console can start/sign off checklists. View-only sessions keep full inspection.
   const editable = canEditMaintenance(access);
   const [notice, setNotice] = useState("");
+  const params = useSearchParams();
+  // Next.js keeps a page it left in memory; coming back starts the console fresh instead of on the last "Saved" screen.
+  const [visit, setVisit] = useState(0);
+  useEffect(() => () => setVisit((count) => count + 1), []);
 
   return (
     <div className="engineer-workspace vessel-pms-console">
       {notice && <p role="status">{notice}</p>}
-      <MemoryRouter initialEntries={[`/chief-engineer/pms?vessel=${vesselId}`]}>
+      <MemoryRouter key={`${visit}:${params}`} initialEntries={[`/chief-engineer/pms?vessel=${vesselId}${params.has("start") ? "&start=1" : ""}`]}>
         <EngineRoomProvider key={vesselId} initialVesselId={vesselId}>
           <Routes>
             <Route path="/chief-engineer" element={<ChiefEngineerLayout onNotify={setNotice} />}>
@@ -75,6 +81,7 @@ export function VesselPmsConsole({
                   </fieldset>
                 }
               />
+              <Route path="pms/signed" element={<ChiefEngineerPmsSignedPage />} />
             </Route>
             {/* Any console-internal link that has no embedded route lands back on the PMS view. */}
             <Route path="*" element={<Navigate to="/chief-engineer/pms" replace />} />

@@ -2335,6 +2335,31 @@ header {
     background: var(--teal-soft);
   }
 }
+@media (max-width: 600px) {
+  .workspace:has(+ .captain-nav) .workspace-content {
+    padding-bottom: 116px;
+  }
+  .bottom-nav.captain-nav {
+    gap: 10px;
+    padding: 10px 16px max(12px, env(safe-area-inset-bottom));
+  }
+  .bottom-nav.captain-nav a {
+    flex: 1;
+    justify-content: center;
+    min-height: 56px;
+    box-sizing: border-box;
+    border: 2px solid #94a3b8;
+    border-radius: 10px;
+    color: var(--ink);
+    font-size: 18px;
+    font-weight: 800;
+  }
+  .bottom-nav.captain-nav a[aria-current] {
+    border-color: var(--bg-navy-card);
+    background: var(--bg-navy-card);
+    color: #ffffff;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   button,
   .sidebar nav > div > a {

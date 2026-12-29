@@ -1,415 +1,124 @@
-import { StatusBadge } from "@/components/status-badge";
-import {authorizeEngineer} from "../../persistence";
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Check,
-  CheckCheck,
-  ChevronDown,
-  CircleCheckBig,
-  Download,
-  LockKeyhole,
-  ShieldCheck,
-  X,
-} from 'lucide-react'
-import type { TaskCondition } from '../../types/pmsChecklist'
-import {
-  consoleTitle,
-  crewByVessel,
-  MACHINERY_TABS,
-  PMS_INTERVALS,
-  PMS_INTERVAL_HOURS,
-  PMS_INTERVAL_LABELS,
-} from '../../data/chiefEngineerMockData'
+import { ArrowLeft, Check, TriangleAlert } from 'lucide-react'
+import { useWords } from '@/components/use-language'
+import { engineName } from '@/lib/captain-today'
+import { authorizeEngineer } from '../../persistence'
+import { crewByVessel, MACHINERY_TABS, PMS_INTERVALS, PMS_INTERVAL_HOURS, PMS_INTERVAL_LABELS } from '../../data/chiefEngineerMockData'
 import { isRoutineDue, pmsOdometer } from '../../utils/engineLog'
 import { generatePmsReportPdf } from '../../utils/generatePmsReportPdf'
-import { useChiefEngineer } from './chiefEngineerOutlet'
+import { useEngineRoom } from '../../context/engineRoomStore'
+import styles from './signoff.module.css'
 
-// Read-only condition chips for the answered task list (labels mirror the PDF table).
-const REVIEW_CONDITIONS: Record<
-  Exclude<TaskCondition, 'pending'>,
-  { label: string; icon: ReactNode; cls: string }
-> = {
-  done: {
-    label: 'Done',
-    icon: <Check size={13} aria-hidden="true" />,
-    cls: 'border-[#177342] bg-[#d9f1e3] text-[#116437]',
-  },
-  issue: {
-    label: 'Issue Found',
-    icon: <AlertTriangle size={13} aria-hidden="true" />,
-    cls: 'border-[#e0b64a] bg-[#fff0bd] text-[#775000]',
-  },
-}
+export type SignedState = { engineId: string; hours: number; preparedBy: string; savesBefore: number }
 
-// Full-screen Review Summary step: read-only answers, PREPARED BY / VERIFIED BY
-// sign-off fields, and the Download-Before-Sign-Off compliance gate — the Chief's
-// 4-digit PIN modal only opens once the PMS report PDF has been downloaded.
+// Last step of a checklist: who did the work, the PDF report, then the Chief Engineer's PIN.
+// The report must be saved before signing; whether it may come after is SEDAR's decision.
 export function ChiefEngineerPmsReviewPage() {
   const { engineId: engineParam, interval: intervalParam } = useParams()
-  const { activeVessel, logs, checklists, signoffChecklist, notify } = useChiefEngineer()
+  const { activeVessel, logs, checklists, signoffChecklist, saving, savedCount } = useEngineRoom()
   const navigate = useNavigate()
+  const say = useWords()
   const [preparedBy, setPreparedBy] = useState('')
   const [downloaded, setDownloaded] = useState(false)
-  const [pinOpen, setPinOpen] = useState(false)
+  const [downloading, setDownloading] = useState(false)
   const [pin, setPin] = useState('')
-  const [pinError, setPinError] = useState('')
-  const pinInputRef = useRef<HTMLInputElement>(null)
+  const [error, setError] = useState('')
+  const [signed, setSigned] = useState(false)
 
-  useEffect(() => {
-    if (!pinOpen) return
-    pinInputRef.current?.focus()
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      setPinOpen(false)
-      setPin('')
-      setPinError('')
-    }
-    document.addEventListener('keydown', handleEscape)
-    return () => document.removeEventListener('keydown', handleEscape)
-  }, [pinOpen])
-
-  // Route validation — mirrors the execution screen's guard.
+  // Route validation mirrors the checklist screen's guard.
   const engineTab = MACHINERY_TABS.find((tab) => tab.id.toLowerCase() === (engineParam ?? '').toLowerCase())
   const interval = PMS_INTERVALS.find((item) => item.toLowerCase() === (intervalParam ?? '').toLowerCase())
   const log = engineTab ? logs.find((item) => item.engineId === engineTab.id) : undefined
-  const checklist =
-    engineTab && interval ? checklists.find((item) => item.engineId === engineTab.id && item.interval === interval) : undefined
+  const checklist = engineTab && interval ? checklists.find((item) => item.engineId === engineTab.id && item.interval === interval) : undefined
   if (!engineTab || !interval || !log || !checklist) return <Navigate to="/chief-engineer/pms" replace />
 
   const executePath = `/chief-engineer/pms/execute/${engineTab.id}/${interval}`
   const odometer = pmsOdometer(log)
   const hours = PMS_INTERVAL_HOURS[interval]
-  const due = isRoutineDue(odometer, hours, checklist.completedOdometer)
-  const readOnly = checklist.isDone
-  const total = checklist.tasks.length
-  const resolved = checklist.tasks.filter((task) => task.condition !== 'pending').length
-  const allResolved = resolved === total
-  // Signed-off, partially resolved or stale deep links go back to the execution screen.
-  if (readOnly || !allResolved || !due) return <Navigate to={executePath} replace />
+  const unanswered = checklist.tasks.some((task) => task.condition === 'pending')
+  // Signing completes the checklist, which must not send this page back while the "Saved" screen opens.
+  if (signed) return null
+  if (checklist.isDone || unanswered || !isRoutineDue(odometer, hours, checklist.completedOdometer)) return <Navigate to={executePath} replace />
 
   const crew = crewByVessel[activeVessel.id]
-  const label = PMS_INTERVAL_LABELS[interval]
-  const isDrydock = interval === '12000H'
+  const total = checklist.tasks.length
+  const problems = checklist.tasks.filter((task) => task.condition === 'issue')
 
-  const complete = () => {
+  // The report names the person who did the work, so changing the name needs a new report.
+  const choosePerson = (value: string) => { setPreparedBy(value); setDownloaded(false); setError('') }
+
+  const savePdf = async () => {
+    if (!preparedBy) { setError(say(['First choose who did the work.', 'Piliin muna kung sino ang gumawa.'])); return }
+    setError(''); setDownloading(true)
+    try {
+      await generatePmsReportPdf({
+        vesselName: activeVessel.name, engineName: engineTab.label, intervalLabel: PMS_INTERVAL_LABELS[interval], odometer,
+        // Status and time only: findings and photos are never put in the report.
+        tasks: checklist.tasks.map((task) => ({ label: task.label, condition: task.condition === 'issue' ? 'issue' : 'done', loggedAt: task.loggedAt })),
+        preparedBy, verifiedBy: crew.chiefEngineer,
+      })
+      setDownloaded(true)
+    } catch { setError(say(['The PDF could not be saved. Try again.', 'Hindi na-save ang PDF. Subukang muli.'])) }
+    finally { setDownloading(false) }
+  }
+
+  const sign = (event: FormEvent) => {
+    event.preventDefault()
+    if (saving) return
+    if (!preparedBy) return setError(say(['First choose who did the work.', 'Piliin muna kung sino ang gumawa.']))
+    if (!downloaded) return setError(say(['First save the PDF report.', 'I-save muna ang PDF report.']))
+    if (pin.length !== 4) return setError(say(['Enter the 4-number PIN.', 'Ilagay ang 4 na numerong PIN.']))
+    if (pin !== crew.chiefPin) { setPin(''); return setError(say(['Wrong PIN. Try again.', 'Mali ang PIN. Subukang muli.'])) }
+    authorizeEngineer(pin, { preparedBy, verifiedBy: crew.chiefEngineer })
+    setSigned(true)
     signoffChecklist(checklist.id)
-    notify(
-      isDrydock
-        ? `${label} signed off for ${engineTab.label} — odometer reset to 0.0 H.`
-        : `${label} signed off for ${engineTab.label}.`,
-    )
-    navigate('/chief-engineer/pms')
-  }
-
-  // Compliance gate: the report must be generated from the CURRENT preparer —
-  // changing PREPARED BY invalidates the previous download.
-  const handlePreparedBy = (value: string) => {
-    setPreparedBy(value)
-    setDownloaded(false)
-  }
-
-  const handleDownload = async () => {
-    if (!preparedBy) return
-    await generatePmsReportPdf({
-      vesselName: activeVessel.name,
-      engineName: engineTab.label,
-      intervalLabel: label,
-      odometer,
-      // Strict binary status + timestamp only — findings and photos are never passed.
-      tasks: checklist.tasks.map((task) => ({
-        label: task.label,
-        condition: task.condition === 'issue' ? 'issue' : 'done',
-        loggedAt: task.loggedAt,
-      })),
-      preparedBy,
-      verifiedBy: crew.chiefEngineer,
-    })
-    setDownloaded(true)
-  }
-
-  const openPin = () => {
-    if (!downloaded || !preparedBy) return
-    setPin('')
-    setPinError('')
-    setPinOpen(true)
-  }
-
-  const cancelPin = () => {
-    setPinOpen(false)
-    setPin('')
-    setPinError('')
-  }
-
-  const confirmSecurity = () => {
-    if (pin !== crew.chiefPin) {
-      setPinError('Incorrect PIN. Authorization refused — try again.')
-      setPin('')
-      pinInputRef.current?.focus()
-      return
-    }
-    authorizeEngineer(pin,{preparedBy,verifiedBy:crew.chiefEngineer});
-    cancelPin()
-    complete()
-  }
-
-  const handlePinChange = (raw: string) => {
-    setPin(raw.replace(/\D/g, '').slice(0, 4))
-    setPinError('')
-  }
-
-  const formatLoggedAt = (iso?: string) => {
-    if (!iso) return '—'
-    return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+    const state: SignedState = { engineId: engineTab.id, hours, preparedBy, savesBefore: savedCount }
+    navigate('/chief-engineer/pms/signed', { replace: true, state })
   }
 
   return (
-    <>
-      <div className="tech-dashboard-header">
-        <div className="tech-header-text">
-          <span className="tech-header-kicker">{consoleTitle} · PMS Review &amp; Sign-Off</span>
-          <h1>{label}</h1>
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span>
-              {engineTab.label} · {engineTab.className === 'main' ? 'Main Engine' : 'Auxiliary Generator'} · Odometer
-              at execution: {odometer.toFixed(1)} HRS
-            </span>
-            <StatusBadge status="Completed">All {total} tasks resolved</StatusBadge>
-          </p>
-        </div>
-        <div className="tech-header-actions">
-          <Link to={executePath} className="button button-secondary button-lg">
-            <ArrowLeft size={15} aria-hidden="true" /> Back to Checklist
-          </Link>
-        </div>
+    <form className={styles.page} onSubmit={sign} noValidate>
+      <div className={styles.title}>
+        <h1>{say(['Sign the checklist', 'Pirmahan ang checklist'])}</h1>
+        <p>{say(engineName(engineTab.id))}, {say([`${hours.toLocaleString()}-hour service`, `serbisyo kada ${hours.toLocaleString()} oras`])}</p>
       </div>
 
-      <div className="grid gap-4">
-        {/* Read-only list of every answered task. */}
-        <ul className="border-y border-[#e2e7ea]">
-          {checklist.tasks.map((task, index) => {
-            const condition = task.condition === 'issue' ? REVIEW_CONDITIONS.issue : REVIEW_CONDITIONS.done
-            return (
-              <li
-                key={task.id}
-                className="flex flex-wrap items-start gap-x-4 gap-y-2 border-b border-[#e2e7ea] py-3 last:border-b-0"
-              >
-                <div className="flex min-w-0 flex-1 items-start gap-2">
-                  <span className="w-5 shrink-0 text-right text-xs font-black text-[#7c8994]">{index + 1}.</span>
-                <div className="grid gap-1.5">
-                  <p className="text-sm font-bold leading-snug text-[#283746]">{task.label}</p>
-                  {task.condition === 'issue' && task.findings && (
-                    <p className="border-l-2 border-[#efd181] bg-[#fffbe9] px-2.5 py-1.5 text-xs font-medium leading-relaxed text-[#775000]">
-                      {task.findings}
-                    </p>
-                  )}
-                  {/* Optional remark captured alongside a Done result. */}
-                  {task.condition === 'done' && task.findings && (
-                    <p className="border-l-2 border-[#cdd3d8] bg-[#f7f8f9] px-2.5 py-1.5 text-xs font-medium leading-relaxed text-[#5f6873]">
-                      {task.findings}
-                    </p>
-                  )}
-                </div>
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-1.5">
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[11px] font-black uppercase tracking-wider ${condition.cls}`}
-                  >
-                    {condition.icon}
-                    {condition.label}
-                  </span>
-                  <span className="text-[10px] font-bold text-[#5f6873]">Logged: {formatLoggedAt(task.loggedAt)}</span>
-                </div>
-              </li>
-            )
-          })}
-        </ul>
+      <section className={styles.answers} data-problems={problems.length > 0 || undefined}>
+        <strong>{problems.length
+          ? say([`${problems.length} of ${total} tasks ${problems.length === 1 ? 'has a problem' : 'have problems'}`, `May problema ang ${problems.length} sa ${total} gawain`])
+          : say([`All ${total} tasks are done`, `Tapos na ang lahat ng ${total} gawain`])}</strong>
+        {problems.length ? <ul>{problems.map((task) => <li key={task.id}><TriangleAlert size={20} aria-hidden="true" /><span>{task.label}<small>{task.findings}</small></span></li>)}</ul> : <p>{say(['No problems found.', 'Walang nakitang problema.'])}</p>}
+        <Link to={executePath}><ArrowLeft size={20} aria-hidden="true" />{say(['Look at the answers again', 'Tingnan muli ang mga sagot'])}</Link>
+      </section>
 
-        {/* Sign-off block — preparer, locked verifier, and the compliance-gated actions. */}
-        <div className="grid gap-4 rounded-lg border border-[#d4d4d4] bg-[#f9fafb] p-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="signoff-field">
-              <span>Prepared By <em>*</em></span>
-              <span className="signoff-select">
-                <select
-                  className="signoff-control"
-                  value={preparedBy}
-                  aria-label="Prepared by (duty engineer)"
-                  onChange={(event) => handlePreparedBy(event.target.value)}
-                >
-                  <option value="" disabled>
-                    Select preparer
-                  </option>
-                  {/* The chief often inspects directly, so the roster leads with them. */}
-                  {[crew.chiefEngineer, ...crew.dutyEngineers].map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={16} aria-hidden="true" />
-              </span>
-            </label>
+      {interval === '12000H' && <p className={styles.warning}>{say([
+        'Signing this drydock service sets the engine’s service hours back to 0. Every other service starts again from the beginning.',
+        'Kapag pinirmahan ito, babalik sa 0 ang oras ng serbisyo ng makina. Magsisimula muli ang lahat ng iba pang serbisyo.'])}</p>}
 
-            <label className="signoff-field">
-              <span>Verified By</span>
-              <span className="signoff-readonly">
-                <LockKeyhole size={14} aria-hidden="true" />
-                <input
-                  type="text"
-                  readOnly
-                  value={crew.chiefEngineer}
-                  aria-label="Verified by (designated chief engineer for this vessel, locked pending PIN)"
-                />
-              </span>
-            </label>
-          </div>
+      <ol className={styles.steps}>
+        <li>
+          <label htmlFor="signoff-person">{say(['Who did the work?', 'Sino ang gumawa?'])}</label>
+          <select id="signoff-person" value={preparedBy} onChange={(event) => choosePerson(event.target.value)}>
+            <option value="" disabled>{say(['Choose a name', 'Pumili ng pangalan'])}</option>
+            {[crew.chiefEngineer, ...crew.dutyEngineers].map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </li>
+        <li>
+          <span>{say(['Save the PDF report', 'I-save ang PDF report'])}</span>
+          <button type="button" className={styles.secondary} onClick={() => void savePdf()} disabled={downloading}>
+            {downloaded ? <><Check size={22} aria-hidden="true" />{say(['PDF saved. Save again', 'Na-save na ang PDF. I-save muli'])}</> : downloading ? say(['Saving PDF…', 'Sine-save ang PDF…']) : say(['Save PDF', 'I-save ang PDF'])}
+          </button>
+        </li>
+        <li>
+          <label htmlFor="signoff-pin">{say(['Chief Engineer’s 4-number PIN', '4 na numerong PIN ng Chief Engineer'])}</label>
+          <input id="signoff-pin" className={styles.pin} type="text" inputMode="numeric" autoComplete="off" maxLength={4} value={pin}
+            onChange={(event) => { setPin(event.target.value.replace(/\D/g, '').slice(0, 4)); setError('') }} />
+        </li>
+      </ol>
 
-          <div className="grid gap-2.5">
-            <button
-              type="button"
-              className="button button-primary signoff-download"
-              disabled={!preparedBy}
-              onClick={handleDownload}
-            >
-              <Download size={15} aria-hidden="true" /> Download PMS Report (PDF)
-            </button>
-            {downloaded && (
-              <span className="signoff-done">
-                <CircleCheckBig size={13} aria-hidden="true" /> Report downloaded — sign-off enabled.
-              </span>
-            )}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5">
-              <p className="text-[11px] font-medium text-[#7c8994]">
-                {downloaded
-                  ? 'Chief Engineer PIN required to finalize the sign-off.'
-                  : 'Download the PMS report (PDF) to enable sign-off.'}
-              </p>
-              <button
-                type="button"
-                className="button button-success"
-                disabled={!downloaded || !preparedBy}
-                onClick={openPin}
-              >
-                <CheckCheck size={15} aria-hidden="true" /> Confirm &amp; Sign-Off
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Security Check — Chief Engineer 4-digit PIN authorizes every submission. */}
-      {pinOpen && (
-        <div
-          className="modal-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) cancelPin()
-          }}
-        >
-          <section className="signoff-dialog" role="dialog" aria-modal="true" aria-labelledby="security-check-title">
-            <header className="signoff-header">
-              <span className="signoff-icon" aria-hidden="true">
-                <ShieldCheck size={20} />
-              </span>
-              <div>
-                <h2 id="security-check-title">Security Check</h2>
-                <p>
-                  {label} · {engineTab.label} · {activeVessel.name}
-                </p>
-              </div>
-              <button type="button" className="signoff-close" aria-label="Close security check" onClick={cancelPin}>
-                <X size={16} />
-              </button>
-            </header>
-
-            <div className="signoff-body">
-              <p className="rounded-lg border border-[#e2e7ea] bg-[#f9fafb] p-3 text-sm font-bold leading-relaxed text-[#465560]">
-                {isDrydock
-                  ? `Signing off resets ${engineTab.label}'s PMS odometer to 0.0 H and starts a fresh 12,000-Hour epoch. Every other routine restarts from its first interval.`
-                  : `Confirming saves every task record, logged timestamp and evidence for this ${label}, then recalculates the PMS odometer schedule for ${engineTab.label}.`}
-              </p>
-
-              <label className="signoff-field">
-                <span>Prepared By</span>
-                <span className="signoff-readonly">
-                  <LockKeyhole size={14} aria-hidden="true" />
-                  <input
-                    type="text"
-                    readOnly
-                    value={preparedBy}
-                    aria-label="Prepared by (autofilled from the review summary)"
-                  />
-                </span>
-              </label>
-
-              <label className="signoff-field">
-                <span>Verified By</span>
-                <span className="signoff-readonly">
-                  <LockKeyhole size={14} aria-hidden="true" />
-                  <input
-                    type="text"
-                    readOnly
-                    value={crew.chiefEngineer}
-                    aria-label="Verified by (designated chief engineer for this vessel)"
-                  />
-                </span>
-              </label>
-
-              <div className="signoff-field signoff-field-center">
-                <span id="security-check-pin-label">Chief Engineer PIN</span>
-                <div
-                  className="signoff-pin"
-                  onMouseDown={(event) => {
-                    if (event.target !== pinInputRef.current) {
-                      event.preventDefault()
-                      pinInputRef.current?.focus()
-                    }
-                  }}
-                >
-                  {[0, 1, 2, 3].map((index) => (
-                    <span key={index} className="signoff-pin-box" aria-hidden="true">
-                      {pin[index] ? '•' : '_'}
-                    </span>
-                  ))}
-                  <input
-                    ref={pinInputRef}
-                    className="signoff-pin-input"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    maxLength={4}
-                    value={pin}
-                    aria-labelledby="security-check-pin-label"
-                    aria-invalid={Boolean(pinError)}
-                    onChange={(event) => handlePinChange(event.target.value)}
-                  />
-                </div>
-                {pinError && (
-                  <span className="signoff-error" role="alert">
-                    {pinError}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <footer className="signoff-actions">
-              <button type="button" className="button button-secondary" onClick={cancelPin}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="button button-success"
-                disabled={pin.length !== 4}
-                onClick={confirmSecurity}
-              >
-                Confirm &amp; Submit
-              </button>
-            </footer>
-          </section>
-        </div>
-      )}
-    </>
+      {error && <p role="alert" className={styles.error}>{error}</p>}
+      <button type="submit" className={styles.primary} disabled={saving}>{say(['Sign and save', 'Pirmahan at i-save'])}</button>
+    </form>
   )
 }

@@ -94,6 +94,7 @@ export function EngineRoomProvider({
   const [loaded, setLoaded] = useState(false),
     [saveError, setSaveError] = useState("");
   const [saving,setSaving]=useState(false);
+  const [savedCount,setSavedCount]=useState(0);
   const pendingSaves=useRef(0);
   const revision = useRef(0),
     queue = useRef(Promise.resolve()),
@@ -167,6 +168,7 @@ export function EngineRoomProvider({
             { data, revision: revision.current },
           );
           revision.current = row.revision;
+          setSavedCount((count) => count + 1);
           setSaveError("");
           pendingSaves.current--;if(!pendingSaves.current)setSaving(false);
         })
@@ -524,6 +526,8 @@ export function EngineRoomProvider({
       setTaskRemarks,
       setTaskLoggedAt,
       signoffChecklist,
+      saving,
+      savedCount,
       signoff: signoffByVessel[activeVesselId] ?? null,
       setSignoff,
     };
@@ -544,6 +548,8 @@ export function EngineRoomProvider({
     setTaskRemarks,
     setTaskLoggedAt,
     signoffChecklist,
+    saving,
+    savedCount,
     signoffByVessel,
     setSignoff,
   ]);

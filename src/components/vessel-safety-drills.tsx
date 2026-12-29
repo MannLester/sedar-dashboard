@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useAccess } from "./access-provider";
 import { StatusBadge } from "./status-badge";
 import { canEditMaintenance } from "./vessel-pms-console";
@@ -259,7 +259,14 @@ export function VesselSafetyDrills({
   const editable = canEditMaintenance(access);
   const book = buildDrillBook(records.filter((record) => record.boat === boat));
   const summary = summarizeDrillBook(book);
+  // "Record drill" on another page opens the form for that drill straight away.
+  const asked = useSearchParams().get("log");
   const [loggingId, setLoggingId] = useState<string | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
+  if (asked !== opened) {
+    setOpened(asked);
+    if (asked && editable && book.some((entry) => entry.def.id === asked)) setLoggingId(asked);
+  }
   const [notice, setNotice] = useState("");
 
   return (
@@ -341,7 +348,11 @@ export function VesselSafetyDrills({
           boat={boat}
           book={book}
           initialId={loggingId}
-          onClose={() => setLoggingId(null)}
+          onClose={() => {
+            setLoggingId(null);
+            // Drop the link's request, so asking for the same drill again opens the form again.
+            if (asked) window.history.replaceState(null, "", pathname);
+          }}
           onPersist={onPersist}
           onSaved={(name, due) =>
             setNotice(`Drill recorded — ${name} next due ${formatDrillDate(due)}.`)

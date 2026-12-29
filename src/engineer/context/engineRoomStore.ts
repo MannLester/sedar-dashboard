@@ -39,6 +39,10 @@ export interface EngineRoomContextValue {
   // Explicit sign-off: snapshots the odometer for the recurring modulo unlock; the
   // 12000H drydock tier additionally resets the engine's odometer epoch to 0.
   signoffChecklist: (checklistId: string) => void
+  /** True while changes are on their way to the server. */
+  saving: boolean
+  /** How many saves the server has accepted since this console opened. */
+  savedCount: number
   signoff: WatchLogSignoff | null
   setSignoff: (signoff: WatchLogSignoff) => void
 }

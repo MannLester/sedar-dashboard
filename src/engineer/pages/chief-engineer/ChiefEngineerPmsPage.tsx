@@ -1,6 +1,6 @@
 import { StatusBadge } from "@/components/status-badge";
 import { useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AlertTriangle, ArrowLeft, LockKeyhole, LockKeyholeOpen, RotateCcw } from 'lucide-react'
 import type { EngineId } from '../../types/engineLog'
 import {
@@ -31,6 +31,7 @@ type PmsPageProps = {
 export function ChiefEngineerPmsPage({ headerActions, canEdit = true }: PmsPageProps = {}) {
   const { activeVessel, logs, checklists } = useChiefEngineer()
   const navigate = useNavigate()
+  const startNow = new URLSearchParams(useLocation().search).has('start')
   const [activeEngineId, setActiveEngineId] = useState<EngineId>(()=>{const engine=typeof window!=="undefined"?new URLSearchParams(window.location.search).get("engine"):null;return MACHINERY_TABS.some(tab=>tab.id===engine)?engine as EngineId:'ME-PORT'})
 
   const log = logs.find((item) => item.engineId === activeEngineId)
@@ -72,6 +73,9 @@ export function ChiefEngineerPmsPage({ headerActions, canEdit = true }: PmsPageP
   const tone = overdueTier
     ? PMS_TONES.critical
     : PMS_TONES[!upcoming || remaining < 10 ? 'critical' : remaining < 50 ? 'warning' : 'normal']
+
+  // "Do checklist" on the Today page skips this overview and opens the most overdue routine.
+  if (startNow && canEdit && overdueTier) return <Navigate to={executeUrl(overdueTier.interval)} replace />
 
   return (
     <>

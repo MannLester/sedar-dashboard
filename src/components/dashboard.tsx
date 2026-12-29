@@ -18,6 +18,7 @@ import { InventoryAlerts, useNewRequests } from "./inventory-alerts";
 import { ShellSkeleton } from "@/components/shell-skeleton";
 import { FleetDirectory } from "@/components/fleet-directory";
 import { VesselOverview } from "@/components/vessel-overview";
+import { CaptainPages, CaptainToday } from "@/components/captain-today";
 import { VesselOperationalWorkspace } from "@/components/vessel-operational-workspace";
 import { NewRequisitionScreen } from "@/components/new-requisition-screen";
 import { VesselDocuments } from "@/components/vessel-documents";
@@ -55,6 +56,8 @@ const translations: Record<string, string> = {
   Boats: "Mga bangka",
   Home: "Home",
   "To do": "Mga gagawin",
+  Today: "Ngayon",
+  Requests: "Mga hiling",
   Settings: "Mga setting",
   Documents: "Mga dokumento",
   Crew: "Mga tauhan",
@@ -143,6 +146,8 @@ export default function Dashboard({ email }: { email: string }) {
         ? "drills"
         : "hub"
     : "";
+  // The tugboat account's own first page: Today, or one of its two side pages.
+  const captainView = vesselAccount && page === "boats" && boat === 1 && !section ? ["about", "pages"].includes(query.get("view") || "") ? query.get("view")! : "today" : "";
   const vesselUrl = (part = "") => vesselPath(access, 1, part);
   // Documents and Crew inside a vessel show the saved fleet records. The vessel's own
   // account works on them right there; fleet staff edit them in the fleet workspaces.
@@ -588,12 +593,12 @@ export default function Dashboard({ email }: { email: string }) {
   const linkCount = (url: string) => inventoryManager && url === "/inventory?tab=requests" ? newRequests.requests.length : 0;
   const linkName = (name: string, url: string) => linkCount(url) ? `${t(name)}, ${linkCount(url)} ${msg("new", "bago")}` : t(name);
   const nav = vesselAccount ? [
-    ["overview", "Overview", vesselUrl()],
+    ["overview", "Today", vesselUrl()],
     ["maintenance", "Maintenance", vesselUrl("parts")],
     ["documents", "Documents", vesselUrl("documents")],
     ["crew", "Crew", vesselUrl("crew")],
     ["inventory", "Inventory", vesselUrl("consumables")],
-    ["documents", "Requisitions", vesselUrl("requisitions")],
+    ["tasks", "Requests", vesselUrl("requisitions")],
   ] : inventoryManager ? [
     ["inventory", "Inventory", "/inventory"],
     ["documents", "Requests", "/inventory?tab=requests"],
@@ -823,7 +828,7 @@ export default function Dashboard({ email }: { email: string }) {
           tabIndex={-1}
           className={`workspace-content${page === "boats" && !boat ? " fleet-page" : ""}${path === "/chief-engineer/monitoring" ? " monitoring-page" : ""}`}
         >
-          {path !== "/chief-engineer/monitoring" && <div className={page === "boats" ? "page-context-row" : undefined}>
+          {path !== "/chief-engineer/monitoring" && !captainView && <div className={page === "boats" ? "page-context-row" : undefined}>
           {page === "boats" && <nav className="crumb page-crumb" aria-label={msg("Breadcrumb", "Breadcrumb")}>
             <ol>
               <li className="crumb-root">
@@ -834,7 +839,7 @@ export default function Dashboard({ email }: { email: string }) {
                    <li>
                      {section ? <Link href={vesselAccount ? vesselUrl() : vesselLanding(access, boat)}>Sedar {boat}</Link> : <span aria-current="page">Sedar {boat}</span>}
                    </li>
-                    {section && <li>{section === "requisitions" && segments[3] === "new" ? <Link href={vesselPath(access, boat, "requisitions")}>Requisitions</Link> : maintenanceRoute && segments[3] ? <Link href={vesselPath(access, boat, "parts")}>{t(sectionLabel(section))}</Link> : <span aria-current="page">{t(sectionLabel(section))}</span>}</li>}
+                    {section && <li>{section === "requisitions" && segments[3] === "new" ? <Link href={vesselPath(access, boat, "requisitions")}>{vesselAccount ? t("Requests") : "Requisitions"}</Link> : maintenanceRoute && segments[3] ? <Link href={vesselPath(access, boat, "parts")}>{t(sectionLabel(section))}</Link> : <span aria-current="page">{vesselAccount && section === "requisitions" ? t("Requests") : t(sectionLabel(section))}</span>}</li>}
                    {section === "requisitions" && segments[3] === "new" && <li><span aria-current="page">New Request</span></li>}
                    {maintenanceRoute && segments[3] && <li><span aria-current="page">{segments[3] === "drills" ? "Safety Drills" : "PMS Console"}</span></li>}
                 </> : <li><span aria-current="page">{t("Fleet")}</span></li>}
@@ -1102,7 +1107,9 @@ export default function Dashboard({ email }: { email: string }) {
               )}
               {page === "boats" && boat > 0 && boats.includes(boat) && section === "requisitions" && segments[3] === "new" && <NewRequisitionScreen boat={boat} />}
               {page === "boats" && boat > 0 && boats.includes(boat) && !workspace && !segments[3] && !maintenanceRoute && ["", "parts", "consumables", "requisitions"].includes(section) && (
-                <VesselOperationalWorkspace boat={boat} section={section} records={visibleRecords} />
+                captainView === "today" ? <CaptainToday boat={boat} records={visibleRecords} date={fullDay(lang === "fil" ? "fil-PH" : "en-GB")} lang={lang} setLang={setLang} />
+                : captainView === "pages" ? <CaptainPages lang={lang} setLang={setLang} aboutHref={`${vesselUrl()}?view=about`} pages={nav.slice(1).filter(([, , url]) => allowed(url)).map(([icon, name, href]) => ({ icon, name: t(name), href }))}><form action={signOut}><button type="submit">{t("Sign out")}</button></form></CaptainPages>
+                : <VesselOperationalWorkspace boat={boat} section={section} records={visibleRecords} about={captainView === "about"} />
               )}
               {page !== "inventory" && boat > 0 && boats.includes(boat) && maintenanceRoute && (
                 maintenanceView === "pms" ? (
@@ -1647,8 +1654,11 @@ export default function Dashboard({ email }: { email: string }) {
           SEDAR <span>&#8250;</span> Tug Services, Batangas
         </footer>
       </div>
-      <nav className="bottom-nav" aria-label={msg("Mobile navigation", "Nabigasyon sa mobile")}>
-        {(vesselAccount || inventoryManager ? nav : [
+      {vesselAccount ? <nav className="bottom-nav captain-nav" aria-label={msg("Mobile navigation", "Nabigasyon sa mobile")}>
+        <Link href={vesselUrl()} aria-current={captainView === "today" ? "page" : undefined}>{t("Today")}</Link>
+        <Link href={`${vesselUrl()}?view=pages`} aria-current={captainView === "pages" ? "page" : undefined}>{msg("All pages", "Lahat ng pahina")}</Link>
+      </nav> : <nav className="bottom-nav" aria-label={msg("Mobile navigation", "Nabigasyon sa mobile")}>
+        {(inventoryManager ? nav : [
           ["overview", "Home", "/"],
           ["fleet", "Boats", "/boats"],
           ["tasks", "To do", "/todo"],
@@ -1669,7 +1679,7 @@ export default function Dashboard({ email }: { email: string }) {
           </Link>
         ))}
         <form action={signOut}><button type="submit">{t("Sign out")}</button></form>
-      </nav>
+      </nav>}
       {action && (
         <div className="modal-backdrop" onClick={() => setAction("")}>
           <section

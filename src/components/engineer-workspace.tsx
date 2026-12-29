@@ -14,6 +14,7 @@ import { ChiefEngineerHomePage } from "@/engineer/pages/chief-engineer/ChiefEngi
 import { ChiefEngineerMonitoringPage } from "@/engineer/pages/chief-engineer/ChiefEngineerMonitoringPage";
 import { ChiefEngineerPmsPage } from "@/engineer/pages/chief-engineer/ChiefEngineerPmsPage";
 import { ChiefEngineerPmsExecutePage } from "@/engineer/pages/chief-engineer/ChiefEngineerPmsExecutePage";
+import { ChiefEngineerPmsSignedPage } from "@/engineer/pages/chief-engineer/ChiefEngineerPmsSignedPage";
 import { ChiefEngineerPmsReviewPage } from "@/engineer/pages/chief-engineer/ChiefEngineerPmsReviewPage";
 import { useEngineRoom } from "@/engineer/context/engineRoomStore";
 import { useAccess } from "./access-provider";
@@ -175,6 +176,7 @@ function Pages() {
               path="pms/execute/:engineId/:interval/review"
               element={<ChiefEngineerPmsReviewPage />}
             />
+            <Route path="pms/signed" element={<ChiefEngineerPmsSignedPage />} />
             <Route path="pms/history/:scope" element={<History />} />
           </Route>
         </Routes>

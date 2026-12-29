@@ -126,7 +126,7 @@ export function VesselRequisitions({ boat }: { boat: number }) {
   const updateItem = (index: number, change: Partial<PricedItem>) => setItems((previous) => previous.map((item, i) => i === index ? { ...item, ...change } : item));
   const updateLine = (index: number, change: Partial<PricedLine>) => setScope((previous) => previous.map((line, i) => i === index ? { ...line, ...change } : line));
   return <section className={styles.module} aria-label="Vessel requisitions">
-    <div className={styles.heading}><div><p className={styles.eyebrow}>FLEET OPERATIONS · VESSEL REQUISITIONS</p><h2>Requisitions</h2><p>Contractor jobs and materials for M/TUG Sedar {boat}</p></div></div>
+    <div className={styles.heading}><div><p className={styles.eyebrow}>FLEET OPERATIONS · VESSEL REQUISITIONS</p><h2>{access.assignedVessel ? "Requests" : "Requisitions"}</h2><p>Contractor jobs and materials for M/TUG Sedar {boat}</p></div></div>
     {error && <p className={styles.error} role="alert">{error}</p>}
     {(notice || created) && <p className={styles.notice} role="status">{notice || (created === "draft" ? "Requisition saved as draft." : "Requisition submitted for approval.")}</p>}
     {loading && <p role="status">Loading requisitions…</p>}

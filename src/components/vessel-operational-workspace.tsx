@@ -25,7 +25,7 @@ const sections: { id: Section; label: string; icon: string }[] = [
   { id: "consumables", label: "Inventory", icon: "inventory" },
   { id: "requisitions", label: "Requisitions", icon: "documents" },
 ];
-export function VesselOperationalWorkspace({ boat, section, records }: { boat: number; section: string; records: RecordItem[] }) {
+export function VesselOperationalWorkspace({ boat, section, records, about = false }: { boat: number; section: string; records: RecordItem[]; about?: boolean }) {
   const access = useAccess();
   const route = (part = "") => vesselPath(access, boat, part);
   const active = sections.find((item) => item.id === section)?.id ?? "";
@@ -57,13 +57,13 @@ export function VesselOperationalWorkspace({ boat, section, records }: { boat: n
     </div>}
     {notice && <div role="status" className={styles.notice}>{notice}<button onClick={() => setNotice("")} aria-label="Dismiss notice">×</button></div>}
     {String(active) === "requisitions" ? <VesselRequisitions boat={boat} /> : String(active) === "parts" ? (boat === 1 ? <VesselMaintenanceConsole boat={boat} /> : <VesselPms boat={boat} />) : !active ? <>
-      <section className={styles.card}>
+      {!about && <section className={styles.card}>
         <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>OPERATIONAL READINESS</p><h2>Needs Attention</h2><p>{attentionCount} fleet records need review for this vessel</p></div><strong className={styles.attentionNumber}>{attentionCount}</strong></div>
         <div className={styles.categoryGrid}>{categories.map((item) => <Link href={route(item.id)} key={item.id} className={styles.category}>
           <ShellIcon name={item.icon} /><span><strong>{item.label}</strong><small>{issueCount(item.id) ? `${issueCount(item.id)} need attention` : "All clear"}</small></span><b>{issueCount(item.id)}</b>
         </Link>)}</div>
         {priority && <Link href={route(priority.id)} className={styles.priority}><span>● &nbsp; Priority review: {priority.label} has {issueCount(priority.id)} outstanding {issueCount(priority.id) === 1 ? "item" : "items"}</span><strong>Review <span>→</span></strong></Link>}
-      </section>
+      </section>}
       <section className={styles.split}>
         <div className={styles.visual}><Image src={boat % 3 === 0 ? "/images/tug-dawn.png" : boat % 2 === 0 ? "/images/tug-sunset.png" : "/images/tug.png"} alt={`M/TUG Sedar ${boat} harbor tug`} width={1536} height={1024} sizes="(max-width: 900px) 100vw, 440px" /><div className={styles.telemetry}><h3>Propulsion & Running Hours</h3>{engines.length ? engines.map((engine) => <p key={engine.id}><span>{engine.name}{engine.hours !== undefined && status(engine) !== "green" && <small className={styles.serviceDue} data-tone={status(engine)}>{label(engine)}</small>}</span><strong>{engine.hours === undefined ? "Not recorded" : `${engine.hours.toLocaleString()} h`}</strong></p>) : <p>No engine hours recorded.</p>}</div></div>
         <div className={styles.specs}><div className={styles.sectionHeading}><div><p className={styles.eyebrow}>VESSEL PROFILE</p><h2 className={styles.sampleTitle}>Vessel Particulars <StatusBadge status="Sample" /></h2></div>{canEditOverview && <button className={styles.secondary} onClick={() => setDialog("Edit Specs")}>Edit Specs</button>}</div><dl>{[["Official No.", sampleVesselParticulars.officialNumber], ["Call Sign", sampleVesselParticulars.callSign], ["Year Built", sampleVesselParticulars.yearBuilt], ["Home Port", sampleVesselParticulars.homePort], ["Gross Tonnage", sampleVesselParticulars.grossTonnage], ["Length Overall", sampleVesselParticulars.lengthOverall], ["Main Engines", sampleVesselParticulars.mainEngines], ["Bollard Pull", sampleVesselParticulars.bollardPull]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></div>
