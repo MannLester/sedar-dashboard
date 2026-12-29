@@ -105,6 +105,7 @@ const translations: Record<string, string> = {
   "All documents valid": "Balido lahat ng dokumento",
 };
 const sections = ["documents", "crew", "consumables", "parts"];
+const recordDay = () => new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Manila" });
 const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const sectionLabel = (section: string) =>
   section === "parts" ? "Maintenance" : section === "consumables" ? "Inventory" : title(section);
@@ -134,6 +135,10 @@ export default function Dashboard({ email }: { email: string }) {
         : "hub"
     : "";
   const vesselUrl = (part = "") => vesselPath(access, 1, part);
+  // Documents and Crew inside a vessel show the saved fleet records. The vessel's own
+  // account works on them right there; fleet staff edit them in the fleet workspaces.
+  const vesselRecords = page === "boats" && !segments[3] && (section === "documents" || section === "crew");
+  const editsHere = workspace || vesselAccount && vesselRecords;
   const [records, setRecords] = useState<RecordItem[]>([]);
   const [revisions, setRevisions] = useState(new Map<string, number>());
   const [loadError, setLoadError] = useState(false);
@@ -248,6 +253,12 @@ export default function Dashboard({ email }: { email: string }) {
     : null;
   const open = (r: RecordItem) => {
     const engine = r.section==="parts" ? engineForMeterRow(r.id) : null;
+    if (vesselAccount) {
+      const home = vesselUrl(r.section);
+      if (!allowed(home)) { setNotice("You do not have access to that workspace."); return; }
+      router.push(engine ? `${home}/pms` : r.section === "documents" || r.section === "crew" ? `${home}?record=${r.id}` : home);
+      return;
+    }
     if(engine){router.push(`/chief-engineer/pms?vessel=sedar-${r.boat}&engine=${engine}`);return;}
     const destination=`/${({consumables:"inventory",parts:"maintenance"} as Record<string,string>)[r.section] || r.section}?boat=${r.boat}&record=${r.id}`;
     if(!allowed(destination)){setSelected(r);setNotice("You do not have access to that workspace.");return;}
@@ -306,7 +317,7 @@ export default function Dashboard({ email }: { email: string }) {
   }
 
   function start(a: string, r?: RecordItem) {
-    if (!workspace) return;
+    if (!editsHere) return;
     if (!mayEdit(access, sectionKey(section))) { setNotice("You have read-only access."); return; }
     if (r) setSelected(r);
     setAction(a);
@@ -410,7 +421,7 @@ export default function Dashboard({ email }: { email: string }) {
           boat,
           section: "crew",
           name: String(d.get("name")),
-          detail: "Assigned 7 Dec 2026",
+          detail: `Assigned ${recordDay()}`,
           role: String(d.get("role")),
           history: [`Sedar ${boat} · assigned today`],
         },
@@ -423,7 +434,7 @@ export default function Dashboard({ email }: { email: string }) {
       if (action === "Move to another boat")
         update(current.id, {
           boat: n,
-          history: [`Sedar ${n} · transferred 7 Dec 2026`, ...current.history],
+          history: [`Sedar ${n} · transferred ${recordDay()}`, ...current.history],
         });
       else if (action === "Enter hours") {
         if (n < (current.hours || 0)) {
@@ -1072,7 +1083,7 @@ export default function Dashboard({ email }: { email: string }) {
                 </>
               )}
               {page === "boats" && boat > 0 && boats.includes(boat) && section === "requisitions" && segments[3] === "new" && <NewRequisitionScreen boat={boat} />}
-              {page === "boats" && boat > 0 && boats.includes(boat) && !workspace && !segments[3] && !maintenanceRoute && ["", "documents", "crew", "parts", "consumables", "requisitions"].includes(section) && (
+              {page === "boats" && boat > 0 && boats.includes(boat) && !workspace && !segments[3] && !maintenanceRoute && ["", "parts", "consumables", "requisitions"].includes(section) && (
                 <VesselOperationalWorkspace boat={boat} section={section} records={visibleRecords} />
               )}
               {page !== "inventory" && boat > 0 && boats.includes(boat) && maintenanceRoute && (
@@ -1089,9 +1100,9 @@ export default function Dashboard({ email }: { email: string }) {
                   <VesselMaintenanceHub key={`${boat}-hub`} boat={boat} records={visibleRecords} />
                 )
               )}
-              {page !== "inventory" && boat > 0 && boats.includes(boat) && !maintenanceRoute && (workspace || !["", "documents", "crew", "parts", "consumables", "requisitions"].includes(section)) && (
+              {page !== "inventory" && boat > 0 && boats.includes(boat) && !maintenanceRoute && (workspace || vesselRecords || !["", "documents", "crew", "parts", "consumables", "requisitions"].includes(section)) && (
                 <>
-                  {workspace ? <div className="page-heading"><h1>{t(sectionLabel(section))} - Sedar {boat}</h1><Link href={`/boats/${boat}/${section}`}>Back to vessel</Link></div> : <VesselOverview boat={boat} section={section} records={records} lang={lang} t={t} />}
+                  {vesselRecords ? null : workspace ? <div className="page-heading"><h1>{t(sectionLabel(section))} - Sedar {boat}</h1><Link href={`/boats/${boat}/${section}`}>Back to vessel</Link></div> : <VesselOverview boat={boat} section={section} records={records} lang={lang} t={t} />}
                   {!section ? (
                     <div className="overview-columns">
                       <div className="panel urgent">
@@ -1184,13 +1195,13 @@ export default function Dashboard({ email }: { email: string }) {
                       lang={lang}
                       modalOpen={Boolean(action)}
                       t={t}
-                      onSelect={workspace ? selectWorkspaceRecord : open}
+                      onSelect={editsHere ? selectWorkspaceRecord : open}
                       onClose={closeWorkspaceRecord}
-                      onAdd={() => workspace ? start(section === "crew" ? "Add a crew member" : "Add a document") : router.push(`/${section}?boat=${boat}`)}
-                      onUpload={() => workspace ? start("Upload new copy") : current && open(current)}
-                      onMove={() => workspace ? start("Move to another boat") : current && open(current)}
+                      onAdd={() => editsHere ? start(section === "crew" ? "Add a crew member" : "Add a document") : router.push(`/${section}?boat=${boat}`)}
+                      onUpload={() => editsHere ? start("Upload new copy") : current && open(current)}
+                      onMove={vesselAccount ? undefined : () => workspace ? start("Move to another boat") : current && open(current)}
                       onRenew={(record) => {
-                        if (workspace) void update(record.id, { renewal: true }); else open(record);
+                        if (editsHere) void update(record.id, { renewal: true }); else open(record);
                       }}
                       onNotice={setNotice}
                     />
@@ -1681,7 +1692,7 @@ export default function Dashboard({ email }: { email: string }) {
                 <button
                   onClick={() => {
                     setAction("");
-                    router.push("/todo");
+                    router.push(vesselAccount ? vesselUrl() : "/todo");
                   }}
                 >
                   {msg("See what else to do", "Tingnan ang iba pang gagawin")}

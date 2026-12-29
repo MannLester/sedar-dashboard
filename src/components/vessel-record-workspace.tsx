@@ -43,9 +43,13 @@ export function VesselRecordWorkspace({
   onSelect, onClose, onAdd, onUpload, onRenew, onMove, onNotice,
 }: VesselRecordWorkspaceProps) {
   const crew = mode === "crew";
-  const inVessel = usePathname().startsWith("/boats/");
+  const onVesselPage = usePathname().startsWith("/boats/");
   const viewerAccess = useAccess();
-  const canEdit = !inVessel && mayEdit(viewerAccess, crew ? "vessel-crew" : "vessel-documents");
+  // Fleet staff only view here and edit in the fleet workspace; the vessel's own account edits in place.
+  const mayChange = mayEdit(viewerAccess, crew ? "vessel-crew" : "vessel-documents");
+  const inVessel = onVesselPage && (!viewerAccess.assignedVessel || !mayChange);
+  const Heading = onVesselPage ? "h1" : "h2";
+  const canEdit = !inVessel && mayChange;
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All");
   const [role, setRole] = useState("");
@@ -143,7 +147,7 @@ export function VesselRecordWorkspace({
     <section className={styles.documents} data-record-workspace data-documents-workspace={!crew || undefined} data-crew-workspace={crew || undefined} aria-labelledby={`${id}-heading`}>
       <div className={styles.heading}>
         <div>
-          <h2 id={`${id}-heading`}>{t(crew ? "Crew" : "Documents")}</h2>
+          <Heading id={`${id}-heading`}>{t(crew ? "Crew" : "Documents")}</Heading>
           <p>{crew
             ? msg(`Sedar ${boat} · ${documents.length} assigned · ${attentionCount} ${attentionCount === 1 ? "record needs" : "records need"} review`, `Sedar ${boat} · ${documents.length} tauhan · ${attentionCount} talang kailangang suriin`)
             : msg(`Sedar ${boat} · ${documents.length} documents · ${attentionCount} need attention`, `Sedar ${boat} · ${documents.length} dokumento · ${attentionCount} kailangan ng pansin`)}</p>
@@ -255,7 +259,7 @@ export function VesselRecordWorkspace({
               <button type="button" onClick={() => onRenew(selected)} hidden={inVessel} disabled={!canEdit || selected.renewal}>
                 {selected.renewal ? msg("Renewal started", "Sinimulan ang renewal") : t("I have started the renewal")}
               </button>
-              {crew && <button hidden={inVessel} disabled={!canEdit} type="button" onClick={(event) => { actionTriggerRef.current = event.currentTarget; onMove?.(); }}>{t("Move to another boat")}</button>}
+              {crew && onMove && <button hidden={inVessel} disabled={!canEdit} type="button" onClick={(event) => { actionTriggerRef.current = event.currentTarget; onMove(); }}>{t("Move to another boat")}</button>}
             </div>
             <h3>{t("Current and past copies")}</h3>
             {selected.attachments?.length

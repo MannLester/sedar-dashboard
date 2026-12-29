@@ -19,8 +19,8 @@ test("vessel hero appears only on overview and sections have no top tab strip", 
   await expect(page.getByRole("navigation", { name: "Vessel sections" })).toHaveCount(0);
 
   for (const [section, title] of [
-    ["documents", "Statutory & Certificates"],
-    ["crew", "Crewing & Manning"],
+    ["documents", "Documents"],
+    ["crew", "Crew"],
     ["parts", "Maintenance"],
     ["consumables", "Spares & Consumables"],
     ["requisitions", "Requisitions"],

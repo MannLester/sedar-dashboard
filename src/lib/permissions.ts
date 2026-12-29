@@ -82,7 +82,8 @@ export function mayEdit(access: Access, key: TabKey) {
   if (!access.developer && !access.assignedVessel && access.inventoryProfile === "inventory-manager")
     return key === "inventory" && access.permissions.inventory.allowAccess && access.permissions.inventory.allowEdits;
   if (access.assignedVessel) {
-    const scopedKey = key === "engineer-log" ? "vessel-maintenance" : key;
+    // The engine log and the PMS checklists are both part of the vessel's own Maintenance tab.
+    const scopedKey = key === "engineer-log" || key === "engineer-pms" ? "vessel-maintenance" : key;
     return scopedKey.startsWith("vessel-") && access.permissions[scopedKey].allowAccess && access.permissions[scopedKey].allowEdits;
   }
   key=({"vessel-documents":"documents","vessel-crew":"crew","vessel-inventory":"inventory","vessel-maintenance":"maintenance"} as Partial<Record<TabKey,TabKey>>)[key] || key;
