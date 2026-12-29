@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createRequisition, loadRequisitions, type RequisitionData, type RequisitionItem, type RequisitionLine } from "@/app/requisition-actions";
 import { loadFleet } from "@/app/fleet-actions";
 import { useAccess } from "./access-provider";
 import { mayEdit, vesselPath } from "@/lib/permissions";
+import { useClearWhenLeft } from "./use-clear-when-left";
 import { MaterialRequisitionForm } from "./material-requisition-form";
 import styles from "./new-requisition-screen.module.css";
 
@@ -38,9 +39,14 @@ const num = (value: string | number) => parseFloat(String(value).replace(/,/g, "
 
 export function NewRequisitionScreen({ boat }: { boat: number }) {
   const params = useSearchParams();
-  return params.get('type') === 'SJR' ? <JobRequisitionScreen boat={boat} /> : <MaterialRequisitionForm boat={boat} />;
+  // Next.js keeps a page it left in memory. A request that was sent must not come back filled in and signed.
+  const [sent, setSent] = useState(0);
+  const onSent = useCallback(() => setSent((count) => count + 1), []);
+  const key = `${params}:${sent}`;
+  return params.get('type') === 'SJR' ? <JobRequisitionScreen key={key} boat={boat} onSent={onSent} /> : <MaterialRequisitionForm key={key} onSent={onSent} boat={boat} prefill={params.getAll('item')} />;
 }
-function JobRequisitionScreen({ boat }: { boat: number }) {
+function JobRequisitionScreen({ boat, onSent }: { boat: number; onSent: () => void }) {
+  const finish = useClearWhenLeft(onSent);
   const router = useRouter();
   const params = useSearchParams();
   const access = useAccess();
@@ -105,10 +111,12 @@ function JobRequisitionScreen({ boat }: { boat: number }) {
         attachments.push(await response.json());
       }
       await createRequisition(boat, kind, { ...data, attachments }, draft);
+      finish();
       router.push(`${vesselPath(access, boat, "requisitions")}?created=${draft ? "draft" : "submitted"}`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to save requisition.");
-    } finally { setBusy(false); }
+      setBusy(false);
+    }
   };
   return <section className={styles.page} aria-label="New requisition request">
     <div className={styles.header}><p className={styles.eyebrow}>FLEET OPERATIONS · REQUISITION REQUEST</p><h1>New Requisition Request</h1><p>Create a materials request or contractor job for M/TUG Sedar {boat}.</p></div>

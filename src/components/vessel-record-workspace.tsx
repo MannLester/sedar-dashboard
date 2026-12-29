@@ -146,6 +146,12 @@ export function VesselRecordWorkspace({
     finally { setDownloading(null); }
   }
 
+  // The next step comes first: start the renewal, then upload the new copy.
+  const startRenewal = !!selected && canEdit && needsReview(selected) && !selected.renewal;
+  const renewButton = selected && <button type="button" className={startRenewal ? "primary" : undefined} onClick={() => onRenew(selected)} hidden={inVessel} disabled={!canEdit || selected.renewal}>
+                {selected.renewal ? msg("Renewal started", "Sinimulan ang renewal") : t("I have started the renewal")}
+              </button>;
+
   return (
     <section className={styles.documents} data-record-workspace data-documents-workspace={!crew || undefined} data-crew-workspace={crew || undefined} aria-labelledby={`${id}-heading`}>
       <div className={styles.heading}>
@@ -257,11 +263,17 @@ export function VesselRecordWorkspace({
               <div><dt>{msg("Expiry date", "Petsa ng pagkapaso")}</dt><dd>{formatDate(selected)}</dd></div>
               <div><dt>{crew ? msg("Assignment note", "Tala ng pagtatalaga") : msg("Issuer / reference", "Tagapagbigay / sanggunian")}</dt><dd>{selected.detail}</dd></div>
             </dl>
+            {canEdit && needsReview(selected) && <div className={styles.renewSteps}>
+              <strong>{msg("What to do", "Ano ang gagawin")}</strong>
+              <ol>
+                <li data-done={selected.renewal || undefined}>{selected.renewal ? msg("Renewal started.", "Nasimulan na ang renewal.") : msg("Arrange the renewal, then tap “I have started the renewal”.", "Asikasuhin ang renewal, saka pindutin ang “Sinimulan ko na ang pag-renew”.")}</li>
+                <li>{msg("When you have the new certificate, tap “Upload new copy”.", "Kapag nasa iyo na ang bagong sertipiko, pindutin ang “Mag-upload ng bagong kopya”.")}</li>
+              </ol>
+            </div>}
             <div className={styles.actions}>
-              <button ref={uploadRef} hidden={inVessel} disabled={!canEdit} type="button" className="primary" onClick={(event) => { actionTriggerRef.current = event.currentTarget; onUpload(); }}>{t("Upload new copy")}</button>
-              <button type="button" onClick={() => onRenew(selected)} hidden={inVessel} disabled={!canEdit || selected.renewal}>
-                {selected.renewal ? msg("Renewal started", "Sinimulan ang renewal") : t("I have started the renewal")}
-              </button>
+              {startRenewal && renewButton}
+              <button ref={uploadRef} hidden={inVessel} disabled={!canEdit} type="button" className={startRenewal ? undefined : "primary"} onClick={(event) => { actionTriggerRef.current = event.currentTarget; onUpload(); }}>{t("Upload new copy")}</button>
+              {!startRenewal && renewButton}
               {crew && onMove && <button hidden={inVessel} disabled={!canEdit} type="button" onClick={(event) => { actionTriggerRef.current = event.currentTarget; onMove(); }}>{t("Move to another boat")}</button>}
             </div>
             <h3>{t("Current and past copies")}</h3>

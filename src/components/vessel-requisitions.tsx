@@ -28,6 +28,7 @@ const number = (row: Requisition) => `${row.kind}-${new Date(row.created_at).get
 export function VesselRequisitions({ boat }: { boat: number }) {
   const params = useSearchParams();
   const created = params.get("created");
+  const wanted = Number(params.get("request"));
   const access = useAccess();
   const [kind, setKind] = useState<Kind>(params.get("type") === "SR" ? "SR" : "SJR");
   const [rows, setRows] = useState<Requisition[]>([]);
@@ -50,13 +51,16 @@ export function VesselRequisitions({ boat }: { boat: number }) {
     Promise.all([loadRequisitions(boat), loadFleet()]).then(([requisitions, fleet]) => {
       if (!active) return;
       setRows(requisitions);
+      // A link from another page can open one request straight away.
+      const linked = wanted ? requisitions.find((row) => row.id === wanted) : undefined;
+      if (linked) { setKind(linked.kind); setSelected(linked); }
       setStock(fleet.filter((row) => row.data.boat === boat && row.data.section === "consumables" && row.data.quantity !== undefined)
         .map((row) => ({ stockRecordId: row.id, sku: row.id, name: row.data.name, current: row.data.quantity ?? 0, minimum: row.data.threshold ?? 0, quantity: Math.max(1, (row.data.threshold ?? 0) - (row.data.quantity ?? 0)), unit: row.data.detail || "pcs", unitCost: 0 })));
       setPms(fleet.filter((row) => row.data.boat === boat && row.data.section === "parts").map((row) => ({ id: row.id, name: row.data.name })));
     }).catch(() => { if (active) setError("Unable to load requisitions. Reload to try again."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [boat]);
+  }, [boat, wanted]);
   const [from,setFrom] = useState(''); const [to,setTo] = useState('');
   useEffect(()=>{
     if(kind !== 'SR')return;

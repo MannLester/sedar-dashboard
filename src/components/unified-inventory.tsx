@@ -9,6 +9,7 @@ import type { StockOperation } from "@/lib/stock-operations";
 import { loadRequisitions, type Requisition } from "@/app/requisition-actions";
 import { materialRequestStatus } from "@/lib/material-request";
 import { mayAccess, vesselPath } from "@/lib/permissions";
+import { openRequestFor, requestItemsUrl, requestUrl } from "@/lib/linked-pages";
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Boxes, PackageCheck, AlertTriangle, MapPin } from 'lucide-react';
@@ -77,7 +78,7 @@ function InventoryWorkspace({ capabilities }: { capabilities: InventoryCapabilit
     // eslint-disable-next-line react-hooks/exhaustive-deps -- restored once, when this screen opens
   }, []);
   useEffect(() => {
-    if (!seesRequests || detail) return;
+    if (!seesRequests) return;
     let active = true;
     loadRequisitions(boatNumber).then(rows => { if (active) setRequests(rows.filter(row => row.kind === 'SR' && row.status !== 'Draft')); }).catch(() => { if (active) setRequests(null); });
     return () => { active = false; };
@@ -113,6 +114,11 @@ function InventoryWorkspace({ capabilities }: { capabilities: InventoryCapabilit
     if (fixed) target.set('item', id);
     router.push(`${fixed ? pathname : `/inventory/items/${encodeURIComponent(id)}`}?${target}`);
   }
+  const canRequest = seesRequests && capabilities.request;
+  const lowOnboard = (id: string) => !!fixed && (hasStatus(id, 'Low stock') || hasStatus(id, 'Out of stock'));
+  const onboard = item && fixed ? balance(item.id) : 0;
+  const minimum = item && fixed ? minimumFor(state, item.id, fixed) : undefined;
+  const asked = item && requests ? openRequestFor(requests, item) : undefined;
   const metrics = [
     { Icon: Boxes, title: 'Items', value: ownItems.length, active: view === 'items' && status === 'All stock', action: () => showItems() },
     { Icon: MapPin, title: fixed ? 'Onboard requests' : 'Stock locations', value: fixed ? (requests || []).filter(r => materialRequestStatus(r) !== 'Completed').length : locations.length, active: !fixed && view === 'locations', action: () => fixed ? document.getElementById('material-requests')?.scrollIntoView({ behavior: 'smooth' }) : showLocations() },
@@ -129,10 +135,11 @@ function InventoryWorkspace({ capabilities }: { capabilities: InventoryCapabilit
     <div className={styles.metrics}>{metrics.map(({Icon,title,value,active,action}) => <button type="button" key={title} aria-pressed={active} onClick={action}><Icon aria-hidden="true" /><span>{title}</span><strong>{value}</strong><small>{title === 'Stock locations' ? 'Browse locations' : title === 'Onboard requests' ? 'View requests' : 'View items'}</small></button>)}</div>
     <div className={`${styles.toolbar} ${list.toolbar}`}><input aria-label="Search inventory" placeholder="Search item or part number" value={query} onChange={e => setQuery(e.target.value)} />{!fixed && <select aria-label="Stock location" value={location} onChange={e => setLocation(e.target.value)}><option>All locations</option>{locations.map(l => <option key={l}>{l}</option>)}</select>}<select aria-label="Inventory category" value={category} onChange={e => setCategory(e.target.value)}><option>All categories</option>{[...new Set(stockItems.map(i => i.category))].map(c => <option key={c}>{c}</option>)}</select><select aria-label="Stock status" value={status} onChange={e => { setStatus(e.target.value); setView('items'); }}><option>All stock</option><option>Out of stock</option><option>Low stock</option><option>Enough</option><option value="Minimum not set">No minimum set</option></select></div>
     {view === 'items' ? <>
-    {items.length ? <div className={list.wrap}><table className={list.table}><caption className="sr-only">Current stock</caption><thead><tr><th>Item</th>{shownLocation === 'All locations' ? <><th>Supply room</th><th>On tugboats</th><th>Total</th></> : <th>{fixed ? 'Onboard' : shownLocation}</th>}<th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
+    {items.length ? <div className={list.wrap}><table className={list.table}><caption className="sr-only">Current stock</caption><thead><tr><th>Item</th>{shownLocation === 'All locations' ? <><th>Supply room</th><th>On tugboats</th><th>Total</th></> : <th>{fixed ? 'Onboard' : shownLocation}</th>}<th>Status</th>{canRequest && <th>Request</th>}<th><span className="sr-only">Actions</span></th></tr></thead><tbody>
       {pageItems.map(i => {
         const spread = stockSpread(state, i.id);
         const label = stockStatusLabel(state, i.id, shownLocation, thisMonth);
+        const sent = canRequest && requests ? openRequestFor(requests, i) : undefined;
         return <tr key={i.id}>
           <td className={list.name}><strong>{i.name}</strong><small>{i.category}</small></td>
           {shownLocation === 'All locations' ? <>
@@ -141,6 +148,7 @@ function InventoryWorkspace({ capabilities }: { capabilities: InventoryCapabilit
             <td className={`${list.number} ${list.total}`} data-label="Total">{spread.total.toLocaleString()}<small>{i.unit}</small></td>
           </> : <td className={`${list.number} ${list.total}`} data-label={`${i.unit} ${fixed ? 'onboard' : `at ${shownLocation}`}`}>{balance(i.id).toLocaleString()}<small>{i.unit}</small></td>}
           <td className={list.status}><StatusBadge status={label.text} tone={label.alert ? 'critical' : undefined} /></td>
+          {canRequest && <td className={list.request}>{sent ? <Link href={requestUrl(access, boatNumber, 'SR', sent.id)} aria-label={`${i.name} is already on request SR-${sent.id}`}>On request SR-{sent.id}</Link> : lowOnboard(i.id) ? <Link href={requestItemsUrl(access, boatNumber, [i.id])} data-primary aria-label={`Request ${i.name}`}>Request this item</Link> : null}</td>}
           <td className={list.action}><button type="button" aria-label={`View ${i.name}`} onClick={() => viewItem(i.id)}>View</button></td>
         </tr>;
       })}
@@ -166,10 +174,10 @@ function InventoryWorkspace({ capabilities }: { capabilities: InventoryCapabilit
     </section>}
     </>}
     {detail && !item && <p role="alert">This item is not available in your inventory.</p>}
-    {item && <><section className={`${styles.card} ${styles.stockCard}`}><div className={styles.heading}><div><p className={styles.eyebrow}>ITEM STOCK CARD</p><h2>{item.name}</h2></div><div className={styles.actions}>{!fixed && ledgerLocation !== 'Supply room' && <button type="button" onClick={() => setLedgerLocation('Supply room')}>Show supply room card</button>}<input aria-label="Stock card month" type="month" value={month} onChange={e => setMonth(e.target.value)} /><button onClick={() => window.print()}>Print</button><Link href={fixed ? pathname : "/inventory"}>Back to list</Link></div></div><LocationCards state={state} item={item} locations={scopeLocations} canEdit={shoreEdit} onSave={save} onOpenCard={fixed ? undefined : setLedgerLocation} /><InventoryStockCard key={`${item.id}:${ledgerLocation}:${month}`} state={state} item={item} location={fixed || ledgerLocation} month={month} actor={access.email} manager={shoreEdit} canUse={usageEdit} onSave={save} /></section>{!fixed && <ItemSuppliers item={item} canEdit={shoreEdit} />}<InventoryStockHistory key={`${item.id}:${fixed || ledgerLocation}`} state={state} item={item} location={fixed || ledgerLocation} /></>}
+    {item && <><section className={`${styles.card} ${styles.stockCard}`}><div className={styles.heading}><div><p className={styles.eyebrow}>ITEM STOCK CARD</p><h2>{item.name}</h2></div><div className={styles.actions}>{!fixed && ledgerLocation !== 'Supply room' && <button type="button" onClick={() => setLedgerLocation('Supply room')}>Show supply room card</button>}<input aria-label="Stock card month" type="month" value={month} onChange={e => setMonth(e.target.value)} /><button onClick={() => window.print()}>Print</button><Link href={fixed ? pathname : "/inventory"}>Back to list</Link></div></div>{canRequest && <div className={list.ask} data-low={lowOnboard(item.id) || undefined}><p><strong>{onboard > 0 ? `${onboard.toLocaleString()} ${item.unit} onboard.` : 'None left onboard.'}</strong> {minimum === undefined ? 'No minimum set.' : `Minimum is ${minimum.toLocaleString()}.`}{asked && <> Already requested in SR-{asked.id} ({materialRequestStatus(asked)}).</>}</p>{asked && <Link href={requestUrl(access, boatNumber, 'SR', asked.id)}>View request SR-{asked.id}</Link>}<Link href={requestItemsUrl(access, boatNumber, [item.id])} data-primary={!asked || undefined}>{asked ? 'Request more' : 'Request this item'}</Link></div>}<LocationCards state={state} item={item} locations={scopeLocations} canEdit={shoreEdit} onSave={save} onOpenCard={fixed ? undefined : setLedgerLocation} /><InventoryStockCard key={`${item.id}:${ledgerLocation}:${month}`} state={state} item={item} location={fixed || ledgerLocation} month={month} actor={access.email} manager={shoreEdit} canUse={usageEdit} onSave={save} /></section>{!fixed && <ItemSuppliers item={item} canEdit={shoreEdit} />}<InventoryStockHistory key={`${item.id}:${fixed || ledgerLocation}`} state={state} item={item} location={fixed || ledgerLocation} /></>}
     {requestsTab && <MaterialRequestInbox canReceive={shoreEdit} />}
     {!detail && seesRequests && <section id="material-requests" className={styles.card}><div className={styles.heading}><div><h2>Material requests</h2><p>What this boat has asked the office for.</p></div><div className={styles.actions}><Link href={`${vesselPath(access, boatNumber, 'requisitions')}?type=SR`}>View all requests</Link></div></div>
-      {!requests?.length ? <p className={styles.empty}>{requests ? 'No material requests yet.' : 'Requests are not available right now.'}</p> : requests.slice(0, 5).map(r => <div className={styles.request} key={r.id}><div><strong>{r.data.materialForm?.purpose || r.data.title}</strong><small>SR-{r.id} · {r.data.items?.length || 0} {r.data.items?.length === 1 ? 'item' : 'items'} · {new Date(r.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Manila' })}</small></div><StatusBadge status={materialRequestStatus(r)} /></div>)}
+      {!requests?.length ? <p className={styles.empty}>{requests ? 'No material requests yet.' : 'Requests are not available right now.'}</p> : requests.slice(0, 5).map(r => <div className={styles.request} key={r.id}><div><strong><Link href={requestUrl(access, boatNumber, 'SR', r.id)}>{r.data.materialForm?.purpose || r.data.title}</Link></strong><small>SR-{r.id} · {r.data.items?.length || 0} {r.data.items?.length === 1 ? 'item' : 'items'} · {new Date(r.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Manila' })}</small></div><StatusBadge status={materialRequestStatus(r)} /></div>)}
     </section>}
     </>}
   </section>;

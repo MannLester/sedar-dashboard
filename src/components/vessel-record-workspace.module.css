@@ -390,6 +390,27 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+.renewSteps {
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #0e233a;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.renewSteps ol {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  list-style: decimal;
+}
+.renewSteps li + li {
+  margin-top: 6px;
+}
+.renewSteps li[data-done] {
+  color: #64748b;
+}
 .actions {
   display: grid;
   gap: 8px;

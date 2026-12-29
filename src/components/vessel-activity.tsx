@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { loadVesselActivity } from "@/app/activity-actions";
+import { requestUrl } from "@/lib/linked-pages";
 import { vesselPath } from "@/lib/permissions";
 import type { VesselActivity as Activity } from "@/lib/vessel-activity";
 import { useAccess } from "./access-provider";
@@ -31,7 +32,11 @@ export function VesselActivity({ boat }: { boat: number }) {
     window.addEventListener("focus", refresh);
     return () => { active = false; clearInterval(timer); window.removeEventListener("focus", refresh); };
   }, [boat]);
-  const link = (event: Activity) => event.section === "drills" ? `${vesselPath(access, boat, "parts")}/drills` : event.section === "parts" ? `${vesselPath(access, boat, "parts")}${boat === 1 ? "/pms" : ""}` : vesselPath(access, boat, event.section);
+  const link = (event: Activity) => {
+    const request = event.section === "requisitions" && /^(SR|SJR)-(\d+)-/.exec(event.id);
+    return request ? requestUrl(access, boat, request[1], request[2]) : page(event);
+  };
+  const page = (event: Activity) => event.section === "drills" ? `${vesselPath(access, boat, "parts")}/drills` : event.section === "parts" ? `${vesselPath(access, boat, "parts")}${boat === 1 ? "/pms" : ""}` : vesselPath(access, boat, event.section);
   return <section className={styles.card} aria-labelledby="vessel-activity"><div className={styles.sectionHeading}><div><p className={styles.eyebrow}>VESSEL TIMELINE</p><h2 id="vessel-activity">Recent Vessel Activity</h2></div></div>
     {problem && <p role="status">{problem}</p>}
     {!events ? !problem && <p role="status">Loading activity…</p> : events.length ? <ul className={styles.feed}>{events.map((event) => <li key={event.id}>

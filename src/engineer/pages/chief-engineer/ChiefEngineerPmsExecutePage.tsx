@@ -1,4 +1,5 @@
 import { StatusBadge } from "@/components/status-badge";
+import { TaskSupplies } from "@/components/task-supplies";
 import Image from "next/image";
 import {saveAttachment} from "@/lib/attachments";
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -366,7 +367,10 @@ export function ChiefEngineerPmsExecutePage() {
                       <span className="mr-3 w-6 shrink-0 text-right text-xs font-black text-[#7c8994]">
                         {index + 1}.
                       </span>
-                      <p className="min-w-0 text-sm font-semibold leading-snug text-[#283746]">{task.label}</p>
+                      <div className="min-w-0">
+                        <p className="min-w-0 text-sm font-semibold leading-snug text-[#283746]">{task.label}</p>
+                        {!readOnly && <TaskSupplies task={task.label} boat={Number(activeVessel.id.replace('sedar-', ''))} />}
+                      </div>
                     </div>
                   </div>
 
