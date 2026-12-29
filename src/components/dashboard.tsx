@@ -12,6 +12,7 @@ import { mayAccess, mayEdit, sectionKey, vesselLanding, landing, vesselPath } fr
 import { authorizeEdits } from "@/app/access-actions";
 import { ShellIcon } from "@/components/shell-icon";
 import { useStock } from "./shared-inventory";
+import { drillAlerts, isDrillAlert } from "@/lib/safety-drills";
 import { boatStockRecords, stockRecordItem } from "@/lib/inventory-alerts";
 import { InventoryAlerts, useNewRequests } from "./inventory-alerts";
 import { ShellSkeleton } from "@/components/shell-skeleton";
@@ -84,6 +85,8 @@ const translations: Record<string, string> = {
   "Expiring soon": "Malapit nang mapaso",
   "Low stock": "Mababang suplay",
   "Out of stock": "Ubos na",
+  "Service due now": "Kailangan na ng serbisyo",
+  "Due today": "Gagawin ngayon",
   "Service soon": "Malapit na ang serbisyo",
   View: "Tingnan",
   "Search boats, people or documents": "Maghanap ng bangka, tao o dokumento",
@@ -177,8 +180,14 @@ export default function Dashboard({ email }: { email: string }) {
     if (m) return `Paso na ${m[1]} araw na ang nakalipas`;
     m = s.match(/^(\d+) days? left$/);
     if (m) return `${m[1]} araw na lang`;
-    m = s.match(/^(\d+) h left$/);
+    m = s.match(/^([\d.]+) h left$/);
     if (m) return `${m[1]} oras na lang`;
+    m = s.match(/^([\d.]+) h overdue$/);
+    if (m) return `Lampas na ng ${m[1]} oras`;
+    m = s.match(/^Overdue by (\d+) days?$/);
+    if (m) return `Lampas na ng ${m[1]} araw`;
+    m = s.match(/^Due in (\d+) days?$/);
+    if (m) return `Gagawin sa loob ng ${m[1]} araw`;
     return s;
   };
   const msg = (en: string, fil: string) => (lang === "fil" ? fil : en);
@@ -246,7 +255,7 @@ export default function Dashboard({ email }: { email: string }) {
   }, [path]);
   const { data: stock } = useStock(!access.documentsManager);
   const stockRecords = useMemo(() => stock ? boatStockRecords(stock) : [], [stock]);
-  const visibleRecords = [...records, ...stockRecords].filter(r => allowed(vesselPath(access, r.boat, r.section)));
+  const visibleRecords = [...records, ...stockRecords, ...(ready ? drillAlerts(records) : [])].filter(r => allowed(vesselPath(access, r.boat, r.section)));
   const issues = visibleRecords
     .filter((r) => status(r) !== "green")
     .sort(
@@ -263,6 +272,7 @@ export default function Dashboard({ email }: { email: string }) {
   const open = (r: RecordItem) => {
     const engine = r.section==="parts" ? engineForMeterRow(r.id) : null;
     const stockItem = stockRecordItem(r.id);
+    if (isDrillAlert(r.id)) { router.push(`${vesselPath(access, 1, "parts")}/drills`); return; }
     if (vesselAccount) {
       const home = vesselUrl(r.section);
       if (!allowed(home)) { setNotice("You do not have access to that workspace."); return; }

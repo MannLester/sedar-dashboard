@@ -82,3 +82,10 @@
 @media (max-width: 500px) { .categoryGrid, .specs dl { grid-template-columns: 1fr; } .headerActions { width: 100%; } .title h1 { font-size: 28px; } }
 
 .kpis > button.kpi { text-align:left; font:inherit; cursor:pointer; color:#475569; }.kpis > button.kpi[aria-pressed=true] { background:#0e233a; border-color:#0e233a; color:#fff; }.kpis > button.kpi:focus-visible{outline:2px solid #f59e0b;outline-offset:2px}.kpis > button.kpi:hover{box-shadow:0 3px 12px #0e233a0d}
+.serviceDue { display:block; margin-top:3px; color:#92400e; font-size:12px; font-weight:600; }
+.serviceDue[data-tone="red"] { color:#b91c1c; }
+.sampleTitle { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.feedText { display:grid; gap:4px; flex:1; min-width:0; color:#0e233a; text-decoration:none; overflow-wrap:anywhere; }
+.feedText:hover strong { text-decoration:underline; }
+.feedText span { color:#475569; font-size:13px; }
+@media (max-width:600px) { .feed li { align-items:flex-start; } .feedDot { margin-top:6px; } .feed small { margin-left:18px; width:100%; } }

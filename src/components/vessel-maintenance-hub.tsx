@@ -7,7 +7,7 @@ import { ShellIcon } from "./shell-icon";
 import { StatusBadge } from "./status-badge";
 import { vesselPath } from "@/lib/permissions";
 import { buildDrillBook, summarizeDrillBook } from "@/lib/safety-drills";
-import type { RecordItem } from "@/lib/mock";
+import { label, serviceHoursLeft, status, type RecordItem } from "@/lib/mock";
 import styles from "./vessel-maintenance-hub.module.css";
 
 /**
@@ -34,6 +34,11 @@ export function VesselMaintenanceHub({
     buildDrillBook(records.filter((record) => record.boat === boat)),
   );
 
+  // The same rows the Overview counts, kept current by the engine log.
+  const machines = records.filter((record) => record.boat === boat && record.section === "parts");
+  const attention = machines.filter((record) => status(record) !== "green");
+  const next = machines.filter((record) => serviceHoursLeft(record) !== undefined).sort((a, b) => serviceHoursLeft(a)! - serviceHoursLeft(b)!)[0];
+
   return (
     <div className={styles.page}>
       <div className={styles.heading}>
@@ -57,11 +62,11 @@ export function VesselMaintenanceHub({
             M/TUG Sedar {boat}.
           </p>
           <div className={styles.metric}>
-            <strong>400.0 hrs</strong>
-            <span>PMS odometer · M/E Port</span>
+            <strong>{next ? label(next) : "No hours yet"}</strong>
+            <span>{next ? `Next service · ${next.name}` : "Record hours in the engine log"}</span>
           </div>
           <div className={styles.cardFooter}>
-            <StatusBadge status="Overdue">1 Overdue</StatusBadge>
+            {attention.length ? <StatusBadge status={attention.some((record) => status(record) === "red") ? "Overdue" : "Due soon"}>{attention.length} {attention.length === 1 ? "needs" : "need"} attention</StatusBadge> : <StatusBadge status="All clear" />}
             <span className={styles.cta}>
               Open PMS Console <b aria-hidden="true">→</b>
             </span>

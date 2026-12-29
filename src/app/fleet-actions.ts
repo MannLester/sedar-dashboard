@@ -1,5 +1,6 @@
 "use server";
 import { getAccess } from "@/lib/access";
+import { describeRecordChange } from "@/lib/vessel-activity";
 import { dataset, supabase } from "@/lib/fleet-store";
 import { mayAccess, mayEdit, sectionKey, vesselPath } from "@/lib/permissions";
 import { seed, engineForMeterRow, type RecordItem } from "@/lib/mock";
@@ -77,9 +78,16 @@ export async function saveFleet(changes: FleetRow[]) {
     )
       throw new Error("Invalid attachment.");
   }
+  // The server, not the browser, records what changed, when and by whom.
+  const at = new Date().toISOString();
+  const stamped = changes.map((change) => {
+    const old = existing.find((row) => row.id === change.id)?.data;
+    const text = describeRecordChange(old, change.data);
+    return { ...change, data: { ...change.data, lastChange: text ? { text, at, by: access.email } : old?.lastChange } };
+  });
   await supabase("/rest/v1/rpc/save_fleet_batch", {
     method: "POST",
-    body: JSON.stringify({ p_dataset: dataset(), changes }),
+    body: JSON.stringify({ p_dataset: dataset(), changes: stamped }),
   });
   return loadFleet();
 }

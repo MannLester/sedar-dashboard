@@ -1,4 +1,4 @@
-import type { RecordItem } from "@/lib/mock";
+import { expiryDays, type RecordItem } from "./mock";
 
 /** Mandated onboard safety drills for M/TUG Sedar 1 and their SMS cadence. */
 export type DrillCadence = "Monthly" | "Every 3 Months" | "Every 6 Months" | "Annually";
@@ -117,3 +117,11 @@ export function summarizeDrillBook(book: DrillBookEntry[]): DrillSummary {
     current: book.filter((entry) => entry.status === "Current").length,
   };
 }
+
+/** Drills that need doing, in the shape the Overview, bell and fleet pages count. Only M/TUG Sedar 1 keeps a drill book so far. */
+export function drillAlerts(records: RecordItem[]): RecordItem[] {
+  return buildDrillBook(records.filter((record) => record.boat === 1)).filter((entry) => entry.status !== "Current").map((entry): RecordItem => ({
+    id: `drill-due:${entry.def.id}`, boat: 1, section: "drills", name: `${entry.def.name.replace(/ drill$/i, "")} drill`, detail: `${entry.def.cadence} safety drill`, days: expiryDays(entry.nextDue), history: [],
+  }));
+}
+export const isDrillAlert = (id: string) => id.startsWith("drill-due:");

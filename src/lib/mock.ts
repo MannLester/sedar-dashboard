@@ -26,6 +26,8 @@ export type RecordItem = {
     completed?: { by: string; date: string; hours?: number; notes: string; task: string }[];
     updatedAt?: string;
   };
+  /** Set by the server on each save. */
+  lastChange?: { text: string; at: string; by: string };
   drill?: {
     conductedAt: string;
     nextDue: string;
@@ -76,6 +78,8 @@ export const expiryDays = (until: string) => dayNumber(until) - dayNumber(expiry
 export function daysLeft(r: Pick<RecordItem, "days">, day = manilaDay()): number | undefined {
   return r.days === undefined ? undefined : r.days - (dayNumber(day) - dayNumber(expiryBase));
 }
+/** Running hours until the next service; negative means it is overdue. */
+export const serviceHoursLeft = (r: RecordItem) => r.hours === undefined || r.next === undefined ? undefined : Math.round((r.next - r.hours) * 10) / 10;
 /** Short as soon as stock reaches its minimum, the same rule as the inventory cards. */
 const stockShort = (r: RecordItem) => r.threshold !== undefined && r.quantity !== undefined && r.quantity <= r.threshold;
 export function status(r: RecordItem, day = manilaDay()): "red" | "amber" | "green" {
@@ -85,19 +89,23 @@ export function status(r: RecordItem, day = manilaDay()): "red" | "amber" | "gre
     return left < 0 ? "red" : left <= 30 ? "amber" : "green";
   if (r.quantity !== undefined)
     return stockShort(r) ? r.quantity <= 0 ? "red" : "amber" : "green";
-  if (r.hours !== undefined)
-    return (r.next || 0) - r.hours <= 50 ? "amber" : "green";
+  const service = serviceHoursLeft(r);
+  if (service !== undefined)
+    return service < 0 ? "red" : service <= 50 ? "amber" : "green";
   return "green";
 }
 export function label(r: RecordItem, day = manilaDay()) {
   if(r.issues?.length)return `${r.issues.length} outstanding finding${r.issues.length===1?"":"s"}`;
   if (r.section === "documents" && r.days === undefined) return "No expiry";
   const left = daysLeft(r, day);
+  if (left !== undefined && r.section === "drills")
+    return left < 0 ? `Overdue by ${-left} ${left === -1 ? "day" : "days"}` : left === 0 ? "Due today" : `Due in ${left} ${left === 1 ? "day" : "days"}`;
   if (left !== undefined)
     return left < 0 ? `Expired ${-left} ${left === -1 ? "day" : "days"} ago` : left === 0 ? "Expires today" : `${left} ${left === 1 ? "day" : "days"} left`;
   if (r.quantity !== undefined)
     return stockShort(r) ? r.quantity <= 0 ? "Out of stock" : "Low stock" : "Enough";
-  if (r.hours !== undefined) return `${(r.next || 0) - r.hours} h left`;
+  const service = serviceHoursLeft(r);
+  if (service !== undefined) return service < 0 ? `${-service} h overdue` : service === 0 ? "Service due now" : `${service} h left`;
   return r.section === "documents" ? "All documents valid" : "No running hours recorded";
 }
 const names = [
