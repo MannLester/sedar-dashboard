@@ -1,6 +1,6 @@
 "use client";
 import { StatusBadge } from "./status-badge";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
@@ -11,6 +11,8 @@ import { useAccess } from "./access-provider";
 import { mayAccess, mayEdit, sectionKey, vesselLanding, landing, vesselPath } from "@/lib/permissions";
 import { authorizeEdits } from "@/app/access-actions";
 import { ShellIcon } from "@/components/shell-icon";
+import { useStock } from "./shared-inventory";
+import { boatStockRecords, stockRecordItem } from "@/lib/inventory-alerts";
 import { InventoryAlerts, useNewRequests } from "./inventory-alerts";
 import { ShellSkeleton } from "@/components/shell-skeleton";
 import { FleetDirectory } from "@/components/fleet-directory";
@@ -81,6 +83,7 @@ const translations: Record<string, string> = {
   Expired: "Paso na",
   "Expiring soon": "Malapit nang mapaso",
   "Low stock": "Mababang suplay",
+  "Out of stock": "Ubos na",
   "Service soon": "Malapit na ang serbisyo",
   View: "Tingnan",
   "Search boats, people or documents": "Maghanap ng bangka, tao o dokumento",
@@ -194,7 +197,8 @@ export default function Dashboard({ email }: { email: string }) {
   }, []);
   function acceptRows(rows: FleetRow[]) {
     setRevisions(new Map(rows.map(r=>[r.id,r.revision])));
-    setRecords(rows.map(r=>r.data)); setReady(true); setLoadError(false);
+    // Supplies now come from the shared inventory; the older supply rows stay in the database but are no longer used.
+    setRecords(rows.map(r=>r.data).filter(r=>r.section!=="consumables")); setReady(true); setLoadError(false);
   }
   useEffect(() => {
     let active=true;
@@ -240,7 +244,9 @@ export default function Dashboard({ email }: { email: string }) {
       setSelected(null);
     });
   }, [path]);
-  const visibleRecords = records.filter(r => allowed(vesselPath(access, r.boat, r.section)));
+  const { data: stock } = useStock(!access.documentsManager);
+  const stockRecords = useMemo(() => stock ? boatStockRecords(stock) : [], [stock]);
+  const visibleRecords = [...records, ...stockRecords].filter(r => allowed(vesselPath(access, r.boat, r.section)));
   const issues = visibleRecords
     .filter((r) => status(r) !== "green")
     .sort(
@@ -256,12 +262,14 @@ export default function Dashboard({ email }: { email: string }) {
     : null;
   const open = (r: RecordItem) => {
     const engine = r.section==="parts" ? engineForMeterRow(r.id) : null;
+    const stockItem = stockRecordItem(r.id);
     if (vesselAccount) {
       const home = vesselUrl(r.section);
       if (!allowed(home)) { setNotice("You do not have access to that workspace."); return; }
-      router.push(engine ? `${home}/pms` : r.section === "documents" || r.section === "crew" ? `${home}?record=${r.id}` : home);
+      router.push(engine ? `${home}/pms` : r.section === "documents" || r.section === "crew" ? `${home}?record=${r.id}` : stockItem ? `${home}?item=${encodeURIComponent(stockItem)}` : home);
       return;
     }
+    if(stockItem){router.push(`${vesselPath(access, r.boat, r.section)}?item=${encodeURIComponent(stockItem)}`);return;}
     if(engine){router.push(`/chief-engineer/pms?vessel=sedar-${r.boat}&engine=${engine}`);return;}
     const destination=`/${({consumables:"inventory",parts:"maintenance"} as Record<string,string>)[r.section] || r.section}?boat=${r.boat}&record=${r.id}`;
     if(!allowed(destination)){setSelected(r);setNotice("You do not have access to that workspace.");return;}

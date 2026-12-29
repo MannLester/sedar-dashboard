@@ -1,66 +1,60 @@
 "use client";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Boxes, Layers, PackageX, Star, Truck } from "lucide-react";
 import { stockItems, type StockItem } from "@/lib/inventory-review";
 import {
-  deliveryText, initialSuppliers, itemsForSupplier, linkItems, lowestPrice, parseSupplierBook, peso, removeLink, removeSupplier,
-  saveLink, saveSupplier, suppliersForItem, togglePreferred, type Supplier, type SupplierBook, type SupplierLink,
+  deliveryText, itemsForSupplier, lowestPrice, peso, suppliersForItem, type Supplier, type SupplierBook, type SupplierLink, type SupplierOperation,
 } from "@/lib/suppliers";
 import { InventoryModal as Modal } from "./inventory-modal";
+import { useSuppliers } from "./shared-inventory";
 import { StatusBadge } from "./status-badge";
 import base from "./unified-inventory.module.css";
 import styles from "./suppliers.module.css";
 
-const storageKey = "sedar-suppliers-v1";
 const supplierUrl = (id: string) => `/inventory?tab=suppliers&supplier=${encodeURIComponent(id)}`;
 const itemUrl = (id: string) => `/inventory/items/${encodeURIComponent(id)}`;
 const categories = [...new Set(stockItems.map((item) => item.category))];
-const readBook = () => { const raw = localStorage.getItem(storageKey); return raw ? parseSupplierBook(raw) : initialSuppliers; };
 const message = (cause: unknown) => cause instanceof Error ? cause.message : "Unable to save. Please try again.";
 
-/** Browser-stored like the rest of the inventory demo. Each change starts from the latest saved copy. */
+const noSuppliers: SupplierBook = { suppliers: [], links: [] };
+
 function useSupplierBook() {
-  const [book, setBook] = useState<SupplierBook>(initialSuppliers);
-  const [ready, setReady] = useState(false);
+  const { data, failed, none, run, retry } = useSuppliers();
   const [notice, setNotice] = useState("");
-  useEffect(() => {
-    const restore = () => {
-      try { setBook(readBook()); } catch { setNotice("Saved suppliers could not be read. The sample list is shown."); }
-      setReady(true);
-    };
-    queueMicrotask(restore);
-    window.addEventListener("storage", restore);
-    return () => window.removeEventListener("storage", restore);
-  }, []);
-  function change(update: (book: SupplierBook) => SupplierBook, done: string) {
-    let latest = book;
-    try { latest = readBook(); } catch { /* Unreadable storage: continue from what is on screen. */ }
-    const next = update(latest);
-    try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { throw Error("This browser could not save the change."); }
-    setBook(next); setNotice(done);
-  }
+  /** Throws the reason when the server did not accept the change, so forms can show it. */
+  async function change(operation: SupplierOperation, done: string) { await run(operation); setNotice(done); }
   /** For one-tap actions that have no form to show an error in. */
-  function tryChange(update: (book: SupplierBook) => SupplierBook, done: string) {
-    try { change(update, done); } catch (cause) { setNotice(message(cause)); }
+  async function tryChange(operation: SupplierOperation, done: string) {
+    try { await change(operation, done); return true; } catch (cause) { setNotice(message(cause)); return false; }
   }
-  return { book, ready, notice, change, tryChange };
+  return { book: data || noSuppliers, ready: !!data, unavailable: !data && (failed || none), notice, change, tryChange, retry };
+}
+
+/** Runs a form's save once at a time and keeps the form open with the reason if it fails. */
+function useSaving() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function save(action: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true); setError("");
+    try { await action(); } catch (cause) { setError(message(cause)); setBusy(false); }
+  }
+  return { busy, error, save };
 }
 
 function ConfirmModal({ title, text, action, onClose, onConfirm }: { title: string; text: string; action: string; onClose: () => void; onConfirm: () => void }) {
   return <Modal title={title} onClose={onClose}><p>{text}</p><div className={styles.footer}><button type="button" onClick={onClose}>Cancel</button><button type="button" className={styles.danger} onClick={onConfirm}>{action}</button></div></Modal>;
 }
 
-function SupplierForm({ supplier, onClose, onSave }: { supplier?: Supplier; onClose: () => void; onSave: (supplier: Supplier) => void }) {
-  const [error, setError] = useState("");
+function SupplierForm({ supplier, onClose, onSave }: { supplier?: Supplier; onClose: () => void; onSave: (supplier: Supplier) => Promise<void> }) {
+  const { busy, error, save } = useSaving();
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const text = (key: string) => String(data.get(key) || "");
-    try {
-      onSave({ ...supplier, id: supplier?.id || crypto.randomUUID(), name: text("name"), contact: text("contact"), phone: text("phone"), email: text("email"), address: text("address"), notes: text("notes") });
-    } catch (cause) { setError(message(cause)); }
+    void save(() => onSave({ ...supplier, id: supplier?.id || crypto.randomUUID(), name: text("name"), contact: text("contact"), phone: text("phone"), email: text("email"), address: text("address"), notes: text("notes") }));
   }
   return <Modal title={supplier ? "Edit supplier" : "Add supplier"} onClose={onClose}><form onSubmit={submit}>
     <label>Supplier name<input name="name" required maxLength={120} defaultValue={supplier?.name} /></label>
@@ -72,29 +66,27 @@ function SupplierForm({ supplier, onClose, onSave }: { supplier?: Supplier; onCl
     <label>Address<input name="address" maxLength={250} defaultValue={supplier?.address} /></label>
     <label>Notes<input name="notes" maxLength={250} placeholder="What they supply, payment terms…" defaultValue={supplier?.notes} /></label>
     {error && <p role="alert" className={base.error}>{error}</p>}
-    <div className={styles.footer}><button type="button" onClick={onClose}>Cancel</button><button type="submit" className={styles.primary}>{supplier ? "Save changes" : "Save supplier"}</button></div>
+    <div className={styles.footer}><button type="button" onClick={onClose}>Cancel</button><button type="submit" className={styles.primary} disabled={busy}>{busy ? "Saving…" : supplier ? "Save changes" : "Save supplier"}</button></div>
   </form></Modal>;
 }
 
 /** Price, delivery and preference for one supplier and one item. Without a link it first asks which supplier. */
 function TermsForm({ item, link, book, onClose, onSave }: {
   item: StockItem; link?: SupplierLink; book: SupplierBook; onClose: () => void;
-  onSave: (update: (book: SupplierBook) => SupplierBook, name: string) => void;
+  onSave: (operation: SupplierOperation, name: string) => Promise<void>;
 }) {
   const available = book.suppliers.filter((s) => !book.links.some((l) => l.itemId === item.id && l.supplierId === s.id)).sort((a, b) => a.name.localeCompare(b.name));
   const [choice, setChoice] = useState(link?.supplierId || (available.length ? "" : "new"));
-  const [error, setError] = useState("");
+  const { busy, error, save } = useSaving();
   const linked = book.suppliers.find((s) => s.id === link?.supplierId);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const optional = (key: string) => { const value = String(data.get(key) || "").trim(); return value ? Number(value) : undefined; };
     const terms = { price: optional("price"), leadDays: optional("leadDays"), preferred: data.get("preferred") === "on" };
-    const newSupplier: Supplier | null = choice === "new" ? { id: crypto.randomUUID(), name: String(data.get("newName") || ""), contact: "", phone: String(data.get("newPhone") || ""), email: "", address: "", notes: "" } : null;
-    try {
-      onSave((current) => saveLink(newSupplier ? saveSupplier(current, newSupplier) : current, newSupplier?.id || choice, item.id, terms),
-        newSupplier?.name.trim() || book.suppliers.find((s) => s.id === choice)?.name || "Supplier");
-    } catch (cause) { setError(message(cause)); }
+    const newSupplier: Supplier | undefined = choice === "new" ? { id: crypto.randomUUID(), name: String(data.get("newName") || ""), contact: "", phone: String(data.get("newPhone") || ""), email: "", address: "", notes: "" } : undefined;
+    void save(() => onSave({ type: "link", supplierId: newSupplier?.id || choice, itemId: item.id, terms, newSupplier },
+      newSupplier?.name.trim() || book.suppliers.find((s) => s.id === choice)?.name || "Supplier"));
   }
   return <Modal title={link ? "Edit price and delivery" : "Add supplier to item"} onClose={onClose}>
     <p><strong>{item.name}</strong>{linked && <> from {linked.name}</>}</p>
@@ -114,16 +106,16 @@ function TermsForm({ item, link, book, onClose, onSave }: {
       </div>
       <label className={styles.check}><input name="preferred" type="checkbox" defaultChecked={link?.preferred} />Preferred supplier for this item</label>
       {error && <p role="alert" className={base.error}>{error}</p>}
-      <div className={styles.footer}><button type="button" onClick={onClose}>Cancel</button><button type="submit" className={styles.primary}>{link ? "Save changes" : "Add supplier"}</button></div>
+      <div className={styles.footer}><button type="button" onClick={onClose}>Cancel</button><button type="submit" className={styles.primary} disabled={busy}>{busy ? "Saving…" : link ? "Save changes" : "Add supplier"}</button></div>
     </form>
   </Modal>;
 }
 
-function ItemPicker({ supplier, linked, onClose, onSave }: { supplier: Supplier; linked: Set<string>; onClose: () => void; onSave: (ids: string[]) => void }) {
+function ItemPicker({ supplier, linked, onClose, onSave }: { supplier: Supplier; linked: Set<string>; onClose: () => void; onSave: (ids: string[]) => Promise<void> }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
-  const [error, setError] = useState("");
+  const { busy, error, save } = useSaving();
   const shown = stockItems.filter((item) => !linked.has(item.id) && (!category || item.category === category) && `${item.name} ${item.id}`.toLowerCase().includes(query.trim().toLowerCase()));
   const allShown = shown.length > 0 && shown.every((item) => picked.includes(item.id));
   const toggleAll = () => setPicked(allShown ? picked.filter((id) => !shown.some((item) => item.id === id)) : [...new Set([...picked, ...shown.map((item) => item.id)])]);
@@ -138,7 +130,7 @@ function ItemPicker({ supplier, linked, onClose, onSave }: { supplier: Supplier;
       {!shown.length && <p className={styles.empty}>No items left to add here. Try another search or category.</p>}
     </div>
     {error && <p role="alert" className={base.error}>{error}</p>}
-    <div className={styles.footer}><button type="button" onClick={onClose}>Cancel</button><button type="button" className={styles.primary} disabled={!picked.length} onClick={() => { try { onSave(picked); } catch (cause) { setError(message(cause)); } }}>Add {picked.length || ""} {picked.length === 1 ? "item" : "items"}</button></div>
+    <div className={styles.footer}><button type="button" onClick={onClose}>Cancel</button><button type="button" className={styles.primary} disabled={!picked.length || busy} onClick={() => void save(() => onSave(picked))}>{busy ? "Saving…" : `Add ${picked.length || ""} ${picked.length === 1 ? "item" : "items"}`}</button></div>
   </Modal>;
 }
 
@@ -169,12 +161,12 @@ export function ItemSuppliers({ item, canEdit }: { item: StockItem; canEdit: boo
         <td data-label="Phone">{supplier.phone ? <a href={`tel:${supplier.phone.replace(/[^\d+]/g, "")}`}>{supplier.phone}</a> : <span className={styles.muted}>Not set</span>}</td>
         <PriceCell link={link} lowest={lowest} />
         <td data-label="Delivery">{deliveryText(link.leadDays)}</td>
-        <PreferredCell link={link} label={supplier.name} canEdit={canEdit} onToggle={() => tryChange((b) => togglePreferred(b, supplier.id, item.id), link.preferred ? `${supplier.name} is no longer preferred.` : `${supplier.name} is now the preferred supplier.`)} />
+        <PreferredCell link={link} label={supplier.name} canEdit={canEdit} onToggle={() => void tryChange({ type: "preferred", supplierId: supplier.id, itemId: item.id, preferred: !link.preferred }, link.preferred ? `${supplier.name} is no longer preferred.` : `${supplier.name} is now the preferred supplier.`)} />
         {canEdit && <td><div className={styles.rowActions}><button type="button" aria-label={`Edit ${supplier.name}`} onClick={() => setForm(link)}>Edit</button><button type="button" className={styles.danger} aria-label={`Remove ${supplier.name}`} onClick={() => setRemoving({ link, supplier })}>Remove</button></div></td>}
       </tr>)}
     </tbody></table></div> : <div className={styles.empty}><p>No supplier added yet.</p>{canEdit && <button type="button" className={styles.primary} onClick={() => setForm("add")}>+ Add supplier</button>}</div>}
-    {form && <TermsForm item={item} link={form === "add" ? undefined : form} book={book} onClose={() => setForm(null)} onSave={(update, name) => { change(update, form === "add" ? `${name} added.` : `${name} updated.`); setForm(null); }} />}
-    {removing && <ConfirmModal title="Remove supplier from item?" text={`${removing.supplier.name} will no longer be listed for ${item.name}. The supplier and the item both stay, and stock does not change.`} action="Remove" onClose={() => setRemoving(null)} onConfirm={() => { tryChange((b) => removeLink(b, removing.supplier.id, item.id), `${removing.supplier.name} removed from this item.`); setRemoving(null); }} />}
+    {form && <TermsForm item={item} link={form === "add" ? undefined : form} book={book} onClose={() => setForm(null)} onSave={async (operation, name) => { await change(operation, form === "add" ? `${name} added.` : `${name} updated.`); setForm(null); }} />}
+    {removing && <ConfirmModal title="Remove supplier from item?" text={`${removing.supplier.name} will no longer be listed for ${item.name}. The supplier and the item both stay, and stock does not change.`} action="Remove" onClose={() => setRemoving(null)} onConfirm={() => { void tryChange({ type: "remove-link", supplierId: removing.supplier.id, itemId: item.id }, `${removing.supplier.name} removed from this item.`); setRemoving(null); }} />}
   </section>;
 }
 
@@ -183,7 +175,8 @@ export function SupplierDirectory({ canEdit }: { canEdit: boolean }) {
   const id = useSearchParams().get("supplier");
   const supplier = store.book.suppliers.find((s) => s.id === id);
   return <section className={`${base.page} ${styles.root}`} aria-busy={!store.ready}>
-    {!store.ready ? <p role="status">Loading suppliers…</p>
+    {store.unavailable ? <div role="alert" className={styles.empty}><p>Suppliers could not be loaded.</p><button type="button" onClick={() => void store.retry()}>Try again</button></div>
+      : !store.ready ? <p role="status">Loading suppliers…</p>
       : id && !supplier ? <><Link className={styles.back} href="/inventory?tab=suppliers">← All suppliers</Link><p role="alert">This supplier is no longer on the list.</p></>
       : supplier ? <SupplierDetail supplier={supplier} canEdit={canEdit} store={store} />
       : <SupplierList canEdit={canEdit} store={store} />}
@@ -251,7 +244,7 @@ function SupplierList({ canEdit, store }: { canEdit: boolean; store: Store }) {
         })}
       </tbody></table></div> : <p className={styles.empty}>{total(view) ? "No matching items. Try another search or category." : view === "none" ? "Every item has a supplier." : "No items here yet."}</p>}
     </>}
-    {adding && <SupplierForm onClose={() => setAdding(false)} onSave={(supplier) => { change((b) => saveSupplier(b, supplier), `${supplier.name.trim()} added.`); setAdding(false); router.push(supplierUrl(supplier.id)); }} />}
+    {adding && <SupplierForm onClose={() => setAdding(false)} onSave={async (supplier) => { await change({ type: "supplier", supplier }, `${supplier.name.trim()} added.`); setAdding(false); router.push(supplierUrl(supplier.id)); }} />}
   </>;
 }
 
@@ -283,15 +276,15 @@ function SupplierDetail({ supplier, canEdit, store }: { supplier: Supplier; canE
           <td><Link className={styles.link} href={itemUrl(item.id)}>{item.name}</Link><small>{item.category} · per {item.unit}</small></td>
           <PriceCell link={link} lowest={lowestPrice(book, item.id)} />
           <td data-label="Delivery">{deliveryText(link.leadDays)}</td>
-          <PreferredCell link={link} label={item.name} canEdit={canEdit} onToggle={() => tryChange((b) => togglePreferred(b, supplier.id, item.id), link.preferred ? `No longer preferred for ${item.name}.` : `Now preferred for ${item.name}.`)} />
+          <PreferredCell link={link} label={item.name} canEdit={canEdit} onToggle={() => void tryChange({ type: "preferred", supplierId: supplier.id, itemId: item.id, preferred: !link.preferred }, link.preferred ? `No longer preferred for ${item.name}.` : `Now preferred for ${item.name}.`)} />
           {canEdit && <td><div className={styles.rowActions}><button type="button" aria-label={`Edit ${item.name}`} onClick={() => setEditing({ link, item })}>Edit</button><button type="button" className={styles.danger} aria-label={`Remove ${item.name}`} onClick={() => setRemoving({ link, item })}>Remove</button></div></td>}
         </tr>)}
       </tbody></table></div> : <div className={styles.empty}><p>{all.length ? "No matching items. Try another search." : "No items linked yet."}</p>{canEdit && !all.length && <button type="button" className={styles.primary} onClick={() => setDialog("items")}>+ Add items</button>}</div>}
     </section>
-    {dialog === "edit" && <SupplierForm supplier={supplier} onClose={() => setDialog(null)} onSave={(next) => { change((b) => saveSupplier(b, next), "Supplier details updated."); setDialog(null); }} />}
-    {dialog === "items" && <ItemPicker supplier={supplier} linked={new Set(all.map(({ item }) => item.id))} onClose={() => setDialog(null)} onSave={(ids) => { change((b) => linkItems(b, supplier.id, ids), `${ids.length} ${ids.length === 1 ? "item" : "items"} added. Use Edit to set prices.`); setDialog(null); }} />}
-    {dialog === "delete" && <ConfirmModal title="Delete this supplier?" text={`${supplier.name} and its prices for ${all.length} ${all.length === 1 ? "item" : "items"} will be deleted. The items and their stock stay.`} action="Delete supplier" onClose={() => setDialog(null)} onConfirm={() => { setDialog(null); router.push("/inventory?tab=suppliers"); tryChange((b) => removeSupplier(b, supplier.id), `${supplier.name} deleted.`); }} />}
-    {editing && <TermsForm item={editing.item} link={editing.link} book={book} onClose={() => setEditing(null)} onSave={(update) => { change(update, `${editing.item.name} updated.`); setEditing(null); }} />}
-    {removing && <ConfirmModal title="Remove item from supplier?" text={`${removing.item.name} will no longer be listed under ${supplier.name}. The item and its stock stay.`} action="Remove" onClose={() => setRemoving(null)} onConfirm={() => { tryChange((b) => removeLink(b, supplier.id, removing.item.id), `${removing.item.name} removed from this supplier.`); setRemoving(null); }} />}
+    {dialog === "edit" && <SupplierForm supplier={supplier} onClose={() => setDialog(null)} onSave={async (next) => { await change({ type: "supplier", supplier: next }, "Supplier details updated."); setDialog(null); }} />}
+    {dialog === "items" && <ItemPicker supplier={supplier} linked={new Set(all.map(({ item }) => item.id))} onClose={() => setDialog(null)} onSave={async (ids) => { await change({ type: "items", supplierId: supplier.id, itemIds: ids }, `${ids.length} ${ids.length === 1 ? "item" : "items"} added. Use Edit to set prices.`); setDialog(null); }} />}
+    {dialog === "delete" && <ConfirmModal title="Delete this supplier?" text={`${supplier.name} and its prices for ${all.length} ${all.length === 1 ? "item" : "items"} will be deleted. The items and their stock stay.`} action="Delete supplier" onClose={() => setDialog(null)} onConfirm={() => { setDialog(null); void tryChange({ type: "remove-supplier", supplierId: supplier.id }, `${supplier.name} deleted.`).then((done) => { if (done) router.push("/inventory?tab=suppliers"); }); }} />}
+    {editing && <TermsForm item={editing.item} link={editing.link} book={book} onClose={() => setEditing(null)} onSave={async (operation) => { await change(operation, `${editing.item.name} updated.`); setEditing(null); }} />}
+    {removing && <ConfirmModal title="Remove item from supplier?" text={`${removing.item.name} will no longer be listed under ${supplier.name}. The item and its stock stay.`} action="Remove" onClose={() => setRemoving(null)} onConfirm={() => { void tryChange({ type: "remove-link", supplierId: supplier.id, itemId: removing.item.id }, `${removing.item.name} removed from this supplier.`); setRemoving(null); }} />}
   </>;
 }

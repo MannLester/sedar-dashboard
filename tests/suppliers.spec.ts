@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { stockItems } from "../src/lib/inventory-review";
-import { initialSuppliers, itemsForSupplier, linkItems, lowestPrice, removeLink, removeSupplier, saveLink, saveSupplier, suppliersForItem, togglePreferred, type SupplierBook } from "../src/lib/suppliers";
+import { initialSuppliers, itemsForSupplier, linkItems, lowestPrice, removeLink, removeSupplier, saveLink, saveSupplier, suppliersForItem, setPreferred, type SupplierBook } from "../src/lib/suppliers";
 
 const supplier = (id: string, name: string) => ({ id, name, contact: "", phone: "", email: "", address: "", notes: "" });
 const [first, second] = stockItems;
@@ -22,9 +22,9 @@ test("an item keeps at most one preferred supplier without affecting other items
   const preferred = (state: SupplierBook, item: string) => state.links.filter((l) => l.itemId === item && l.preferred).map((l) => l.supplierId);
   expect(preferred(next, first.id)).toEqual(["b"]);
   expect(preferred(next, second.id)).toEqual(["a"]);
-  next = togglePreferred(next, "a", first.id);
+  next = setPreferred(next, "a", first.id, true);
   expect(preferred(next, first.id)).toEqual(["a"]);
-  expect(preferred(togglePreferred(next, "a", first.id), first.id)).toEqual([]);
+  expect(preferred(setPreferred(next, "a", first.id, false), first.id)).toEqual([]);
 });
 
 test("adding items in bulk keeps the prices already recorded", () => {

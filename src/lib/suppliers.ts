@@ -36,15 +36,6 @@ export const initialSuppliers: SupplierBook = {
   ],
 };
 
-export function parseSupplierBook(raw: string): SupplierBook {
-  const data = JSON.parse(raw) as SupplierBook;
-  if (!Array.isArray(data?.suppliers) || !Array.isArray(data?.links) ||
-      !data.suppliers.every((s) => typeof s?.id === "string" && typeof s.name === "string") ||
-      !data.links.every((l) => typeof l?.supplierId === "string" && typeof l.itemId === "string"))
-    throw Error("Saved suppliers could not be read.");
-  return data;
-}
-
 export function saveSupplier(book: SupplierBook, supplier: Supplier): SupplierBook {
   const clean = Object.fromEntries(Object.entries(supplier).map(([key, value]) => [key, typeof value === "string" ? value.trim() : value])) as Supplier;
   if (!clean.name) throw Error("Enter the supplier name.");
@@ -75,8 +66,8 @@ export function linkItems(book: SupplierBook, supplierId: string, itemIds: strin
 }
 
 /** Changes only the preference, so the price keeps its own "updated" date. */
-export function togglePreferred(book: SupplierBook, supplierId: string, itemId: string): SupplierBook {
-  return { ...book, links: book.links.map((l) => l.itemId !== itemId ? l : { ...l, preferred: l.supplierId === supplierId ? !l.preferred : false }) };
+export function setPreferred(book: SupplierBook, supplierId: string, itemId: string, preferred: boolean): SupplierBook {
+  return { ...book, links: book.links.map((l) => l.itemId !== itemId ? l : { ...l, preferred: l.supplierId === supplierId ? preferred : preferred ? false : l.preferred }) };
 }
 
 export function removeLink(book: SupplierBook, supplierId: string, itemId: string): SupplierBook {
@@ -99,4 +90,39 @@ export function itemsForSupplier(book: SupplierBook, supplierId: string) {
 export function lowestPrice(book: SupplierBook, itemId: string): number | undefined {
   const prices = book.links.filter((l) => l.itemId === itemId && l.price !== undefined).map((l) => l.price!);
   return prices.length > 1 && new Set(prices).size > 1 ? Math.min(...prices) : undefined;
+}
+
+export type SupplierOperation =
+  | { type: "supplier"; supplier: Supplier }
+  | { type: "remove-supplier"; supplierId: string }
+  | { type: "link"; supplierId: string; itemId: string; terms: SupplierTerms; newSupplier?: Supplier }
+  | { type: "items"; supplierId: string; itemIds: string[] }
+  | { type: "preferred"; supplierId: string; itemId: string; preferred: boolean }
+  | { type: "remove-link"; supplierId: string; itemId: string };
+
+/** Keeps only known fields at sensible lengths. "Sample" can never be added to a supplier from a screen. */
+function checkedSupplier(book: SupplierBook, input: Supplier): Supplier {
+  const field = (key: keyof Supplier, max: number) => {
+    const value = input?.[key] ?? "";
+    if (typeof value !== "string" || value.length > max) throw Error("Some supplier details are too long. Shorten them and try again.");
+    return value;
+  };
+  const id = field("id", 64);
+  if (!/^[\w-]+$/.test(id)) throw Error("This supplier could not be saved.");
+  return { id, name: field("name", 120), contact: field("contact", 120), phone: field("phone", 40), email: field("email", 160), address: field("address", 250), notes: field("notes", 250), ...(book.suppliers.find((s) => s.id === id)?.sample && { sample: true }) };
+}
+
+export function applySupplierOperation(book: SupplierBook, operation: SupplierOperation): SupplierBook {
+  if (operation.type === "supplier") return saveSupplier(book, checkedSupplier(book, operation.supplier));
+  if (operation.type === "link") {
+    const { price, leadDays, preferred } = operation.terms;
+    const start = operation.newSupplier ? saveSupplier(book, checkedSupplier(book, operation.newSupplier)) : book;
+    return saveLink(start, operation.newSupplier?.id || operation.supplierId, operation.itemId, { price, leadDays, preferred: preferred === true });
+  }
+  if (!book.suppliers.some((s) => s.id === operation.supplierId)) throw Error("This supplier is no longer on the list.");
+  if (operation.type === "remove-supplier") return removeSupplier(book, operation.supplierId);
+  if (operation.type === "items") return linkItems(book, operation.supplierId, operation.itemIds);
+  if (operation.type === "preferred") return setPreferred(book, operation.supplierId, operation.itemId, operation.preferred === true);
+  if (operation.type === "remove-link") return removeLink(book, operation.supplierId, operation.itemId);
+  throw Error("Unknown supplier change.");
 }

@@ -2,9 +2,9 @@
 import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { loadMaterialInbox, type Requisition } from "@/app/requisition-actions";
-import { inventoryChangeEvent, inventoryStorageKey, requestsChangeEvent, stockAlerts, type StockAlert } from "@/lib/inventory-alerts";
-import { initialInventory } from "@/lib/inventory-review";
+import { requestsChangeEvent, stockAlerts } from "@/lib/inventory-alerts";
 import { materialRequestStatus } from "@/lib/material-request";
+import { useStock } from "./shared-inventory";
 import { ShellIcon } from "./shell-icon";
 import { StatusBadge } from "./status-badge";
 
@@ -36,16 +36,8 @@ export function InventoryAlerts({ msg, requests, failed }: { msg: (en: string, f
   const router = useRouter();
   const popoverId = useId();
   const titleId = useId();
-  const [stock, setStock] = useState<StockAlert[]>([]);
-  useEffect(() => {
-    const read = () => {
-      try { const raw = localStorage.getItem(inventoryStorageKey); setStock(stockAlerts(raw ? JSON.parse(raw) : initialInventory, month())); } catch { setStock([]); }
-    };
-    queueMicrotask(read);
-    window.addEventListener("storage", read);
-    window.addEventListener(inventoryChangeEvent, read);
-    return () => { window.removeEventListener("storage", read); window.removeEventListener(inventoryChangeEvent, read); };
-  }, []);
+  const { data } = useStock();
+  const stock = data ? stockAlerts(data, month()) : [];
   const count = requests.length + stock.length;
   const close = () => document.getElementById(popoverId)?.hidePopover();
   const go = (url: string) => { close(); router.push(url); };

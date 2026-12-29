@@ -4,17 +4,20 @@ import { MaterialRequestInbox } from "./material-request-inbox";
 import { InventoryStockCard, InventoryStockHistory } from "./inventory-stock-card";
 import { ItemSuppliers, SupplierDirectory } from "./suppliers";
 import { LocationCards } from "./location-cards";
-import { inventoryChanged, inventoryStorageKey } from "@/lib/inventory-alerts";
+import { useStock } from "./shared-inventory";
+import type { StockOperation } from "@/lib/stock-operations";
+import { loadRequisitions, type Requisition } from "@/app/requisition-actions";
+import { materialRequestStatus } from "@/lib/material-request";
+import { mayAccess, vesselPath } from "@/lib/permissions";
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Boxes, PackageCheck, AlertTriangle, MapPin } from 'lucide-react';
 import { useAccess } from './access-provider';
 import { inventoryCapabilities, type InventoryCapabilities } from '@/lib/inventory-access';
-import { initialInventory, locations, stockItems, stockBalance, stockSpread, stockStatusLabel, minimumFor, reachedMinimum, stockLevels, allocatedItems, postMovement, type InventoryReview } from '@/lib/inventory-review';
+import { initialInventory, locations, stockItems, stockBalance, stockSpread, stockStatusLabel, minimumFor, reachedMinimum, stockLevels, allocatedItems } from '@/lib/inventory-review';
 import { StatusBadge } from './status-badge';
 import styles from './unified-inventory.module.css';
 import list from './inventory-list.module.css';
-const storageKey = inventoryStorageKey;
 const listKey = (scope: string) => `sedar-inventory-list:${scope}`;
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
 export function UnifiedInventory({ boat }: { boat?: number }) {
@@ -40,8 +43,12 @@ function InventoryWorkspace({ capabilities }: { capabilities: InventoryCapabilit
   const detail = pathname.startsWith("/inventory/items/") || params.has("item");
   const fixed = capabilities.location;
   const requestsTab = !fixed && !detail && params.get('tab') === 'requests';
-  const [state, setState] = useState<InventoryReview>(initialInventory);
-  const [ready, setReady] = useState(false);
+  const shared = useStock();
+  const ready = !!shared.data;
+  const state = shared.data || initialInventory;
+  const boatNumber = fixed ? Number(fixed.replace('Sedar ', '')) : 0;
+  const seesRequests = !!fixed && mayAccess(access, vesselPath(access, boatNumber, 'requisitions'));
+  const [requests, setRequests] = useState<Requisition[] | null>(null);
   const [location, setLocation] = useState(fixed || (params.get('boat') && locations.includes('Sedar ' + params.get('boat')) ? 'Sedar ' + params.get('boat') : 'All locations'));
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All categories');
@@ -54,7 +61,6 @@ function InventoryWorkspace({ capabilities }: { capabilities: InventoryCapabilit
   const [month, setMonth] = useState(/^\d{4}-(0[1-9]|1[0-2])$/.test(params.get('month') || '') ? params.get('month')! : today().slice(0, 7));
   const [notice, setNotice] = useState('');
   useEffect(() => {
-    const restore = () => { try { const raw = localStorage.getItem(storageKey); if (raw) { const parsed = JSON.parse(raw); if (!Array.isArray(parsed.movements) || !Array.isArray(parsed.requests)) throw Error(); setState(parsed); } } catch { setNotice('Saved inventory could not be read. Opening balances are shown.'); } setReady(true); };
     // Returning from an item puts the list back the way it was left.
     const restoreList = () => {
       if (detail || requestsTab || params.get('boat')) return;
@@ -67,10 +73,16 @@ function InventoryWorkspace({ capabilities }: { capabilities: InventoryCapabilit
         setPagination(saved.pagination); setLocationPages(saved.locationPages);
       } catch { /* A list that cannot be restored simply opens unfiltered. */ }
     };
-    queueMicrotask(() => { restoreList(); restore(); }); window.addEventListener('storage', restore); return () => window.removeEventListener('storage', restore);
+    queueMicrotask(restoreList);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- restored once, when this screen opens
   }, []);
-  function save(next: InventoryReview) { try { const stored = localStorage.getItem(storageKey); if (stored && JSON.stringify(JSON.parse(stored)) !== JSON.stringify(state)) { setState(JSON.parse(stored)); setNotice('Stock changed in another tab. Review the latest values before saving again.'); return false; } localStorage.setItem(storageKey, JSON.stringify(next)); setState(next); inventoryChanged(); setNotice('Inventory updated.'); return true; } catch { setNotice('Unable to save in this browser. Your balances have not changed.'); return false; } }
+  useEffect(() => {
+    if (!seesRequests || detail) return;
+    let active = true;
+    loadRequisitions(boatNumber).then(rows => { if (active) setRequests(rows.filter(row => row.kind === 'SR' && row.status !== 'Draft')); }).catch(() => { if (active) setRequests(null); });
+    return () => { active = false; };
+  }, [seesRequests, boatNumber, detail]);
+  async function save(operation: StockOperation) { await shared.run(operation); setNotice('Inventory updated.'); }
   const shoreEdit = capabilities.manage;
   const usageEdit = capabilities.use;
   const ownItems = fixed ? stockItems.filter(i => allocatedItems(state, fixed).includes(i.id)) : stockItems;
@@ -103,15 +115,15 @@ function InventoryWorkspace({ capabilities }: { capabilities: InventoryCapabilit
   }
   const metrics = [
     { Icon: Boxes, title: 'Items', value: ownItems.length, active: view === 'items' && status === 'All stock', action: () => showItems() },
-    { Icon: MapPin, title: fixed ? 'Onboard requests' : 'Stock locations', value: fixed ? state.requests.filter(r => r.location === fixed && r.status !== 'Completed').length : locations.length, active: !fixed && view === 'locations', action: () => fixed ? document.getElementById('material-requests')?.scrollIntoView({ behavior: 'smooth' }) : showLocations() },
+    { Icon: MapPin, title: fixed ? 'Onboard requests' : 'Stock locations', value: fixed ? (requests || []).filter(r => materialRequestStatus(r) !== 'Completed').length : locations.length, active: !fixed && view === 'locations', action: () => fixed ? document.getElementById('material-requests')?.scrollIntoView({ behavior: 'smooth' }) : showLocations() },
     { Icon: AlertTriangle, title: fixed ? 'Low-stock items' : 'Low-stock locations', value: fixed ? lowItems(fixed).length : lowLocations.length, active: fixed ? view === 'items' && status === 'Low stock' : view === 'low-locations', action: () => fixed ? showItems('Low stock') : showLocations(true) },
     { Icon: PackageCheck, title: 'Out of stock', value: ownItems.filter(i => hasStatus(i.id, 'Out of stock')).length, active: view === 'items' && status === 'Out of stock', action: () => { setView('items'); setStatus('Out of stock'); setQuery(''); setCategory('All categories'); } },
   ];
-  const requests = state.requests.filter(r => !fixed || r.location === fixed);
   return <section className={styles.page} aria-busy={!ready}>
     <div className={styles.heading}><div><p className={styles.eyebrow}>{fixed ? 'VESSEL OPERATIONS / ONBOARD SUPPLIES' : 'INVENTORY MANAGER / STOCK CONTROL'}</p><h1>{detail ? item?.name || 'Item unavailable' : fixed ? `${fixed} Onboard Inventory` : requestsTab ? 'Material Requests' : 'Inventory Management'}</h1><p>{fixed ? 'Supplies physically onboard this vessel.' : requestsTab ? 'Review and receive material requests from the tugboats.' : detail ? 'Supply room and onboard stock, clearly identified by location.' : 'Where every item is, and whether there is enough.'}</p></div>{!fixed && !detail && !requestsTab && access.developer && <div className={styles.actions}><Link href="/inventory?tab=suppliers">Suppliers</Link></div>}</div>
     {notice && <p role="status" className={styles.notice}>{notice}</p>}
-    {!ready ? <p role="status">Loading inventory…</p> : <>
+    {!ready ? shared.failed || shared.none ? <div role="alert" className={styles.empty}><p>Inventory could not be loaded.</p><button type="button" onClick={() => void shared.retry()}>Try again</button></div> : <p role="status">Loading inventory…</p> : <>
+    {shared.failed && <p role="alert" className={styles.notice}>Connection lost. These numbers may be out of date. Reconnecting…</p>}
     {detail && !item && <Link className={styles.backLink} href={fixed ? pathname.split("?")[0] + "?" : "/inventory"}>Back to inventory</Link>}
     {!detail && !requestsTab && <>
     <div className={styles.metrics}>{metrics.map(({Icon,title,value,active,action}) => <button type="button" key={title} aria-pressed={active} onClick={action}><Icon aria-hidden="true" /><span>{title}</span><strong>{value}</strong><small>{title === 'Stock locations' ? 'Browse locations' : title === 'Onboard requests' ? 'View requests' : 'View items'}</small></button>)}</div>
@@ -154,9 +166,11 @@ function InventoryWorkspace({ capabilities }: { capabilities: InventoryCapabilit
     </section>}
     </>}
     {detail && !item && <p role="alert">This item is not available in your inventory.</p>}
-    {item && <><section className={`${styles.card} ${styles.stockCard}`}><div className={styles.heading}><div><p className={styles.eyebrow}>ITEM STOCK CARD</p><h2>{item.name}</h2></div><div className={styles.actions}>{!fixed && ledgerLocation !== 'Supply room' && <button type="button" onClick={() => setLedgerLocation('Supply room')}>Show supply room card</button>}<input aria-label="Stock card month" type="month" value={month} onChange={e => setMonth(e.target.value)} /><button onClick={() => window.print()}>Print</button><Link href={fixed ? pathname : "/inventory"}>Back to list</Link></div></div><LocationCards state={state} item={item} locations={scopeLocations} actor={access.email} canEdit={shoreEdit} onSave={save} onOpenCard={fixed ? undefined : setLedgerLocation} /><InventoryStockCard key={`${item.id}:${ledgerLocation}:${month}`} state={state} item={item} location={fixed || ledgerLocation} month={month} actor={access.email} manager={shoreEdit} canUse={usageEdit} onSave={save} /></section>{!fixed && <ItemSuppliers item={item} canEdit={shoreEdit} />}<InventoryStockHistory key={`${item.id}:${fixed || ledgerLocation}`} state={state} item={item} location={fixed || ledgerLocation} /></>}
+    {item && <><section className={`${styles.card} ${styles.stockCard}`}><div className={styles.heading}><div><p className={styles.eyebrow}>ITEM STOCK CARD</p><h2>{item.name}</h2></div><div className={styles.actions}>{!fixed && ledgerLocation !== 'Supply room' && <button type="button" onClick={() => setLedgerLocation('Supply room')}>Show supply room card</button>}<input aria-label="Stock card month" type="month" value={month} onChange={e => setMonth(e.target.value)} /><button onClick={() => window.print()}>Print</button><Link href={fixed ? pathname : "/inventory"}>Back to list</Link></div></div><LocationCards state={state} item={item} locations={scopeLocations} canEdit={shoreEdit} onSave={save} onOpenCard={fixed ? undefined : setLedgerLocation} /><InventoryStockCard key={`${item.id}:${ledgerLocation}:${month}`} state={state} item={item} location={fixed || ledgerLocation} month={month} actor={access.email} manager={shoreEdit} canUse={usageEdit} onSave={save} /></section>{!fixed && <ItemSuppliers item={item} canEdit={shoreEdit} />}<InventoryStockHistory key={`${item.id}:${fixed || ledgerLocation}`} state={state} item={item} location={fixed || ledgerLocation} /></>}
     {requestsTab && <MaterialRequestInbox canReceive={shoreEdit} />}
-    {!detail && fixed && <section id="material-requests" className={styles.card}><h2>Material requests</h2><p>Requests change stock only when fulfilled.</p>{requests.length === 0 && <p className={styles.empty}>No material requests yet.</p>}{requests.map(r => <div className={styles.request} key={r.id}><div><strong>{stockItems.find(i => i.id === r.item)?.name}</strong><small>{r.location} · {r.quantity} requested · {r.status}</small></div>{shoreEdit && r.status !== 'Completed' && <div className={styles.actions}><button onClick={() => { try { if (r.status === 'Pending') save({ ...state, requests: state.requests.map(x => x.id === r.id ? { ...x, status: 'Approved' } : x) }); else { const next = postMovement(state, { item: r.item, type: 'Transfer', from: 'Supply room', to: r.location, quantity: r.quantity, date: today(), actor: access.email, remarks: 'Material request fulfilled', reference: r.id }); save({ ...next, requests: next.requests.map(x => x.id === r.id ? { ...x, status: 'Completed' } : x) }); } } catch(cause) { setNotice(cause instanceof Error ? cause.message : 'Unable to fulfill request.'); } }}>{r.status === 'Pending' ? 'Approve' : 'Fulfill from supply room'}</button>{r.status === 'Approved' && <button onClick={() => { try { const next = postMovement(state, { item: r.item, type: 'Receive', to: r.location, quantity: r.quantity, date: today(), actor: access.email, remarks: 'Direct purchase received onboard', reference: r.id }); save({ ...next, requests: next.requests.map(x => x.id === r.id ? { ...x, status: 'Completed' } : x) }); } catch(cause) { setNotice(String(cause)); } }}>Receive direct purchase</button>}</div>}</div>)}</section>}
+    {!detail && seesRequests && <section id="material-requests" className={styles.card}><div className={styles.heading}><div><h2>Material requests</h2><p>What this boat has asked the office for.</p></div><div className={styles.actions}><Link href={`${vesselPath(access, boatNumber, 'requisitions')}?type=SR`}>View all requests</Link></div></div>
+      {!requests?.length ? <p className={styles.empty}>{requests ? 'No material requests yet.' : 'Requests are not available right now.'}</p> : requests.slice(0, 5).map(r => <div className={styles.request} key={r.id}><div><strong>{r.data.materialForm?.purpose || r.data.title}</strong><small>SR-{r.id} · {r.data.items?.length || 0} {r.data.items?.length === 1 ? 'item' : 'items'} · {new Date(r.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Manila' })}</small></div><StatusBadge status={materialRequestStatus(r)} /></div>)}
+    </section>}
     </>}
   </section>;
 }

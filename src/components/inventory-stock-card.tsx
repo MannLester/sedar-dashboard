@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from 'react';
-import { locations, stockHistory, describeStockEvent, movementAmounts, movementDetails, postMovement, editStockMovement, stockCardMovement, type InventoryReview, type StockItem, type StockRowSnapshot } from '@/lib/inventory-review';
+import { locations, stockHistory, describeStockEvent, movementAmounts, movementDetails, stockCardMovement, type InventoryReview, type StockItem, type StockRowSnapshot } from '@/lib/inventory-review';
+import { applyStockOperation, type StockOperation } from '@/lib/stock-operations';
 import styles from './unified-inventory.module.css';
 
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
 const locationName = (value: string) => value;
 const remarkOptions = ['On stock', 'Out of stock', 'For vessel use', 'For office use', 'Returned stock', 'Damaged stock', 'Other'];
-export function InventoryStockCard({ state, item, location, month, actor, manager, canUse, onSave }: { state: InventoryReview; item: StockItem; location: string; month: string; actor: string; manager: boolean; canUse: boolean; onSave: (state: InventoryReview) => boolean }) {
+export function InventoryStockCard({ state, item, location, month, actor, manager, canUse, onSave }: { state: InventoryReview; item: StockItem; location: string; month: string; actor: string; manager: boolean; canUse: boolean; onSave: (operation: StockOperation) => Promise<void> }) {
   const [entryDate, setEntryDate] = useState(today());
   const [details, setDetails] = useState(location);
   const [incoming, setIncoming] = useState('');
@@ -17,6 +18,7 @@ export function InventoryStockCard({ state, item, location, month, actor, manage
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
   const [confirmation, setConfirmation] = useState<string | null>(null);
   const [activeCell, setActiveCell] = useState<string | null>(null);
   const ledgerRef = useRef<HTMLDivElement>(null);
@@ -32,26 +34,35 @@ export function InventoryStockCard({ state, item, location, month, actor, manage
   const editable = manager || canUse;
   const original = state.movements.find(row => row.id === editing);
   const closing = opening + monthRows.reduce((total, row) => total + delta(row), 0);
-  function nextState(correctionReason: string) {
+  function operation(correctionReason: string): StockOperation {
     if (!editable || editing && !manager) throw Error('You have read-only access.');
     if (entryDate.slice(0,7) !== month) throw Error('The entry date must be in the selected stock-card month.');
     const note = remarks === 'Other' ? customRemarks.trim() : remarks || defaultRemark;
     if (!note) throw Error('Enter remarks for Other.');
-    const movement = stockCardMovement({ item: item.id, location, details, incoming: Number(incoming || 0), outgoing: Number(outgoing || 0), date: entryDate, actor, remarks: note, reference: reference.trim() }, manager);
-    return editing ? editStockMovement(state, editing, movement, correctionReason) : postMovement(state, movement);
+    const entry = { item: item.id, location, details, incoming: Number(incoming || 0), outgoing: Number(outgoing || 0), date: entryDate, remarks: note, reference: reference.trim() };
+    const next: StockOperation = editing ? { type: 'edit', id: editing, version: original?.edits?.length || 0, reason: correctionReason, ...entry } : { type: 'entry', ...entry };
+    // Catch mistakes before the confirmation. A boat only holds its own stock, so the server checks the rest.
+    if (manager) applyStockOperation(state, next, actor, { kind: 'manager', manage: true, use: true, request: true });
+    else stockCardMovement({ ...entry, actor }, false);
+    return next;
   }
+  // Only this item's rows matter here; other people may be recording other items.
+  function itemRows() { return JSON.stringify(state.movements.filter(m => m.item === item.id)); }
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError('');
-    try { nextState(editing ? 'Pending confirmation' : ''); setConfirmation(JSON.stringify(state)); }
+    try { operation(editing ? 'Pending confirmation' : ''); setConfirmation(itemRows()); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to save entry.'); }
   }
-  function confirmSave() {
+  async function confirmSave() {
+    if (busy) return;
+    setBusy(true);
     try {
-      if (confirmation !== JSON.stringify(state)) throw Error('Stock changed while you were reviewing. Cancel and review the updated balances before saving.');
+      if (confirmation !== itemRows()) throw Error('Stock changed while you were reviewing. Cancel and review the updated balances before saving.');
       if (editing && !reason.trim()) throw Error('Enter a reason for this change.');
-      if (!onSave(nextState(reason))) throw Error('Unable to save. Your changes are still available to retry.');
+      await onSave(operation(reason));
       setConfirmation(null); setIncoming(''); setOutgoing(''); setRemarks(''); setCustomRemarks(''); setReference(''); setEditing(null); setReason(''); setError('');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to save entry.'); }
+    finally { setBusy(false); }
   }
   useEffect(() => {
     if (confirmation === null) return;
@@ -111,7 +122,7 @@ export function InventoryStockCard({ state, item, location, month, actor, manage
       {invalidPreview && <p role="alert" className={styles.error}>OUT exceeds the stock available on this date. Reduce the quantity or check the date.</p>}
       {error && <p role="alert" className={styles.error}>{error}</p>}
     </form>
-    {confirmation !== null && <div className={styles.backdrop}><div className={styles.modal} ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="confirm-stock-entry"><h2 id="confirm-stock-entry">{editing ? 'Confirm changes' : 'Confirm stock entry'}</h2><p>{item.name} to {locationName(location)}</p>{original && <div className={styles.previousEntry}><strong>Previous entry</strong><p>{original.date} | {locationName(movementDetails(original, location))} | IN {movementAmounts(original, location).incoming} / OUT {movementAmounts(original, location).outgoing} {item.unit}</p><p>{original.remarks} {original.reference}</p></div>}<dl className={styles.confirmationSummary}><div><dt>Date</dt><dd>{entryDate}</dd></div><div><dt>Details</dt><dd>{locationName(details)}</dd></div><div><dt>IN / OUT</dt><dd>{incoming || '-'} / {outgoing || '-'} {item.unit}</dd></div><div><dt>Calculated balance</dt><dd>{preview} {item.unit}</dd></div><div><dt>Remarks</dt><dd>{remarks === 'Other' ? customRemarks : remarks || defaultRemark}</dd></div></dl>{editing && <label>Reason for change<input aria-label="Reason for change" value={reason} onChange={e => setReason(e.target.value)} required /></label>}<p>Saved under {actor}.</p>{error && <p role="alert" className={styles.error}>{error}</p>}<div className={styles.actions}><button type="button" onClick={() => { setConfirmation(null); setError(''); }}>Back to entry</button><button type="button" disabled={!!editing && !reason.trim()} onClick={confirmSave}>Confirm and save</button></div></div></div>}
+    {confirmation !== null && <div className={styles.backdrop}><div className={styles.modal} ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="confirm-stock-entry"><h2 id="confirm-stock-entry">{editing ? 'Confirm changes' : 'Confirm stock entry'}</h2><p>{item.name} to {locationName(location)}</p>{original && <div className={styles.previousEntry}><strong>Previous entry</strong><p>{original.date} | {locationName(movementDetails(original, location))} | IN {movementAmounts(original, location).incoming} / OUT {movementAmounts(original, location).outgoing} {item.unit}</p><p>{original.remarks} {original.reference}</p></div>}<dl className={styles.confirmationSummary}><div><dt>Date</dt><dd>{entryDate}</dd></div><div><dt>Details</dt><dd>{locationName(details)}</dd></div><div><dt>IN / OUT</dt><dd>{incoming || '-'} / {outgoing || '-'} {item.unit}</dd></div><div><dt>Calculated balance</dt><dd>{preview} {item.unit}</dd></div><div><dt>Remarks</dt><dd>{remarks === 'Other' ? customRemarks : remarks || defaultRemark}</dd></div></dl>{editing && <label>Reason for change<input aria-label="Reason for change" value={reason} onChange={e => setReason(e.target.value)} required /></label>}<p>Saved under {actor}.</p>{error && <p role="alert" className={styles.error}>{error}</p>}<div className={styles.actions}><button type="button" onClick={() => { setConfirmation(null); setError(''); }}>Back to entry</button><button type="button" disabled={busy || !!editing && !reason.trim()} onClick={() => void confirmSave()}>{busy ? 'Saving…' : 'Confirm and save'}</button></div></div></div>}
   </div>;
 }
 

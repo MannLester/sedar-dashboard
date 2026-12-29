@@ -9,7 +9,9 @@ export type InventoryReview = { movements: StockMovement[]; requests: StockReque
 export const locations = ['Supply room', ...Array.from({ length: 9 }, (_, i) => `Sedar ${i + 1}`)];
 export const stockItems: StockItem[] = catalogue;
 const date = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
-export const initialInventory: InventoryReview = { allocations: Object.fromEntries(locations.map((l,j) => [l, stockItems.filter((_,i) => j === 0 || i < 6).map(i => i.id)])), requests: [], movements: stockItems.flatMap((item, i) => locations.map((location, j) => ({ id: `opening-${i}-${j}`, item: item.id, type: 'Opening' as const, quantity: j > 0 && i >= 6 ? 0 : i === 0 ? (j === 0 ? 20 : j === 1 ? 5 : 0) : j === 0 ? 10 + i * 3 : (i + j) % 7, to: location, date: date(), actor: 'Stock controller', remarks: 'Opening balance', reference: '' }))) };
+/** Placeholder opening balances, dated the day they are first saved. */
+export const openingInventory = (): InventoryReview => ({ allocations: Object.fromEntries(locations.map((l,j) => [l, stockItems.filter((_,i) => j === 0 || i < 6).map(i => i.id)])), requests: [], movements: stockItems.flatMap((item, i) => locations.map((location, j) => ({ id: `opening-${i}-${j}`, item: item.id, type: 'Opening' as const, quantity: j > 0 && i >= 6 ? 0 : i === 0 ? (j === 0 ? 20 : j === 1 ? 5 : 0) : j === 0 ? 10 + i * 3 : (i + j) % 7, to: location, date: date(), actor: 'Stock controller', remarks: 'Opening balance', reference: '' }))) });
+export const initialInventory = openingInventory();
 // Quantities are kept separately so a row never loses its gross IN/OUT values.
 export function movementAmounts(movement: Omit<StockMovement, 'id'>, location: string) {
   const card = movement.card;

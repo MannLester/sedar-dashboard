@@ -128,3 +128,6 @@
 .requestModal > h2 { padding-right:90px; }
 .page .requestClose { position:absolute; top:20px; right:24px; }
 .receiptPanel button:disabled { opacity:.5; cursor:default; }
+
+.card > .heading:has(+ .request), .card > .heading:has(+ .empty) { padding-right:0; }
+.request { align-items:center; }

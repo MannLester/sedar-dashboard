@@ -76,13 +76,15 @@ export const expiryDays = (until: string) => dayNumber(until) - dayNumber(expiry
 export function daysLeft(r: Pick<RecordItem, "days">, day = manilaDay()): number | undefined {
   return r.days === undefined ? undefined : r.days - (dayNumber(day) - dayNumber(expiryBase));
 }
+/** Short as soon as stock reaches its minimum, the same rule as the inventory cards. */
+const stockShort = (r: RecordItem) => r.threshold !== undefined && r.quantity !== undefined && r.quantity <= r.threshold;
 export function status(r: RecordItem, day = manilaDay()): "red" | "amber" | "green" {
   if(r.issues?.length) return "amber";
   const left = daysLeft(r, day);
   if (left !== undefined)
     return left < 0 ? "red" : left <= 30 ? "amber" : "green";
   if (r.quantity !== undefined)
-    return r.quantity < (r.threshold || 0) ? "amber" : "green";
+    return stockShort(r) ? r.quantity <= 0 ? "red" : "amber" : "green";
   if (r.hours !== undefined)
     return (r.next || 0) - r.hours <= 50 ? "amber" : "green";
   return "green";
@@ -94,7 +96,7 @@ export function label(r: RecordItem, day = manilaDay()) {
   if (left !== undefined)
     return left < 0 ? `Expired ${-left} ${left === -1 ? "day" : "days"} ago` : left === 0 ? "Expires today" : `${left} ${left === 1 ? "day" : "days"} left`;
   if (r.quantity !== undefined)
-    return r.quantity < (r.threshold || 0) ? "Low stock" : "Enough";
+    return stockShort(r) ? r.quantity <= 0 ? "Out of stock" : "Low stock" : "Enough";
   if (r.hours !== undefined) return `${(r.next || 0) - r.hours} h left`;
   return r.section === "documents" ? "All documents valid" : "No running hours recorded";
 }
