@@ -46,3 +46,9 @@ test("low stock can be asked for once, then shows the request", () => {
   const request = { id: 12, boat: 1, kind: "SR", status: "Pending Approval", data: { title: "x", items: [{ sku: "FF5206", name: "x" }] } } as Requisition;
   expect(captainTasks(stock, 1, crew, [request], day)[0]).toMatchObject({ action: ["See request", "Tingnan ang hiling"], href: "/boats/sedar-1/requisitions?type=SR&request=12" });
 });
+test("a service that is only coming up does not offer its checklist yet", () => {
+  const [task] = captainTasks([row("1-p0", "parts", { hours: 1000, next: 1040 })], 1, crew, [], day);
+  expect([task.late, task.why[0], task.action[0], task.href]).toEqual([false, "Service due in 40 hours", "Look", "/boats/sedar-1/maintenance/pms?engine=ME-PORT"]);
+  const [due] = captainTasks([row("1-p0", "parts", { hours: 1000, next: 1000 })], 1, crew, [], day);
+  expect(due.action[0]).toBe("Do checklist");
+});

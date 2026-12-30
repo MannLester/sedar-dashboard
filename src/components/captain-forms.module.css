@@ -20,6 +20,8 @@
 .primary, .secondary { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; min-height:60px; box-sizing:border-box; padding:8px 18px; border:2px solid #94a3b8; border-radius:12px; background:#fff; color:#0e233a; font-size:19px; font-weight:800; line-height:1.25; text-align:center; text-decoration:none; cursor:pointer; }
 .primary { border-color:#f59e0b; background:#f59e0b; font-size:20px; }
 .primary:disabled, .secondary:disabled { opacity:.6; cursor:default; }
+.spaced { margin-top:14px; }
+.sub { display:block; color:#475569; font-size:16px; font-style:normal; }
 .link { align-self:flex-start; min-height:44px; padding:0; border:0; background:none; color:#0e233a; font-size:18px; font-weight:700; text-align:left; text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
 .error.error { margin:0; padding:14px 16px; border-radius:10px; background:#fee2e2; color:#b91c1c; font-size:18px; font-weight:700; }
 .saved.saved { margin:0; padding:16px 18px; border:2px solid #0f766e; border-radius:12px; background:#fff; color:#0f766e; font-size:20px; font-weight:800; }

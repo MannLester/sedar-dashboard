@@ -28,7 +28,7 @@ export function ChiefEngineerPmsSignedPage() {
         <small>{say([`Signed by ${signed.preparedBy}`, `Pinirmahan ni ${signed.preparedBy}`])}{signedAt && <><br />{new Date(signedAt).toLocaleString(say(['en-GB', 'fil-PH']), { timeZone: 'Asia/Manila', dateStyle: 'long', timeStyle: 'short' })}</>}</small>
       </div>
       {access.assignedVessel && <NextLink className={styles.primary} href={vesselPath(access, 1)}>{say(['Back to Today', 'Bumalik sa Ngayon'])}</NextLink>}
-      <Link className={access.assignedVessel ? styles.secondary : styles.primary} to="/chief-engineer/pms">{say(['See other checklists', 'Tingnan ang ibang checklist'])}</Link>
+      <Link className={access.assignedVessel ? styles.secondary : styles.primary} to={`/chief-engineer/pms?engine=${signed.engineId}`}>{say(['See other checklists', 'Tingnan ang ibang checklist'])}</Link>
     </div>
   )
 }

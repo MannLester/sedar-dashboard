@@ -1,0 +1,19 @@
+/* Doubled class names keep these ahead of the console's scoped element rules. */
+.page.page { display:flex; flex-direction:column; gap:22px; width:100%; max-width:860px; padding:4px 0 32px; box-sizing:border-box; color:#0e233a; font-size:18px; line-height:1.45; }
+.page.page h1 { margin:0; color:#0e233a; font-size:34px; font-weight:800; line-height:1.15; letter-spacing:-.4px; text-transform:none; }
+.back.back { display:inline-flex; align-items:center; align-self:flex-start; gap:8px; min-height:44px; color:#0e233a; font-size:18px; font-weight:700; text-decoration:underline; text-underline-offset:4px; }
+.lead.lead { margin:0; color:#334155; font-size:19px; }
+.engines.engines { display:flex; flex-wrap:wrap; gap:10px; }
+.engines.engines a { display:flex; align-items:center; min-height:54px; box-sizing:border-box; padding:8px 18px; border:2px solid #94a3b8; border-radius:10px; background:#fff; color:#0e233a; font-size:18px; font-weight:700; text-decoration:none; }
+.engines.engines a[aria-current] { border-color:#0e233a; background:#0e233a; color:#fff; }
+.services.services { margin:0; padding:0; overflow:hidden; border:1px solid #cbd5e1; border-radius:14px; background:#fff; list-style:none; }
+.services.services li { display:flex; align-items:center; gap:18px; padding:16px 18px; }
+.services.services li + li { border-top:1px solid #cbd5e1; }
+.services.services li > div { flex:1; min-width:0; }
+.services.services strong { display:block; font-size:20px; line-height:1.3; }
+.services.services span { color:#475569; font-size:17px; font-weight:600; }
+.services.services small { display:block; color:#475569; font-size:16px; }
+.services.services li[data-due] span { color:#b91c1c; }
+.services.services li a { flex:0 0 200px; display:flex; align-items:center; justify-content:center; min-height:56px; box-sizing:border-box; padding:8px 14px; border:2px solid #94a3b8; border-radius:10px; background:#fff; color:#0e233a; font-size:18px; font-weight:800; line-height:1.2; text-align:center; text-decoration:none; }
+.services.services li[data-due] a { border-color:#f59e0b; background:#f59e0b; }
+@media (max-width:640px) { .page.page h1 { font-size:31px; } .services.services li { flex-wrap:wrap; gap:12px; } .services.services li > div, .services.services li a { flex:1 1 100%; } }

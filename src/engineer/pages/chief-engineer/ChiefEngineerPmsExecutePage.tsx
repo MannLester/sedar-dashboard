@@ -102,7 +102,7 @@ export function ChiefEngineerPmsExecutePage() {
 
   return (
     <div className={styles.page}>
-      <Link className={styles.back} to="/chief-engineer/pms"><ArrowLeft size={22} aria-hidden="true" />{say(['Back to checklists', 'Bumalik sa mga checklist'])}</Link>
+      <Link className={styles.back} to={`/chief-engineer/pms?engine=${engineTab.id}`}><ArrowLeft size={22} aria-hidden="true" />{say(['Back to checklists', 'Bumalik sa mga checklist'])}</Link>
       <div>
         <h1>{say(engineName(engineTab.id))}</h1>
         <p className={styles.lead}>{say([`${hours.toLocaleString()}-hour service`, `Serbisyo kada ${hours.toLocaleString()} oras`])}</p>

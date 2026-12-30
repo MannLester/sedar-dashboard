@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { MemoryRouter, Navigate, Route, Routes } from "react-router-dom";
 import { EngineRoomProvider } from "@/engineer/context/EngineRoomContext";
 import { ChiefEngineerLayout } from "@/engineer/pages/chief-engineer/ChiefEngineerLayout";
+import { CaptainPmsPage } from "@/engineer/pages/chief-engineer/CaptainPmsPage";
 import { ChiefEngineerPmsPage } from "@/engineer/pages/chief-engineer/ChiefEngineerPmsPage";
 import { ChiefEngineerPmsExecutePage } from "@/engineer/pages/chief-engineer/ChiefEngineerPmsExecutePage";
 import { ChiefEngineerPmsSignedPage } from "@/engineer/pages/chief-engineer/ChiefEngineerPmsSignedPage";
@@ -57,7 +58,7 @@ export function VesselPmsConsole({
             <Route path="/chief-engineer" element={<ChiefEngineerLayout onNotify={setNotice} />}>
               <Route
                 path="pms"
-                element={<ChiefEngineerPmsPage canEdit={editable} headerActions={headerActions} />}
+                element={access.assignedVessel ? <CaptainPmsPage canEdit={editable} /> : <ChiefEngineerPmsPage canEdit={editable} headerActions={headerActions} />}
               />
               <Route
                 path="pms/execute/:engineId/:interval"

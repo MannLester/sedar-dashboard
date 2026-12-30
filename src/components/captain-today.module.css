@@ -18,7 +18,7 @@
 .tasks li span { color:#92400e; font-size:17px; font-weight:600; }
 .tasks li a { flex:0 0 200px; display:flex; align-items:center; justify-content:center; box-sizing:border-box; min-height:56px; padding:8px 14px; border:2px solid #94a3b8; border-radius:10px; background:#fff; color:#0e233a; font-size:18px; font-weight:800; line-height:1.2; text-align:center; text-decoration:none; }
 .tasks li a:hover { border-color:#0e233a; }
-.tasks[data-fine] li span { color:#475569; }
+.tasks[data-fine] li:not([data-state="red"], [data-state="amber"]) span { color:#475569; }
 .tasks[data-late] h2 { color:#b91c1c; }
 .tasks[data-late] ul { border:2px solid #b91c1c; }
 .tasks[data-late] li span { color:#b91c1c; }
@@ -39,6 +39,9 @@
 .box li span, .box li small { color:#475569; font-size:16px; }
 .box li.plain { display:grid; gap:2px; padding:12px 0; overflow-wrap:anywhere; }
 .tasks[data-late] li a[data-quiet] { border-color:#94a3b8; background:#fff; }
+.tasks li[data-state="red"] span { color:#b91c1c; }
+.tasks li[data-state="amber"] span { color:#92400e; }
+.tasks li a[data-main] { border-color:#f59e0b; background:#f59e0b; }
 .about { display:flex; align-items:center; min-height:48px; color:#0e233a; font-size:18px; font-weight:700; text-decoration:underline; text-underline-offset:4px; }
 .clear { display:flex; align-items:center; gap:14px; margin:0; padding:22px; border:2px solid #0f766e; border-radius:14px; background:#fff; font-size:20px; font-weight:700; }
 .clear svg { flex:none; width:36px; height:36px; color:#0f766e; }

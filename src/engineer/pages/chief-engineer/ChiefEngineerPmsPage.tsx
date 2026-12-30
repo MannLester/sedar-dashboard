@@ -31,8 +31,9 @@ type PmsPageProps = {
 export function ChiefEngineerPmsPage({ headerActions, canEdit = true }: PmsPageProps = {}) {
   const { activeVessel, logs, checklists } = useChiefEngineer()
   const navigate = useNavigate()
-  const startNow = new URLSearchParams(useLocation().search).has('start')
-  const [activeEngineId, setActiveEngineId] = useState<EngineId>(()=>{const engine=typeof window!=="undefined"?new URLSearchParams(window.location.search).get("engine"):null;return MACHINERY_TABS.some(tab=>tab.id===engine)?engine as EngineId:'ME-PORT'})
+  const search = new URLSearchParams(useLocation().search)
+  const startNow = search.has('start')
+  const [activeEngineId, setActiveEngineId] = useState<EngineId>(()=>{const engine=search.get("engine")??(typeof window!=="undefined"?new URLSearchParams(window.location.search).get("engine"):null);return MACHINERY_TABS.some(tab=>tab.id===engine)?engine as EngineId:'ME-PORT'})
 
   const log = logs.find((item) => item.engineId === activeEngineId)
   const odometer = log ? pmsOdometer(log) : 0

@@ -47,8 +47,9 @@ export function captainTasks(records: RecordItem[], boat: number, access: Access
     const works = mayEdit(access, "vessel-maintenance");
     if (kind === "drills") return { ...task, action: works ? ["Record drill", "Itala ang drill"] as Words : look, href: `${page("parts")}/drills${works ? `?log=${encodeURIComponent(record.id.replace("drill-due:", ""))}` : ""}` };
     if (kind === "parts") {
-      const engine = engineForMeterRow(record.id);
-      return { ...task, name: engine ? engineName(engine) : task.name, action: works ? ["Do checklist", "Gawin ang checklist"] as Words : look, href: engine ? `${page("parts")}/pms?${new URLSearchParams({ engine, ...(works ? { start: "1" } : {}) })}` : page("parts") };
+      // A checklist opens only once its service is due; before that there is nothing to fill in.
+      const engine = engineForMeterRow(record.id), due = works && (serviceHoursLeft(record) ?? 1) <= 0;
+      return { ...task, name: engine ? engineName(engine) : task.name, action: due ? ["Do checklist", "Gawin ang checklist"] as Words : look, href: engine ? `${page("parts")}/pms?${new URLSearchParams({ engine, ...(due ? { start: "1" } : {}) })}` : page("parts") };
     }
     const id = stockRecordItem(record.id) || "", item = stockItems.find((entry) => entry.id === id), left = record.quantity || 0;
     const asked = item && openRequestFor(requests, item);

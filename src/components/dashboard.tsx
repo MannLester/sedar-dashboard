@@ -18,6 +18,7 @@ import { InventoryAlerts, useNewRequests } from "./inventory-alerts";
 import { ShellSkeleton } from "@/components/shell-skeleton";
 import { FleetDirectory } from "@/components/fleet-directory";
 import { VesselOverview } from "@/components/vessel-overview";
+import { CaptainDrills, CaptainMaintenance } from "@/components/captain-maintenance";
 import { CaptainRecords } from "@/components/captain-records";
 import { CaptainPages, CaptainToday } from "@/components/captain-today";
 import { VesselOperationalWorkspace } from "@/components/vessel-operational-workspace";
@@ -847,7 +848,7 @@ export default function Dashboard({ email }: { email: string }) {
                    </li>
                     {section && <li>{section === "requisitions" && segments[3] === "new" ? <Link href={vesselPath(access, boat, "requisitions")}>{vesselAccount ? t("Requests") : "Requisitions"}</Link> : maintenanceRoute && segments[3] ? <Link href={vesselPath(access, boat, "parts")}>{t(sectionLabel(section))}</Link> : <span aria-current="page">{vesselAccount && section === "requisitions" ? t("Requests") : t(sectionLabel(section))}</span>}</li>}
                    {section === "requisitions" && segments[3] === "new" && <li><span aria-current="page">{msg("New Request", "Bagong hiling")}</span></li>}
-                   {maintenanceRoute && segments[3] && <li><span aria-current="page">{segments[3] === "drills" ? "Safety Drills" : "PMS Console"}</span></li>}
+                   {maintenanceRoute && segments[3] && <li><span aria-current="page">{vesselAccount ? segments[3] === "drills" ? msg("Safety drills", "Mga safety drill") : msg("Checklists", "Mga checklist") : segments[3] === "drills" ? "Safety Drills" : "PMS Console"}</span></li>}
                 </> : <li><span aria-current="page">{t("Fleet")}</span></li>}
             </ol>
           </nav>}
@@ -1121,14 +1122,14 @@ export default function Dashboard({ email }: { email: string }) {
                 maintenanceView === "pms" ? (
                   <VesselMaintenanceConsole key={`${boat}-pms`} boat={boat} />
                 ) : maintenanceView === "drills" ? (
-                  <VesselSafetyDrills
+                  vesselAccount ? <CaptainDrills boat={boat} records={records} onPersist={persist} /> : <VesselSafetyDrills
                     key={`${boat}-drills`}
                     boat={boat}
                     records={visibleRecords}
                     onPersist={persist}
                   />
                 ) : (
-                  <VesselMaintenanceHub key={`${boat}-hub`} boat={boat} records={visibleRecords} />
+                  vesselAccount ? <CaptainMaintenance boat={boat} records={visibleRecords} /> : <VesselMaintenanceHub key={`${boat}-hub`} boat={boat} records={visibleRecords} />
                 )
               )}
               {page !== "inventory" && boat > 0 && boats.includes(boat) && !maintenanceRoute && (workspace || vesselRecords || !["", "documents", "crew", "parts", "consumables", "requisitions"].includes(section)) && (
