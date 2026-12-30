@@ -21,9 +21,9 @@ export async function openAttachment(id: string): Promise<Blob | undefined> {
 }
 
 /** Phone photos are often larger than the 3 MB the server accepts, so they are resized before upload. */
-export async function shrinkPhoto(file: File): Promise<Blob> {
+export async function shrinkPhoto(file: File): Promise<File> {
   if (!file.type.startsWith("image/")) throw new Error("Choose a photo.");
-  if (file.size <= 1_000_000) return file;
+  if (file.size <= 1_000_000 && ["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) return file;
   const image = await createImageBitmap(file, { imageOrientation: "from-image" });
   const scale = Math.min(1, 1800 / Math.max(image.width, image.height));
   const canvas = document.createElement("canvas");
@@ -35,3 +35,4 @@ export async function shrinkPhoto(file: File): Promise<Blob> {
   if (!photo) throw new Error("This photo cannot be read.");
   return new File([photo], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
 }
+export const attachmentUrl = (id: string) => `/api/attachments?id=${encodeURIComponent(id)}`;

@@ -17,7 +17,8 @@ export const engineName = (engineId: string): Words => engineWords[engineId] || 
 const same = (text: string): Words => [text, text];
 const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
-function reason(record: RecordItem, day: string): Words {
+/** Why a record needs attention, in one plain line. */
+export function recordReason(record: RecordItem, day = manilaDay()): Words {
   if (record.issues?.length) return [`${record.issues.length} ${record.issues.length === 1 ? "problem" : "problems"} to fix`, `${record.issues.length} problemang aayusin`];
   const left = daysLeft(record, day);
   if (left !== undefined && record.section === "drills")
@@ -36,7 +37,7 @@ export function captainTasks(records: RecordItem[], boat: number, access: Access
   const order = { documents: 0, crew: 0, drills: 1, parts: 2, consumables: 3 };
   return records.filter((record) => record.boat === boat && record.section in order && status(record, day) !== "green").map((record) => {
     const kind = record.section as CaptainTask["kind"], late = status(record, day) === "red";
-    const task = { id: record.id, kind, name: same(record.name), why: reason(record, day), late };
+    const task = { id: record.id, kind, name: same(record.name), why: recordReason(record, day), late };
     if (kind === "documents" || kind === "crew") {
       const edits = mayEdit(access, kind === "crew" ? "vessel-crew" : "vessel-documents");
       const why: Words = record.renewal ? [`${task.why[0]}. Renewal started.`, `${task.why[1]}. Sinimulan na ang renewal.`] : task.why;

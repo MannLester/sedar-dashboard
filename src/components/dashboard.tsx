@@ -18,6 +18,7 @@ import { InventoryAlerts, useNewRequests } from "./inventory-alerts";
 import { ShellSkeleton } from "@/components/shell-skeleton";
 import { FleetDirectory } from "@/components/fleet-directory";
 import { VesselOverview } from "@/components/vessel-overview";
+import { CaptainRecords } from "@/components/captain-records";
 import { CaptainPages, CaptainToday } from "@/components/captain-today";
 import { VesselOperationalWorkspace } from "@/components/vessel-operational-workspace";
 import { NewRequisitionScreen } from "@/components/new-requisition-screen";
@@ -31,7 +32,7 @@ import { UnifiedInventory } from "@/components/unified-inventory";
 import { loadFleet, saveFleet, type FleetRow } from "@/app/fleet-actions";
 import EngineerWorkspace from "./engineer-workspace";
 import { FleetPages } from "./fleet-pages";
-import { saveAttachment, openAttachment } from "@/lib/attachments";
+import { saveAttachment, openAttachment, shrinkPhoto } from "@/lib/attachments";
 import { boats, status, label, engineForMeterRow, expiryDays, manilaDay, RecordItem } from "@/lib/mock";
 const translations: Record<string, string> = {
   "Fuel on board": "Nakasakay na gasolina",
@@ -107,7 +108,7 @@ const translations: Record<string, string> = {
   "Print history": "I-print ang kasaysayan",
   "Current and past copies": "Kasalukuyan at nakaraang kopya",
   History: "Kasaysayan",
-  Saved: "Nai-save",
+  Saved: "Na-save na",
   "No expiry": "Walang pagkapaso",
   "Expires today": "Mapapaso ngayon",
   Valid: "Balido",
@@ -116,7 +117,8 @@ const translations: Record<string, string> = {
 };
 const sections = ["documents", "crew", "consumables", "parts"];
 const fullDay = (locale: string) => new Date().toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Manila" });
-const nextYearDay = () => { const day = new Date(); day.setFullYear(day.getFullYear() + 1); return manilaDay(day); };
+/** Brings a form's message into view; on a phone it can start below the visible part. */
+const showError = (message: HTMLElement | null) => message?.scrollIntoView({ block: "center" });
 const recordDay = () => new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Manila" });
 const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const sectionLabel = (section: string) =>
@@ -339,7 +341,7 @@ export default function Dashboard({ email }: { email: string }) {
     const record = records.find(r => r.id === id);
     try { if (!record || !await authorizeEdits([sectionKey(record.section)])) { setNotice("You have read-only access."); return; } } catch { setNotice("Unable to verify edit permission. Please try again."); return; }
     try { await persist(records.map(r=>r.id===id?{...r,...change}:r)); setNotice(t("Saved")); }
-    catch {setNotice("Unable to save. The record may have changed; reload and try again.");}
+    catch {setNotice(msg("Not saved. Reload the page and try again.", "Hindi na-save. I-reload ang pahina at subukang muli."));}
   }
 
   function start(a: string, r?: RecordItem) {
@@ -395,6 +397,10 @@ export default function Dashboard({ email }: { email: string }) {
             "Dapat mas huli ang petsa ng pagkapaso.",
           ),
         );
+        return;
+      }
+      if (action === "Upload new copy" && until < manilaDay()) {
+        setError(msg("This date has already passed. Check the expiry date on the new certificate.", "Lumipas na ang petsang ito. Tingnan ang petsa ng pagkapaso sa bagong sertipiko."));
         return;
       }
       setBusy(true);
@@ -548,7 +554,7 @@ export default function Dashboard({ email }: { email: string }) {
     }
     setBusy(true);
     try { await persist(draft); }
-    catch {setError("Unable to save. Reload the latest record and try again.");setBusy(false);return;}
+    catch {setError(msg("Not saved. Reload the page and try again.", "Hindi na-save. I-reload ang pahina at subukang muli."));setBusy(false);return;}
     setBusy(false);
     setAction(
       action === "Upload new copy" || action === "Add a document"
@@ -1211,6 +1217,18 @@ export default function Dashboard({ email }: { email: string }) {
                     <UnifiedInventory key={boat} boat={boat} />
                   ) : section === "parts" ? (
                     maintenanceWorkspace
+                  ) : vesselAccount && (section === "documents" || section === "crew") ? (
+                    <CaptainRecords
+                      key={section}
+                      mode={section}
+                      boat={boat}
+                      records={records}
+                      lang={lang}
+                      saving={busy}
+                      onAdd={() => start(section === "crew" ? "Add a crew member" : "Add a document")}
+                      onUpload={(record) => start("Upload new copy", record)}
+                      onRenew={(record) => void update(record.id, { renewal: true })}
+                    />
                   ) : section === "documents" || section === "crew" ? (
                     <RecordWorkspace
                       key={`${boat}-${section}`}
@@ -1686,7 +1704,7 @@ export default function Dashboard({ email }: { email: string }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="dialog-title"
-            className="modal"
+            className={vesselAccount ? "modal captain-modal" : "modal"}
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -1710,8 +1728,8 @@ export default function Dashboard({ email }: { email: string }) {
                 />
                 <p>
                   {msg(
-                    "The new certificate is saved. Your document history and tasks are up to date.",
-                    "Nai-save na ang bagong sertipiko. Na-update na ang kasaysayan at mga gagawin.",
+                    "The new certificate is saved. The office can see it now.",
+                    "Na-save na ang bagong sertipiko. Makikita na ito ng opisina.",
                   )}
                 </p>
                 <button className="primary" onClick={() => setAction("")}>
@@ -1755,15 +1773,11 @@ export default function Dashboard({ email }: { email: string }) {
                         onChange={(e) => {
                           const f = e.target.files?.[0];
                           if (f) {
-                            if (f.size > 3000000) {
-                              setError(
-                                "Please choose an image smaller than 3 MB.",
-                              );
-                              return;
-                            }
-                            setUpload(f);
-                            setFile(URL.createObjectURL(f));
                             setError("");
+                            shrinkPhoto(f).then((photo) => {
+                              setUpload(photo);
+                              setFile(URL.createObjectURL(photo));
+                            }).catch(() => setError(msg("This photo cannot be used. Take a new one or choose another.", "Hindi magamit ang larawang ito. Kumuha ng bago o pumili ng iba.")));
                           }
                         }}
                       />
@@ -1789,7 +1803,6 @@ export default function Dashboard({ email }: { email: string }) {
                           type="date"
                           name="from"
                           required
-                          defaultValue={manilaDay()}
                         />
                       </label>
                       <label>
@@ -1798,7 +1811,6 @@ export default function Dashboard({ email }: { email: string }) {
                           type="date"
                           name="until"
                           required
-                          defaultValue={nextYearDay()}
                         />
                       </label>
                     </div>
@@ -1901,7 +1913,7 @@ export default function Dashboard({ email }: { email: string }) {
                   </label>
                 )}
                 {error && (
-                  <p role="alert" className="error">
+                  <p role="alert" className="error" key={error} ref={showError}>
                     {error}
                   </p>
                 )}
@@ -1910,7 +1922,7 @@ export default function Dashboard({ email }: { email: string }) {
                     {t("Cancel")}
                   </button>
                   <button type="submit" className="primary" disabled={busy}>
-                    {t("Save")}
+                    {busy ? msg("Saving…", "Sine-save…") : t("Save")}
                   </button>
                 </div>
               </form>

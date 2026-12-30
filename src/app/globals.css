@@ -2691,3 +2691,21 @@ html.sidebar-skeleton-collapsed .sk-nav-item {
   }
 }
 .settings-pages-title { margin-top: 28px; }
+/* The tugboat account's forms: large, plain and easy to press. */
+.captain-modal { color: #0e233a; font-size: 18px; }
+.captain-modal h2 { font-size: 27px; line-height: 1.2; }
+.captain-modal > p,
+.captain-modal form > p,
+.captain-modal .receipt p { font-size: 18px; line-height: 1.45; }
+.captain-modal > .eyebrow { font-size: 14px; }
+.captain-modal label { font-size: 18px; }
+.captain-modal input,
+.captain-modal select,
+.captain-modal textarea { min-height: 56px; border: 2px solid #94a3b8; font-size: 19px; }
+.captain-modal .error { padding: 12px 14px; border-radius: 10px; background: #fee2e2; color: #b91c1c; font-weight: 700; }
+.captain-modal .form-actions > button,
+.captain-modal .receipt > button { flex: 1; min-height: 58px; font-size: 19px; font-weight: 800; }
+.captain-modal .primary { background: #f59e0b; color: #0e233a; }
+.captain-modal > .close { min-width: 48px; min-height: 48px; font-size: 28px; }
+.captain-modal .form-columns { flex-wrap: wrap; }
+.captain-modal .form-columns > label { flex: 1 1 200px; margin-block: 0; }

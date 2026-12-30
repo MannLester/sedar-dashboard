@@ -5,7 +5,7 @@ import { ArrowLeft, Camera, Check, TriangleAlert } from 'lucide-react'
 import { StatusBadge } from '@/components/status-badge'
 import { TaskSupplies } from '@/components/task-supplies'
 import { useWords } from '@/components/use-language'
-import { saveAttachment, shrinkPhoto } from '@/lib/attachments'
+import { attachmentUrl, saveAttachment, shrinkPhoto } from '@/lib/attachments'
 import { engineName } from '@/lib/captain-today'
 import { nextToAnswer } from '@/lib/checklist'
 import { MACHINERY_TABS, PMS_INTERVALS, PMS_INTERVAL_HOURS } from '../../data/chiefEngineerMockData'
@@ -91,7 +91,7 @@ export function ChiefEngineerPmsExecutePage() {
     setProblem(null); setUploading(task.id)
     try {
       const photo = await shrinkPhoto(file)
-      const url = `/api/attachments?id=${encodeURIComponent(await saveAttachment(photo, boat, 'engineer'))}`
+      const url = attachmentUrl(await saveAttachment(photo, boat, 'engineer'))
       setPreviews((all) => ({ ...all, [url]: URL.createObjectURL(photo) }))
       // The answer may have changed while the photo was uploading.
       const current = latest.current.find((item) => item.id === checklist.id)?.tasks.find((item) => item.id === task.id)
