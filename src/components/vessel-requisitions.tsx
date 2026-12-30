@@ -156,7 +156,7 @@ export function VesselRequisitions({ boat }: { boat: number }) {
         </dl>
         <h3>{selected.kind === "SJR" ? "Scope of Work" : "Requested Items"}</h3>
         <ul className={styles.detailLines}>{selected.kind === "SJR"
-          ? selected.data.scope?.map((line, i) => <li key={i}>{line.description} · {line.hours} hrs {line.cost !== undefined && <strong>{currency(line.cost)}</strong>}</li>)
+          ? selected.data.scope?.map((line, i) => <li key={i}>{line.description} {line.hours > 0 && `· ${line.hours} hrs`} {line.cost !== undefined && <strong>{currency(line.cost)}</strong>}</li>)
           : selected.data.items?.map((item, i) => <li key={i}>{item.name} · {item.sku} · {item.quantity} {item.unit} {item.unitCost !== undefined && <strong>{currency(item.quantity * item.unitCost)}</strong>}</li>)}</ul>
         {selected.data.justification && <p className={styles.help}>Justification: {selected.data.justification} {selected.data.pmsReference && `· PMS: ${selected.data.pmsReference}`}</p>}
         </>}

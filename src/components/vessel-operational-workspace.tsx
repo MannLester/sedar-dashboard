@@ -5,11 +5,14 @@ import { UnifiedInventory } from "./unified-inventory";
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useAccess } from "./access-provider";
 import { mayAccess, mayEdit, vesselPath } from "@/lib/permissions";
 import { ShellIcon } from "./shell-icon";
 import { VesselPms } from "./vessel-pms";
 import { VesselMaintenanceConsole } from "./vessel-maintenance-console";
+import { CaptainInventory } from "./captain-inventory";
+import { CaptainRequests } from "./captain-requests";
 import { VesselRequisitions } from "./vessel-requisitions";
 import { VesselActivity } from "./vessel-activity";
 import { engineRows } from "@/lib/vessel-activity";
@@ -27,6 +30,7 @@ const sections: { id: Section; label: string; icon: string }[] = [
 ];
 export function VesselOperationalWorkspace({ boat, section, records, about = false }: { boat: number; section: string; records: RecordItem[]; about?: boolean }) {
   const access = useAccess();
+  const query = useSearchParams();
   const route = (part = "") => vesselPath(access, boat, part);
   const active = sections.find((item) => item.id === section)?.id ?? "";
   const [dialog, setDialog] = useState("");
@@ -45,6 +49,9 @@ export function VesselOperationalWorkspace({ boat, section, records, about = fal
     setDialog("");
   };
 
+  // The tugboat's own account gets the plain pages; its stock card stays the official one.
+  if (access.assignedVessel && active === "requisitions") return <CaptainRequests boat={boat} />;
+  if (access.assignedVessel && active === "consumables" && !query.has("card")) return <CaptainInventory boat={boat} />;
   if (["consumables"].includes(active)) return <UnifiedInventory key={boat} boat={boat} />;
   return <div className={styles.workspace}>
     {!active && <div className={styles.header}>

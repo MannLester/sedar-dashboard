@@ -2709,3 +2709,4 @@ html.sidebar-skeleton-collapsed .sk-nav-item {
 .captain-modal > .close { min-width: 48px; min-height: 48px; font-size: 28px; }
 .captain-modal .form-columns { flex-wrap: wrap; }
 .captain-modal .form-columns > label { flex: 1 1 200px; margin-block: 0; }
+@media print { .skip-link, .page-context-row, .bottom-nav.captain-nav { display: none !important; } }

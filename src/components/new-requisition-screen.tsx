@@ -8,6 +8,7 @@ import { loadFleet } from "@/app/fleet-actions";
 import { useAccess } from "./access-provider";
 import { mayEdit, vesselPath } from "@/lib/permissions";
 import { useClearWhenLeft } from "./use-clear-when-left";
+import { CaptainRepairForm, CaptainSupplyForm } from "./captain-request-forms";
 import { MaterialRequisitionForm } from "./material-requisition-form";
 import styles from "./new-requisition-screen.module.css";
 
@@ -43,6 +44,8 @@ export function NewRequisitionScreen({ boat }: { boat: number }) {
   const [sent, setSent] = useState(0);
   const onSent = useCallback(() => setSent((count) => count + 1), []);
   const key = `${params}:${sent}`;
+  const access = useAccess();
+  if (access.assignedVessel) return params.get('type') === 'SJR' ? <CaptainRepairForm key={key} boat={boat} onSent={onSent} /> : <CaptainSupplyForm key={key} boat={boat} onSent={onSent} prefill={params.getAll('item')} />;
   return params.get('type') === 'SJR' ? <JobRequisitionScreen key={key} boat={boat} onSent={onSent} /> : <MaterialRequisitionForm key={key} onSent={onSent} boat={boat} prefill={params.getAll('item')} />;
 }
 function JobRequisitionScreen({ boat, onSent }: { boat: number; onSent: () => void }) {

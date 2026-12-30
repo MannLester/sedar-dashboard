@@ -846,7 +846,7 @@ export default function Dashboard({ email }: { email: string }) {
                      {section ? <Link href={vesselAccount ? vesselUrl() : vesselLanding(access, boat)}>Sedar {boat}</Link> : <span aria-current="page">Sedar {boat}</span>}
                    </li>
                     {section && <li>{section === "requisitions" && segments[3] === "new" ? <Link href={vesselPath(access, boat, "requisitions")}>{vesselAccount ? t("Requests") : "Requisitions"}</Link> : maintenanceRoute && segments[3] ? <Link href={vesselPath(access, boat, "parts")}>{t(sectionLabel(section))}</Link> : <span aria-current="page">{vesselAccount && section === "requisitions" ? t("Requests") : t(sectionLabel(section))}</span>}</li>}
-                   {section === "requisitions" && segments[3] === "new" && <li><span aria-current="page">New Request</span></li>}
+                   {section === "requisitions" && segments[3] === "new" && <li><span aria-current="page">{msg("New Request", "Bagong hiling")}</span></li>}
                    {maintenanceRoute && segments[3] && <li><span aria-current="page">{segments[3] === "drills" ? "Safety Drills" : "PMS Console"}</span></li>}
                 </> : <li><span aria-current="page">{t("Fleet")}</span></li>}
             </ol>
