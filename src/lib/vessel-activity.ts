@@ -3,7 +3,7 @@ import { describeStockEvent, stockHistory, stockItems, type InventoryReview } fr
 import { givenSignatures } from "./material-request";
 import { engineForMeterRow, type RecordItem } from "./mock";
 
-export type VesselActivity = { id: string; at: string; text: string; subject: string; by: string; section: "documents" | "crew" | "parts" | "drills" | "oil" | "consumables" | "requisitions" };
+export type VesselActivity = { id: string; at: string; text: string; subject: string; by: string; section: "documents" | "crew" | "parts" | "drills" | "oil" | "dispatch" | "consumables" | "requisitions" };
 type EngineEvent = { id: string; kind: string; at: string; actor?: string; record: { interval?: string; engineId?: string; preparedBy?: string; verifiedBy?: string; signoff?: { verifiedBy?: string } } };
 
 /** What a save did to a document, crew or drill record, worked out on the server from the before and after. */
@@ -24,8 +24,8 @@ export function vesselActivity(boat: number, source: { records?: RecordItem[]; e
   const location = `Sedar ${boat}`;
   const list: VesselActivity[] = [];
   for (const record of source.records || []) {
-    if (record.sample || record.boat !== boat || !["documents", "crew", "drills", "oil"].includes(record.section)) continue;
-    const section = record.section as "documents" | "crew" | "drills" | "oil";
+    if (record.sample || record.boat !== boat || !["documents", "crew", "drills", "oil", "dispatch"].includes(record.section)) continue;
+    const section = record.section as "documents" | "crew" | "drills" | "oil" | "dispatch";
     if (record.lastChange) list.push({ id: `record-${record.id}`, ...record.lastChange, subject: record.name, section });
     else if (record.drill) list.push({ id: `record-${record.id}`, at: record.drill.conductedAt, text: "Safety drill recorded", subject: record.name, by: record.drill.officer, section });
   }

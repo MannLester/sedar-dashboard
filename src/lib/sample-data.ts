@@ -1,6 +1,7 @@
 import { createInitialEngineLogs, createInitialPmsChecklists, PMS_INTERVAL_HOURS, vesselOf } from "@/engineer/data/chiefEngineerMockData";
 import { displayMeterOf, nextDueHours, pmsOdometer } from "@/engineer/utils/engineLog";
-import { vesselId } from "./boats";
+import { boatDetails, boatStatus, vesselId } from "./boats";
+import type { Dispatch } from "./dispatch";
 import { manilaDay, meterRowIdForEngine, seed, expiryDays, type RecordItem } from "./mock";
 import { monthsAfter, oilRemarks } from "./oil-analysis";
 import { attendance, drillNextDue, SAFETY_DRILLS } from "./safety-drills";
@@ -34,5 +35,12 @@ export function sampleRecords(boat: number, existing: RecordItem[], today = mani
     records.push({ id: `sample-oil-${boat}-${engine}`, sample: true, boat, section: "oil", name: "Lube oil analysis", detail: action ? "Iron content is above the limit. Change the oil and test again." : oilRemarks, history: [],
       oil: { engine, reference: `CAC-${128 + boat * 2 + index}-${day.slice(2, 4)}`, taken: day, resultDate: ago(Math.max(1, Math.round((Date.parse(today) - Date.parse(day)) / 86400000) - 14)), result: action ? "action" : "ok", months: 3, nextDue: monthsAfter(day, 3), by: master } });
   });
+  if (empty("dispatch")) {
+    const list = [["Harbor assist, container vessel", "Batangas Port", "Asian Terminals"], ["Towing, fuel barge", "Subic Bay", "Petro Coastal"], ["Berthing and unberthing", "Bauan, Batangas", "JG Summit Petrochemicals"], ["Escort, LPG carrier", "Mabini, Batangas", "South Luzon Gas"]];
+    const job = (index: number, id: string, dispatch: Partial<Dispatch>) => { const [name, destination, customer] = list[(boat + index) % list.length]; records.push({ id: `sample-job-${boat}-${id}`, sample: true, boat, section: "dispatch", name, detail: "", history: [], dispatch: { destination, customer, loggedBy: "Sample", ...dispatch } }); };
+    job(1, "a", { started: `${ago(9)}T06:30`, finished: `${ago(8)}T17:00` }); job(2, "b", { started: `${ago(4)}T08:00`, finished: `${ago(4)}T15:30` });
+    if (boatStatus(boat) === "On a job") job(0, "now", { started: `${ago(1)}T07:00`, destination: boatDetails(boat).location });
+    if (boat % 3 === 0) job(3, "next", { planned: `${ago(-2)}T06:00` });
+  }
   return records;
 }

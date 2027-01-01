@@ -103,6 +103,7 @@ export function captainJobs(access: Access, boat: number): { id: string; icon: s
 
 const activityWords: Record<string, string> = {
   "Maintenance checklist signed": "Napirmahan ang checklist", "Daily engine log signed": "Napirmahan ang araw-araw na engine log", "Safety drill recorded": "Naitala ang safety drill",
+  "Job started": "Nagsimula ang trabaho", "Job finished": "Natapos ang trabaho", "Job planned": "Nagplano ng trabaho", "Job cancelled": "Kinansela ang trabaho",
   "Oil sample recorded": "Naitala ang sample ng langis", "Oil result recorded": "Naitala ang resulta ng langis", "Oil test updated": "Binago ang pagsusuri ng langis",
   "Document added": "Nagdagdag ng dokumento", "Crew member added": "Nagdagdag ng tauhan", "New copy uploaded": "Na-upload ang bagong kopya", "Renewal started": "Sinimulan ang renewal",
   "Material request sent": "Naipadala ang hiling na suplay", "Repair request sent": "Naipadala ang hiling na pagkumpuni", "Office received the request": "Natanggap ng opisina ang hiling",

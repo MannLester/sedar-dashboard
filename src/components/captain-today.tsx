@@ -8,6 +8,8 @@ import { requestsChanged } from "@/lib/inventory-alerts";
 import { vesselPath } from "@/lib/permissions";
 import { engineRows } from "@/lib/vessel-activity";
 import { useAccess } from "./access-provider";
+import type { FleetRow } from "@/app/fleet-actions";
+import { BoatJobs } from "./boat-jobs";
 import { MyPin } from "./pin-form";
 import { FoldList } from "./fold-list";
 import { ShellIcon } from "./shell-icon";
@@ -25,7 +27,7 @@ export function LanguageChoice({ lang, setLang }: Language) {
 }
 
 /** The first page a tugboat's own account sees: what is late, what is next, and the everyday jobs. */
-export function CaptainToday({ boat, records, requests, date, lang, setLang }: Language & { boat: number; records: RecordItem[]; requests: Requisition[]; date: string }) {
+export function CaptainToday({ boat, records, requests, date, lang, setLang, onRows }: Language & { boat: number; records: RecordItem[]; requests: Requisition[]; date: string; onRows: (rows: FleetRow[]) => void }) {
   const access = useAccess();
   const say = ([en, fil]: Words) => lang === "fil" ? fil : en;
   // Coming back to this page should show a request that was just sent.
@@ -42,6 +44,7 @@ export function CaptainToday({ boat, records, requests, date, lang, setLang }: L
     </div>
     <div className={styles.columns}>
       <div className={styles.main}>
+        <BoatJobs boat={boat} records={records} onRows={onRows} say={say} />
         {!tasks.length && <p className={styles.clear}><ShellIcon name="check" />{say(["Nothing to do right now. All records are up to date.", "Wala kang kailangang gawin ngayon. Maayos ang lahat ng tala."])}</p>}
         {late.length > 0 && <TaskList title={say(late.some((task) => task.kind === "consumables") ? [`Do these first (${late.length})`, `Unahin ang mga ito (${late.length})`] : [`Late: do these first (${late.length})`, `Huli na: unahin ang mga ito (${late.length})`])} tasks={late} say={say} late />}
         {deliveries.length > 0 && <TaskList title={say([`Requests to act on (${deliveries.length})`, `Mga hiling na may gagawin ka (${deliveries.length})`])} tasks={deliveries} say={say} />}

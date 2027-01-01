@@ -13,3 +13,10 @@ export async function loadBoats() {
   const list = await readBoats();
   if (list?.length) setBoats(list);
 }
+/** Changes a boat's status and where it is, and keeps its other details. */
+export async function placeBoat(number: number, status: Boat["status"], location: string, by: string) {
+  const boat = (await readBoats())?.find((item) => item.number === number);
+  if (!boat) throw new Error("Boat unavailable.");
+  await supabase(`/rest/v1/boats?dataset=eq.${encodeURIComponent(dataset())}&number=eq.${number}`, { method: "PATCH", body: JSON.stringify({ status, details: { ...boat.details, location }, updated_by: by, updated_at: new Date().toISOString() }) });
+  await loadBoats();
+}

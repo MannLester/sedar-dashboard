@@ -1134,9 +1134,9 @@ export default function Dashboard({ email }: { email: string }) {
               )}
               {page === "boats" && boat > 0 && boats.includes(boat) && section === "requisitions" && segments[3] === "new" && <NewRequisitionScreen boat={boat} />}
               {page === "boats" && boat > 0 && boats.includes(boat) && !workspace && !segments[3] && !maintenanceRoute && ["", "parts", "consumables", "requisitions"].includes(section) && (
-                captainView === "today" ? <CaptainToday boat={boat} records={visibleRecords} requests={boatRequests} date={fullDay(lang === "fil" ? "fil-PH" : "en-GB")} lang={lang} setLang={setLang} />
+                captainView === "today" ? <CaptainToday onRows={acceptRows} boat={boat} records={visibleRecords} requests={boatRequests} date={fullDay(lang === "fil" ? "fil-PH" : "en-GB")} lang={lang} setLang={setLang} />
                 : captainView === "pages" ? <CaptainPages lang={lang} setLang={setLang} aboutHref={`${vesselUrl()}?view=about`} pages={nav.slice(1).filter(([, , url]) => allowed(url)).map(([icon, name, href]) => ({ icon, name: t(name), href }))}><form action={signOut}><button type="submit">{t("Sign out")}</button></form></CaptainPages>
-                : <VesselOperationalWorkspace boat={boat} section={section} records={visibleRecords} about={captainView === "about"} />
+                : <VesselOperationalWorkspace onRows={acceptRows} boat={boat} section={section} records={visibleRecords} about={captainView === "about"} />
               )}
               {page !== "inventory" && boat > 0 && boats.includes(boat) && maintenanceRoute && (
                 maintenanceView === "pms" ? (

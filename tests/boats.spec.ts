@@ -50,7 +50,7 @@ test("a late sample is red, a bad result needs attention, and dry dock is never 
 });
 test("sample data fills only what is empty and differs from boat to boat", () => {
   const twelve = sampleRecords(12, []);
-  expect(new Set(twelve.map((record) => record.section))).toEqual(new Set(["documents", "crew", "parts", "drills", "oil"]));
+  expect(new Set(twelve.map((record) => record.section))).toEqual(new Set(["documents", "crew", "parts", "drills", "oil", "dispatch"]));
   expect(new Set(twelve.map((record) => record.id)).size).toBe(twelve.length);
   expect(twelve.every((record) => record.section === "parts" || record.sample)).toBe(true);
   expect(twelve.every((record) => record.section !== "oil" || !oilProblem(record.oil))).toBe(true);

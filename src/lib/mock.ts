@@ -32,6 +32,7 @@ export type RecordItem = {
   /** Filled in by "sample data"; gone as soon as someone saves the record. */
   sample?: boolean;
   oil?: OilTest;
+  dispatch?: import("./dispatch").Dispatch;
   /** Set by the server on each save. */
   lastChange?: { text: string; at: string; by: string };
   drill?: {

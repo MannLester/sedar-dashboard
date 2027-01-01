@@ -7,7 +7,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useAccess } from "./access-provider";
-import { mayAccess, mayEdit, vesselPath } from "@/lib/permissions";
+import { mayAccess, mayDispatch, mayEdit, vesselPath } from "@/lib/permissions";
 import { ShellIcon } from "./shell-icon";
 import { VesselMaintenanceConsole } from "./vessel-maintenance-console";
 import { CaptainInventory } from "./captain-inventory";
@@ -17,6 +17,8 @@ import { VesselActivity } from "./vessel-activity";
 import { engineRows } from "@/lib/vessel-activity";
 import { getVesselOperation, label, status, type RecordItem } from "@/lib/mock";
 import { boatDetailFields, boatDetails, boatList, detailsAreSample } from "@/lib/boats";
+import type { FleetRow } from "@/app/fleet-actions";
+import { BoatJobs, DispatchForm } from "./boat-jobs";
 import { BoatForm } from "./boat-form";
 import styles from "./vessel-operational-workspace.module.css";
 
@@ -29,7 +31,7 @@ const sections: { id: Section; label: string; icon: string }[] = [
   { id: "consumables", label: "Inventory", icon: "inventory" },
   { id: "requisitions", label: "Requisitions", icon: "documents" },
 ];
-export function VesselOperationalWorkspace({ boat, section, records, about = false }: { boat: number; section: string; records: RecordItem[]; about?: boolean }) {
+export function VesselOperationalWorkspace({ boat, section, records, about = false, onRows }: { boat: number; section: string; records: RecordItem[]; about?: boolean; onRows: (rows: FleetRow[]) => void }) {
   const access = useAccess();
   const query = useSearchParams();
   const route = (part = "") => vesselPath(access, boat, part);
@@ -42,15 +44,7 @@ export function VesselOperationalWorkspace({ boat, section, records, about = fal
   const categories = sections.slice(1).filter((item) => item.id !== "requisitions" && mayAccess(access, route(item.id)));
   const attentionCount = categories.reduce((total, item) => total + issueCount(item.id), 0);
   const priority = categories.find((item) => issueCount(item.id));
-  // The vessel's own account sees these only when it may use them.
-  const canEditOverview = !access.assignedVessel || mayEdit(access, "vessel-overview");
   const canEditBoat = !access.assignedVessel && (access.developer || mayEdit(access, "fleet"));
-  const submit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setNotice("Demo change only — not saved to fleet records.");
-    setDialog("");
-  };
-
   // The tugboat's own account gets the plain pages; its stock card stays the official one.
   if (access.assignedVessel && active === "requisitions") return <CaptainRequests boat={boat} />;
   if (access.assignedVessel && active === "consumables" && !query.has("card")) return <CaptainInventory boat={boat} />;
@@ -62,10 +56,11 @@ export function VesselOperationalWorkspace({ boat, section, records, about = fal
         <div className={styles.title}><h1>M/TUG Sedar {boat}</h1><StatusBadge status={operation}/></div>
         <p>{details.location} · {details.type}</p>
       </div>
-      {canEditOverview && <div className={styles.headerActions}>{canEditBoat && <button className={styles.secondary} onClick={() => setDialog("Edit Specs")}>Edit Specs</button>}<button className={styles.primary} onClick={() => setDialog("Log Dispatch")}>+ Log Dispatch</button></div>}
+      {canEditBoat && <div className={styles.headerActions}>{canEditBoat && <button className={styles.secondary} onClick={() => setDialog("Edit Specs")}>Edit Specs</button>}{mayDispatch(access) && <button className={styles.primary} onClick={() => setDialog("Log Dispatch")}>+ Log Dispatch</button>}</div>}
     </div>}
     {notice && <div role="status" className={styles.notice}>{notice}<button onClick={() => setNotice("")} aria-label="Dismiss notice">×</button></div>}
     {String(active) === "requisitions" ? <VesselRequisitions boat={boat} /> : String(active) === "parts" ? <VesselMaintenanceConsole boat={boat} /> : !active ? <>
+      {!access.assignedVessel && <BoatJobs boat={boat} records={records} onRows={onRows} />}
       {!about && <section className={styles.card}>
         <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>OPERATIONAL READINESS</p><h2>Needs Attention</h2><p>{attentionCount} fleet records need review for this vessel</p></div><strong className={styles.attentionNumber}>{attentionCount}</strong></div>
         <div className={styles.categoryGrid}>{categories.map((item) => <Link href={route(item.id)} key={item.id} className={styles.category}>
@@ -80,6 +75,6 @@ export function VesselOperationalWorkspace({ boat, section, records, about = fal
       <VesselActivity boat={boat} />
     </> : null}
     {dialog === "Edit Specs" && <div className={styles.backdrop} onMouseDown={(event) => { if (event.target === event.currentTarget) setDialog(""); }}><div className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="vessel-dialog-title"><div className={styles.sectionHeading}><h2 id="vessel-dialog-title">Sedar {boat}: status and particulars</h2><button className={styles.secondary} onClick={() => setDialog("")} aria-label="Close dialog">×</button></div><BoatForm boat={boatList().find((item) => item.number === boat)!} onCancel={() => setDialog("")} onSaved={() => { setDialog(""); setNotice("Saved."); }} /></div></div>}
-    {dialog === "Log Dispatch" && <div className={styles.backdrop} onMouseDown={(event) => { if (event.target === event.currentTarget) setDialog(""); }}><div className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="vessel-dialog-title"><div className={styles.sectionHeading}><h2 id="vessel-dialog-title">{dialog}</h2><button className={styles.secondary} onClick={() => setDialog("")} aria-label="Close dialog">×</button></div><p>Demo only — entries are not saved to fleet records.</p><form onSubmit={submit}><><label>Name<input name="name" required /></label><label>Destination / job<input name="category" required /></label><label>Reference / details<input name="detail" /></label><label>Date<input name="due" type="date" /></label></><div className={styles.headerActions}><button type="button" className={styles.secondary} onClick={() => setDialog("")}>Cancel</button><button className={styles.primary} type="submit">Save demo change</button></div></form></div></div>}
+    {dialog === "Log Dispatch" && <div className={styles.backdrop} onMouseDown={(event) => { if (event.target === event.currentTarget) setDialog(""); }}><div className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="vessel-dialog-title"><div className={styles.sectionHeading}><h2 id="vessel-dialog-title">Send Sedar {boat} to a job</h2><button className={styles.secondary} onClick={() => setDialog("")} aria-label="Close dialog">×</button></div><DispatchForm boat={boat} onRows={onRows} onCancel={() => setDialog("")} onDone={(now) => { setDialog(""); setNotice(now ? `Sedar ${boat} is now on a job.` : "The planned job was saved."); }} /></div></div>}
   </div>;
 }

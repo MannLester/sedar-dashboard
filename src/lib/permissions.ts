@@ -29,7 +29,7 @@ export function vesselPath(access: Access, boat: number, section = "") {
   const own = ownBoat(access) === boat;
   const base = own ? `/boats/${access.assignedVessel}` : `/boats/${boat}`;
   const mapped = own
-    ? ({ parts: "maintenance", drills: "maintenance", oil: "maintenance", consumables: "inventory" } as Record<string, string>)[section] || section : section;
+    ? ({ parts: "maintenance", drills: "maintenance", oil: "maintenance", consumables: "inventory", dispatch: "" } as Record<string, string>)[section] ?? section : section;
   return `${base}${mapped ? `/${mapped}` : ""}`;
 }
 export function tugboatCrewPreset(): Permissions {
@@ -95,6 +95,9 @@ export function mayEdit(access: Access, key: TabKey) {
   key=({"vessel-documents":"documents","vessel-crew":"crew","vessel-inventory":"inventory","vessel-maintenance":"maintenance"} as Partial<Record<TabKey,TabKey>>)[key] || key;
   return access.developer || (access.permissions[key].allowAccess && access.permissions[key].allowEdits && (!key.startsWith("vessel-") || access.permissions.fleet.allowAccess));
 }
+/** The office sends boats to jobs. A boat's own account may say that its job started or finished. */
+export const mayDispatch = (access: Access) => !access.assignedVessel && !access.documentsManager && (access.developer || mayEdit(access, "fleet"));
+export const mayReportJob = (access: Access, boat: number) => ownBoat(access) === boat && mayEdit(access, "vessel-maintenance");
 export function landing(access: Access) {
   if(access.documentsManager && !access.assignedVessel)return '/document-control';
   if (access.assignedVessel) return mayAccess(access, `/boats/${access.assignedVessel}`) ? `/boats/${access.assignedVessel}` : "/access-pending";
