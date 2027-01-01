@@ -7,7 +7,7 @@ import { minimumFor, stockItems } from '@/lib/inventory-review';
 import { remainingOnboard } from '@/lib/linked-pages';
 import { useStock } from './shared-inventory';
 import { useClearWhenLeft } from './use-clear-when-left';
-import { signatureComplete, type RequestSignature } from '@/lib/material-request';
+import { officeSignatures, signatureComplete, type RequestSignature } from '@/lib/material-request';
 import { useAccess } from './access-provider';
 import { mayEdit, vesselPath } from '@/lib/permissions';
 import styles from './material-requisition-form.module.css';
@@ -54,7 +54,7 @@ export function MaterialRequisitionForm({ boat, saved, prefill = [], onSent }: {
         </fieldset>
         <div className={styles.signatures}>
           <div><strong>Requested by</strong><p>{form?.requestedBy || access.email}</p><RequestSignaturePad signature={signature} onChange={setSignature} disabled={readOnly || busy} label="Requested by signature" />{!readOnly && <><small>Draw your signature above to enable submission.</small><button type="button" disabled={busy} onClick={()=>setSignature([])}>Clear signature</button></>}<p>Date: {date}</p></div>
-          {['Received by','Verified by','Approved by'].map(label=><div key={label}><strong>{label}</strong>{label === 'Received by' && saved?.materialReceipt ? <><p>{saved.materialReceipt.actor}</p><RequestSignaturePad signature={saved.materialReceipt.signature} disabled label="Received by signature"/><p>Date: {new Date(saved.materialReceipt.at).toLocaleString('en-GB',{timeZone:'Asia/Manila'})}</p></> : <><div className={styles.signatureBlank}/><small>Signature over printed name</small><p>Date:</p></>}</div>)}
+          {officeSignatures.map(({key,label})=>{const signed=saved?.[key];return <div key={label}><strong>{label}</strong>{signed ? <><p>{signed.name || signed.actor}</p><RequestSignaturePad signature={signed.signature} disabled label={`${label} signature`}/><p>Date: {new Date(signed.at).toLocaleString('en-GB',{timeZone:'Asia/Manila'})}</p></> : <><div className={styles.signatureBlank}/><small>Signature over printed name</small><p>Date:</p></>}</div>;})}
         </div>
       </div>
       {error && <p role="alert" className={styles.error}>{error}</p>}

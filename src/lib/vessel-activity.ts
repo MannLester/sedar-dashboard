@@ -38,6 +38,7 @@ export function vesselActivity(boat: number, source: { records?: RecordItem[]; e
     const add = (step: string, at: string | null | undefined, text: string, by: string | null) => { if (at) list.push({ id: `${row.kind}-${row.id}-${step}`, at, text, subject, by: by || "", section: "requisitions" }); };
     add("sent", row.created_at, repair ? "Repair request sent" : "Material request sent", row.requested_by);
     add("received", row.data.materialReceipt?.at, "Office received the request", row.data.materialReceipt?.actor || "");
+    add("verified", row.data.materialVerification?.at, "Request verified", row.data.materialVerification?.actor || "");
     add("approved", row.approved_at, "Request approved", row.approved_by);
     add("completed", row.completed_at, repair ? "Repair completed" : "Items arrived onboard", row.completed_by);
   }

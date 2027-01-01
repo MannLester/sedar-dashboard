@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { signatureComplete, materialRequestStatus, matchesMaterialRequest, type RequestSignature } from '../src/lib/material-request';
+import { deliveryComplete, nextSignature, signatureComplete, materialRequestStatus, matchesMaterialRequest, type RequestSignature } from '../src/lib/material-request';
 test('a blank signature or tap does not enable submission',()=>{
   expect(signatureComplete([])).toBe(false);
   expect(signatureComplete([[[20,20]]])).toBe(false);
@@ -25,4 +25,18 @@ test('material search combines item, actor, vessel, status and Manila submission
   for(const query of ['ff5206','ENGINE','sedar1@sedar.com','SR-2026-007','SR-7','Sedar 1'])expect(matchesMaterialRequest(request,{query})).toBe(true);
   expect(matchesMaterialRequest(request,{query:'filter',status:'Submitted',vessel:'1',from:'2026-12-16',to:'2026-12-16'})).toBe(true);
   for(const filters of [{status:'Received'},{vessel:'2'},{query:'unlisted'},{to:'2026-12-15'},{from:'2026-12-17'}])expect(matchesMaterialRequest(request,filters)).toBe(false);
+});
+test('the office signs in order, and only an approved request with every item ticked and photographed can be completed',()=>{
+  const signed={actor:'inventory@sedar.com',name:'A',at:'2026-12-16T01:00:00Z',signature:[]};
+  const at=(data:object,status='Pending Approval')=>({...request,status,data:{...request.data,...data}}) as Requisition;
+  expect(nextSignature(at({},'Draft'))).toBeUndefined();
+  expect(nextSignature(at({}))?.label).toBe('Received by');
+  expect(nextSignature(at({materialReceipt:signed}))?.label).toBe('Verified by');
+  const verified=at({materialReceipt:signed,materialVerification:signed});
+  expect([nextSignature(verified)?.label,materialRequestStatus(verified)]).toEqual(['Approved by','Verified']);
+  const all={materialReceipt:signed,materialVerification:signed,materialApproval:signed};
+  expect(nextSignature(at(all,'Approved'))).toBeUndefined();
+  const delivered=(item:object|undefined,status='Approved')=>deliveryComplete(at({...all,...(item?{delivery:{version:1,items:{0:item}}}:{})},status));
+  expect([delivered(undefined),delivered({received:true}),delivered({received:false,photo:'x'}),delivered({received:true,photo:'x'},'Pending Approval')]).toEqual([false,false,false,false]);
+  expect(delivered({received:true,photo:'x'})).toBe(true);
 });

@@ -2,12 +2,13 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { advanceRequisition, completeMaterialRequest, loadRequisitions, type Requisition } from "@/app/requisition-actions";
+import { advanceRequisition, loadRequisitions, type Requisition } from "@/app/requisition-actions";
 import { requestStep, requestTitle, type RequestStep } from "@/lib/captain-requests";
 import type { Words } from "@/lib/captain-today";
 import { requestUrl } from "@/lib/linked-pages";
 import { mayEdit, vesselPath } from "@/lib/permissions";
 import { useAccess } from "./access-provider";
+import { CaptainDelivery } from "./captain-delivery";
 import { BackLink, Problem, type Say } from "./captain-parts";
 import { MaterialRequisitionForm } from "./material-requisition-form";
 import { ShellIcon } from "./shell-icon";
@@ -15,6 +16,8 @@ import { useWords } from "./use-language";
 import today from "./captain-today.module.css";
 import styles from "./captain-forms.module.css";
 
+/** A list that was already on its way must not undo a tick that was saved after it. */
+const newest = (fresh: Requisition[], old: Requisition[] | null) => fresh.map((row) => { const kept = old?.find((item) => item.id === row.id); return row.status === "Approved" && kept && (kept.status === "Completed" || (kept.data.delivery?.version || 0) > (row.data.delivery?.version || 0)) ? kept : row; });
 /** Requests for the tugboat's own account: ask for something, see where it is, say when it arrived. */
 export function CaptainRequests({ boat }: { boat: number }) {
   const access = useAccess();
@@ -28,7 +31,7 @@ export function CaptainRequests({ boat }: { boat: number }) {
     let active = true;
     const refresh = () => {
       if (document.hidden) return;
-      loadRequisitions(boat).then((fresh) => { if (active) { setRows(fresh); setFailed(false); } }).catch(() => { if (active) setFailed(true); });
+      loadRequisitions(boat).then((fresh) => { if (active) { setRows((old) => newest(fresh, old)); setFailed(false); } }).catch(() => { if (active) setFailed(true); });
     };
     refresh();
     const timer = setInterval(refresh, 15000);
@@ -51,7 +54,7 @@ export function CaptainRequests({ boat }: { boat: number }) {
     </div>;
   }
   const groups: { id: RequestStep; title: Words }[] = [
-    { id: "draft", title: ["Not sent yet", "Hindi pa naipapadala"] }, { id: "open", title: ["Being prepared", "Inihahanda na"] },
+    { id: "draft", title: ["Not sent yet", "Hindi pa naipapadala"] }, { id: "open", title: ["Approved", "Aprubado na"] },
     { id: "waiting", title: ["Waiting for the office", "Hinihintay ang opisina"] }, { id: "done", title: ["Finished", "Tapos na"] },
   ];
   return <div className={today.page}>
@@ -80,10 +83,13 @@ function RequestPage({ row, boat, canEdit, say, date, sent, onChange }: { row: R
     catch { setProblem(say(["Not saved. Check the connection and try again.", "Hindi na-save. Tingnan ang koneksyon at subukang muli."])); }
     finally { setBusy(false); }
   };
-  const officeAt = material ? row.data.materialReceipt?.at : row.approved_at;
   const steps: { words: Words; at?: string | null; done: boolean }[] = [
     { words: ["Sent to the office", "Naipadala sa opisina"], at: step === "draft" ? null : row.created_at, done: step !== "draft" },
-    { words: material ? ["The office received it", "Natanggap ng opisina"] : ["The office approved it", "Inaprubahan ng opisina"], at: officeAt, done: !!officeAt || step === "done" },
+    ...(material ? [
+      { words: ["The office received it", "Natanggap ng opisina"] as Words, at: row.data.materialReceipt?.at, done: !!row.data.materialReceipt },
+      { words: ["The office verified it", "Na-verify ng opisina"] as Words, at: row.data.materialVerification?.at, done: !!row.data.materialVerification },
+    ] : []),
+    { words: ["The office approved it", "Inaprubahan ng opisina"], at: row.approved_at, done: !!row.approved_at },
     { words: repair ? ["The repair is finished", "Tapos na ang pagkumpuni"] : ["The items arrived", "Dumating na ang mga hiniling"], at: row.completed_at, done: step === "done" },
   ];
   return <>
@@ -97,17 +103,18 @@ function RequestPage({ row, boat, canEdit, say, date, sent, onChange }: { row: R
       {canEdit && confirm && !asking && <button type="button" className={styles.primary} onClick={() => setAsking(true)}>{say(confirm)}</button>}
       {canEdit && confirm && asking && <div className={styles.item} role="group" aria-label={say(["Are you sure?", "Sigurado ka ba?"])}>
         <h3>{say(["Are you sure?", "Sigurado ka ba?"])}</h3><p>{say(repair ? ["This tells the office the repair is finished. It cannot be undone here.", "Sasabihin nito sa opisina na tapos na ang pagkumpuni. Hindi na ito mababawi rito."] : ["This tells the office everything on the list is onboard. It cannot be undone here.", "Sasabihin nito sa opisina na nasa bangka na ang lahat ng nasa listahan. Hindi na ito mababawi rito."])}</p>
-        <button type="button" className={styles.primary} disabled={busy} onClick={() => void run(() => material ? completeMaterialRequest(boat, row.id) : advanceRequisition(boat, row.id, "Completed"))}>{busy ? say(["Saving…", "Sine-save…"]) : say(["Yes, I am sure", "Oo, sigurado ako"])}</button>
+        <button type="button" className={styles.primary} disabled={busy} onClick={() => void run(() => advanceRequisition(boat, row.id, "Completed"))}>{busy ? say(["Saving…", "Sine-save…"]) : say(["Yes, I am sure", "Oo, sigurado ako"])}</button>
         <button type="button" className={styles.secondary} disabled={busy} onClick={() => setAsking(false)}>{say(["Not yet", "Hindi pa"])}</button>
       </div>}
     </section>
-    <section className={styles.card}>
+    {material && step === "open" && <CaptainDelivery {...{ row, boat, canEdit, say, onChange }} />}
+    {!(material && step === "open") && <section className={styles.card}>
       <h2>{say(repair ? ["What needs repair", "Ano ang kukumpunihin"] : ["What was asked for", "Ano ang hiniling"])}</h2>
       <ul className={styles.lines}>{repair ? (row.data.scope || []).map((line, index) => <li key={index}>{line.description}</li>)
-        : (row.data.items || []).map((item, index) => <li key={index}><span>{item.name}{item.remarks && <small>{item.remarks}</small>}</span><strong>{item.quantity.toLocaleString()} {item.unit}</strong></li>)}</ul>
+        : (row.data.items || []).map((item, index) => <li key={index}><span>{item.name}{item.remarks && <small>{item.remarks}</small>}</span><strong>{item.quantity.toLocaleString()} {item.unit}{row.data.delivery?.items[index]?.photo && <a className={styles.sub} href={`/api/requisition-files?id=${encodeURIComponent(row.data.delivery.items[index].photo!)}`} target="_blank" rel="noreferrer">{say(["See photo", "Tingnan ang larawan"])}</a>}</strong></li>)}</ul>
       {repair && row.data.justification && <p className={styles.lead}>{row.data.justification}</p>}
       {!!row.data.attachments?.length && <div>{row.data.attachments.map((file, index) => <a key={file.id} className={styles.back} href={`/api/requisition-files?id=${encodeURIComponent(file.id)}`} target="_blank" rel="noreferrer">{say([`Open photo ${index + 1}`, `Buksan ang larawan ${index + 1}`])}</a>)}</div>}
-    </section>
+    </section>}
     {material && <Link className={styles.secondary} href={`${requestUrl(access, boat, row.kind, row.id)}&form=1`}>{say(["See or print the official form", "Tingnan o i-print ang opisyal na form"])}</Link>}
   </>;
 }

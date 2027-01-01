@@ -7,8 +7,8 @@ const form = { materialForm: { purpose: "x" } }, receipt = { materialReceipt: { 
 test("a captain can confirm an arrival or repair only once the office has acted", () => {
   const step = (item: Requisition) => [requestStep(item).step, !!requestStep(item).confirm];
   expect(step(row("SR", "Pending Approval", form))).toEqual(["waiting", false]);
-  expect(step(row("SR", "Approved", form))).toEqual(["waiting", false]);
-  expect(step(row("SR", "Pending Approval", { ...form, ...receipt }))).toEqual(["open", true]);
+  expect(step(row("SR", "Pending Approval", { ...form, ...receipt }))).toEqual(["waiting", false]);
+  expect(step(row("SR", "Approved", { ...form, ...receipt }))).toEqual(["open", false]);
   expect(step(row("SJR", "Pending Approval"))).toEqual(["waiting", false]);
   expect(step(row("SJR", "Approved"))).toEqual(["open", true]);
   expect(step(row("SR", "Completed", { ...form, ...receipt }))).toEqual(["done", false]);

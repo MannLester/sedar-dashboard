@@ -7,12 +7,13 @@ export function requestStep(row: Requisition): { step: RequestStep; words: Words
   const repair = row.kind === "SJR";
   if (row.status === "Draft") return { step: "draft", words: ["Not sent yet", "Hindi pa naipapadala"] };
   if (row.status === "Completed") return { step: "done", words: repair ? ["Repair finished", "Tapos na ang pagkumpuni"] : ["Items arrived", "Dumating na ang mga hiniling"] };
-  // Supplies on the official form move on when the office receives them; older requests and repairs when they are approved.
+  // Supplies on the official form are checked item by item when they arrive; the rest is confirmed with one button.
   const material = !!row.data.materialForm;
-  if (material ? row.data.materialReceipt : row.status === "Approved") return {
-    step: "open", words: material ? ["The office is preparing it", "Inihahanda na ng opisina"] : ["Approved by the office", "Inaprubahan na ng opisina"],
-    confirm: repair ? ["The repair is finished", "Tapos na ang pagkumpuni"] : ["All items have arrived", "Dumating na ang lahat"],
+  if (row.status === "Approved") return {
+    step: "open", words: material ? ["Approved. Check the items when they arrive.", "Aprubado na. Suriin ang mga item pagdating."] : ["Approved by the office", "Inaprubahan na ng opisina"],
+    confirm: material ? undefined : repair ? ["The repair is finished", "Tapos na ang pagkumpuni"] : ["All items have arrived", "Dumating na ang lahat"],
   };
+  if (material && row.data.materialReceipt) return { step: "waiting", words: row.data.materialVerification ? ["Verified. Waiting for approval.", "Na-verify na. Hinihintay ang pag-apruba."] : ["Received by the office. Waiting for the other signatures.", "Natanggap ng opisina. Hinihintay ang ibang pirma."] };
   return { step: "waiting", words: ["Sent. Waiting for the office.", "Naipadala na. Hinihintay ang opisina."] };
 }
 export const requestTitle = (row: Requisition) => row.data.materialForm?.purpose || row.data.title;

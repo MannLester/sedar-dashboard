@@ -12,7 +12,7 @@ import { activityLink, activityTime, useVesselActivity } from "./vessel-activity
 import styles from "./captain-today.module.css";
 
 type Language = { lang: string; setLang: (lang: string) => void };
-const icons = { documents: "documents", crew: "crew", drills: "shield", parts: "maintenance", consumables: "inventory" };
+const icons = { documents: "documents", crew: "crew", drills: "shield", parts: "maintenance", consumables: "inventory", requests: "tasks" };
 
 export function LanguageChoice({ lang, setLang }: Language) {
   return <div className={styles.language} role="group" aria-label="Language / Wika">

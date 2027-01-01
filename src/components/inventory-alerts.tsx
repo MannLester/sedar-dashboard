@@ -3,7 +3,7 @@ import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { loadMaterialInbox, type Requisition } from "@/app/requisition-actions";
 import { requestsChangeEvent, stockAlerts } from "@/lib/inventory-alerts";
-import { materialRequestStatus } from "@/lib/material-request";
+import { materialRequestStatus, nextSignature } from "@/lib/material-request";
 import { useStock } from "./shared-inventory";
 import { ShellIcon } from "./shell-icon";
 import { StatusBadge } from "./status-badge";
@@ -11,7 +11,7 @@ import { StatusBadge } from "./status-badge";
 const month = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }).slice(0, 7);
 
 type NewRequests = { requests: Requisition[]; failed: boolean };
-/** Boat requests the Inventory Manager has not received yet. Shared by the bell and the Requests link. */
+/** Boat requests that still need an office signature. Shared by the bell and the Requests link. */
 export function useNewRequests(enabled: boolean): NewRequests {
   const [requests, setRequests] = useState<Requisition[]>([]);
   const [failed, setFailed] = useState(false);
@@ -20,7 +20,7 @@ export function useNewRequests(enabled: boolean): NewRequests {
     let active = true;
     const check = () => {
       if (document.visibilityState !== "visible") return;
-      loadMaterialInbox().then((rows) => { if (active) { setRequests(rows.filter((row) => materialRequestStatus(row) === "Submitted")); setFailed(false); } }).catch(() => { if (active) setFailed(true); });
+      loadMaterialInbox().then((rows) => { if (active) { setRequests(rows.filter((row) => materialRequestStatus(row) === "Submitted" || nextSignature(row))); setFailed(false); } }).catch(() => { if (active) setFailed(true); });
     };
     check();
     const timer = setInterval(check, 30000);
@@ -31,7 +31,7 @@ export function useNewRequests(enabled: boolean): NewRequests {
   return { requests, failed };
 }
 
-/** The Inventory Manager's bell: requests waiting to be received and stock that reached its minimum. */
+/** The Inventory Manager's bell: requests waiting for a signature and stock that reached its minimum. */
 export function InventoryAlerts({ msg, requests, failed }: { msg: (en: string, fil: string) => string } & NewRequests) {
   const router = useRouter();
   const popoverId = useId();
@@ -44,12 +44,12 @@ export function InventoryAlerts({ msg, requests, failed }: { msg: (en: string, f
   return <>
     <button className="alert-link alert-icon" popoverTarget={popoverId} aria-label={`${msg("Alerts", "Mga abiso")} ${count}`} title={msg("Alerts", "Mga abiso")} type="button"><ShellIcon name="bell" />{count > 0 && <b aria-hidden="true">{count}</b>}</button>
     <section id={popoverId} className="alerts-popover" popover="auto" role="dialog" aria-labelledby={titleId}>
-      <div className="alerts-heading"><div><h2 id={titleId}>{msg("Alerts", "Mga abiso")}</h2><p>{count ? msg(`${requests.length} new ${requests.length === 1 ? "request" : "requests"}, ${stock.length} low on stock`, `${requests.length} bagong kahilingan, ${stock.length} mababang suplay`) : failed ? msg("Requests could not be checked.", "Hindi masuri ang mga kahilingan.") : msg("Nothing needs your attention.", "Walang kailangang gawin.")}</p></div><button className="close" type="button" aria-label={msg("Close alerts", "Isara ang mga abiso")} onClick={close}>&#215;</button></div>
+      <div className="alerts-heading"><div><h2 id={titleId}>{msg("Alerts", "Mga abiso")}</h2><p>{count ? msg(`${requests.length} ${requests.length === 1 ? "request" : "requests"} to sign, ${stock.length} low on stock`, `${requests.length} kahilingang pipirmahan, ${stock.length} mababang suplay`) : failed ? msg("Requests could not be checked.", "Hindi masuri ang mga kahilingan.") : msg("Nothing needs your attention.", "Walang kailangang gawin.")}</p></div><button className="close" type="button" aria-label={msg("Close alerts", "Isara ang mga abiso")} onClick={close}>&#215;</button></div>
       <div className="alerts-list">
         {failed && count > 0 && <p role="status" style={{ padding: "12px 18px", fontSize: 13 }}>{msg("Requests could not be checked. Trying again shortly.", "Hindi masuri ang mga kahilingan. Susubukan muli.")}</p>}
         {requests.map((row) => <button type="button" className="alert-item" key={`request-${row.id}`} onClick={() => go("/inventory?tab=requests")}>
           <span className="alert-indicator amber" aria-hidden="true">!</span>
-          <div><strong>{row.data.materialForm?.purpose || row.data.title}</strong><p>Sedar {row.boat} · SR-{row.id}</p><StatusBadge status="Submitted">{msg("New request", "Bagong kahilingan")}</StatusBadge></div><span aria-hidden="true">&#8250;</span>
+          <div><strong>{row.data.materialForm?.purpose || row.data.title}</strong><p>Sedar {row.boat} · SR-{row.id}</p><StatusBadge status="Submitted">{row.data.materialReceipt ? msg(`Needs: ${nextSignature(row)?.label}`, `Kulang: ${nextSignature(row)?.label}`) : msg("New request", "Bagong kahilingan")}</StatusBadge></div><span aria-hidden="true">&#8250;</span>
         </button>)}
         {stock.map((alert) => <button type="button" className="alert-item" key={alert.id} onClick={() => go(`/inventory/items/${encodeURIComponent(alert.item)}`)}>
           <span className={`alert-indicator ${alert.status === "Out of stock" ? "red" : "amber"}`} aria-hidden="true">!</span>

@@ -1,6 +1,6 @@
 "use server";
 
-import { signatureComplete, type MaterialForm } from "@/lib/material-request";
+import { deliveryComplete, nextSignature, signatureComplete, type DeliveredItem, type Delivery, type MaterialForm, type OfficeSignature, type RequestSignature, type Signed } from "@/lib/material-request";
 import { getAccess } from "@/lib/access";
 import { dataset, supabase } from "@/lib/fleet-store";
 import { mayAccess, mayEdit, vesselPath } from "@/lib/permissions";
@@ -11,7 +11,7 @@ export type RequisitionItem = {
 };
 export type RequisitionLine = { description: string; hours: number; cost?: number; system?: string; serviceType?: string; vendor?: string };
 export type RequisitionData = {
-  materialReceipt?: { actor: string; at: string; signature: import("@/lib/material-request").RequestSignature }; materialForm?: MaterialForm; title: string; system?: string; priority?: string; vendor?: string; justification?: string;
+  materialReceipt?: Signed; materialVerification?: Signed; materialApproval?: Signed; delivery?: Delivery; materialForm?: MaterialForm; title: string; system?: string; priority?: string; vendor?: string; justification?: string;
   pmsReference?: string; serviceType?: string; targetDate?: string; category?: string;
   deliveryPort?: string; items?: RequisitionItem[]; scope?: RequisitionLine[];
   requestingOfficer?: string; attachments?: { id: string; name: string }[];
@@ -66,7 +66,8 @@ export async function createRequisition(boat: number, kind: "SJR" | "SR", data: 
       !data.attachments.every((file) => validString(file.name) && typeof file.id === "string" && file.id.startsWith(`${dataset()}/${boat}/requisitions/`))))
     throw new Error("Invalid supporting files.");
   if (data.materialForm) data = { ...data, materialForm: { ...data.materialForm, requestedBy: access.email } };
-  data = { ...data, materialReceipt: undefined };
+  // Signatures and deliveries are only ever added by their own actions.
+  data = { ...data, materialReceipt: undefined, materialVerification: undefined, materialApproval: undefined, delivery: undefined };
   if (!draft) validateSubmission(kind, data);
   if (kind === "SR" && !draft) {
     const stockIds = (data.items ?? []).map((item) => item.stockRecordId).filter(Boolean);
@@ -110,24 +111,46 @@ export async function loadMaterialInbox(): Promise<Requisition[]> {
   await requireInventoryInbox();
   return (await supabase(`/rest/v1/vessel_requisitions?dataset=eq.${encodeURIComponent(dataset())}&kind=eq.SR&status=neq.Draft&select=*&order=id.desc`)).json();
 }
-export async function receiveMaterialRequest(id: number, signature: import('@/lib/material-request').RequestSignature): Promise<Requisition[]> {
+/** Adds the next office signature. The last one approves the request, and only then can the boat confirm the delivery. */
+export async function signMaterialRequest(id: number, key: OfficeSignature, name: string, signature: RequestSignature): Promise<Requisition[]> {
   const access = await requireInventoryInbox(true);
-  if (!Number.isSafeInteger(id) || id < 1 || !signatureComplete(signature)) throw new Error('Sign Received by before receiving this request.');
-  const rows = await loadMaterialInbox(); const row = rows.find(r=>r.id===id);
+  if (!Number.isSafeInteger(id) || id < 1 || !validString(name, 120) || !signatureComplete(signature)) throw new Error('Enter the printed name and sign before saving.');
+  const row = (await loadMaterialInbox()).find(r=>r.id===id);
   if (!row) throw new Error('Material request unavailable.');
-  if (row.data.materialReceipt) return rows;
-  const query = new URLSearchParams({dataset:`eq.${dataset()}`,id:`eq.${id}`,kind:'eq.SR',status:'neq.Draft','data->materialReceipt':'is.null'});
-  await supabase(`/rest/v1/vessel_requisitions?${query}`,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({data:{...row.data,materialReceipt:{actor:access.email,at:new Date().toISOString(),signature}}})});
+  if (nextSignature(row)?.key !== key) throw new Error('This request has changed. Reload and try again.');
+  const signed: Signed = { actor: access.email, name: name.trim(), at: new Date().toISOString(), signature };
+  const query = new URLSearchParams({dataset:`eq.${dataset()}`,id:`eq.${id}`,kind:'eq.SR',status:'eq.Pending Approval',[`data->${key}`]:'is.null'});
+  await patchOne(query, { data: { ...row.data, [key]: signed }, ...(key === 'materialApproval' ? { status: 'Approved', approved_by: access.email, approved_at: signed.at } : {}) });
   return loadMaterialInbox();
 }
-
-export async function completeMaterialRequest(boat: number, id: number): Promise<Requisition[]> {
+/** Saves only if the request is still as we read it, so two people can never overwrite each other. */
+async function patchOne(query: URLSearchParams, body: unknown) {
+  const saved = await (await supabase(`/rest/v1/vessel_requisitions?${query}`,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(body)})).json() as unknown[];
+  if (!saved.length) throw new Error('This request has changed. Reload and try again.');
+}
+const deliveryVersion = (row: Requisition) => row.data.delivery ? `eq.${row.data.delivery.version}` : 'is.null';
+async function requireDelivery(boat: number, id: number) {
   const access = await requireAccess(boat,'SR',true);
-  if (access.assignedVessel !== `sedar-${boat}` || !Number.isSafeInteger(id) || id < 1) throw new Error('Only the assigned tugboat account can confirm arrival.');
-  const rows = await loadRequisitions(boat); const row = rows.find(r=>r.id===id && r.kind==='SR');
-  if (!row?.data.materialForm || !row.data.materialReceipt || row.status==='Draft') throw new Error('The Inventory Manager must receive this request first.');
-  if (row.status==='Completed') return rows;
-  const query = new URLSearchParams({dataset:`eq.${dataset()}`,id:`eq.${id}`,boat:`eq.${boat}`,kind:'eq.SR',status:`eq.${row.status}`,completed_at:'is.null','data->materialReceipt':'not.is.null'});
-  await supabase(`/rest/v1/vessel_requisitions?${query}`,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({status:'Completed',completed_by:access.email,completed_at:new Date().toISOString()})});
+  if (access.assignedVessel !== `sedar-${boat}` || !Number.isSafeInteger(id) || id < 1) throw new Error('Only the assigned tugboat account can confirm a delivery.');
+  const row = (await loadRequisitions(boat)).find(r=>r.id===id && r.kind==='SR');
+  if (!row?.data.materialForm) throw new Error('Request unavailable.');
+  const query = new URLSearchParams({dataset:`eq.${dataset()}`,id:`eq.${id}`,boat:`eq.${boat}`,kind:'eq.SR',status:'eq.Approved','data->delivery->>version':deliveryVersion(row)});
+  return { access, row, query };
+}
+/** The boat ticks one item or adds its photo. Each item is saved on its own, so a delivery can be checked in parts. */
+export async function saveDeliveredItem(boat: number, id: number, index: number, change: { received?: boolean; photo?: string }): Promise<Requisition[]> {
+  const { access, row, query } = await requireDelivery(boat, id);
+  if (row.status !== 'Approved') throw new Error('Every signatory must sign before the delivery can be checked.');
+  if (!Number.isInteger(index) || index < 0 || index >= (row.data.items?.length || 0)) throw new Error('Item unavailable.');
+  if (change.photo !== undefined && !(typeof change.photo === 'string' && /^[\w-]+$/.test(change.photo.slice(change.photo.lastIndexOf('/') + 1)) && change.photo.startsWith(`${dataset()}/${boat}/requisitions/delivery-`))) throw new Error('Invalid photo.');
+  const before = row.data.delivery?.items[index];
+  const item: DeliveredItem = { received: typeof change.received === 'boolean' ? change.received : !!before?.received, photo: change.photo ?? before?.photo, at: new Date().toISOString(), by: access.email };
+  await patchOne(query, { data: { ...row.data, delivery: { version: (row.data.delivery?.version || 0) + 1, items: { ...row.data.delivery?.items, [index]: item } } } });
+  return loadRequisitions(boat);
+}
+export async function completeMaterialRequest(boat: number, id: number): Promise<Requisition[]> {
+  const { access, row, query } = await requireDelivery(boat, id);
+  if (!deliveryComplete(row)) throw new Error('Tick every item and add a photo of each before completing this request.');
+  await patchOne(query, { status: 'Completed', completed_by: access.email, completed_at: new Date().toISOString() });
   return loadRequisitions(boat);
 }

@@ -64,3 +64,10 @@
 .paper { overflow-x:auto; }
 @media (max-width:640px) { .form > section, .card { padding:16px; } .ask { grid-template-columns:1fr; } .amount { grid-template-columns:64px minmax(0,1fr) 64px; } }
 @media print { .noPrint { display:none !important; } }
+.item[data-done] { border:2px solid #0f766e; }
+.tick { display:flex; align-items:center; gap:14px; min-height:56px; font-size:19px; font-weight:700; cursor:pointer; }
+.card .tick input { flex:none; width:36px; min-height:36px; height:36px; margin:0; padding:0; accent-color:#0f766e; cursor:pointer; }
+.card .tick:focus-within input { outline:3px solid #f59e0b; outline-offset:2px; }
+.card .upload input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.upload[data-busy] { opacity:.6; }
+.evidence { display:block; width:100%; max-width:320px; height:200px; border-radius:10px; background:#e2e8f0; object-fit:cover; }
