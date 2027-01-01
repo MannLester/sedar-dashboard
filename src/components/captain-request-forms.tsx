@@ -2,7 +2,7 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { createRequisition, loadRequisitions, type Requisition, type RequisitionData } from "@/app/requisition-actions";
+import { createRequisition, loadRequisitions, resendMaterialRequest, type Requisition, type RequisitionData } from "@/app/requisition-actions";
 import { shrinkPhoto } from "@/lib/attachments";
 import { quantityProblem } from "@/lib/captain-requests";
 import { stockItems } from "@/lib/inventory-review";
@@ -39,14 +39,15 @@ let lineKey = 0;
 const lineFor = (item: { id: string; name: string; unit: string }): Line => ({ key: ++lineKey, sku: item.id, name: item.name, unit: item.unit, quantity: "", onboard: "", remarks: "" });
 
 /** The questions behind the official Requisition Form (SM-023). What is sent fills that form exactly. */
-export function CaptainSupplyForm({ boat, prefill, onSent }: Props & { prefill: string[] }) {
+export function CaptainSupplyForm({ boat, prefill, onSent, revise }: Props & { prefill: string[]; revise?: { row: Requisition; onDone: (rows: Requisition[]) => void } }) {
   const access = useAccess(), send = useSend(boat, onSent);
   const say: Say = useWords();
   const { data: stock } = useStock();
-  const [lines, setLines] = useState<Line[]>(() => stockItems.filter((item) => prefill.includes(item.id)).slice(0, 30).map(lineFor));
+  const old = revise?.row.data, oldDepartment = old?.materialForm?.department || "", known = ["Engine", "Deck"].includes(oldDepartment);
+  const [lines, setLines] = useState<Line[]>(() => old ? (old.items || []).map((item) => ({ key: ++lineKey, sku: /^REQUEST-\d+$/.test(item.sku) ? "" : item.sku, name: item.name, unit: item.unit, quantity: String(item.quantity), onboard: String(item.current), remarks: item.remarks || "" })) : stockItems.filter((item) => prefill.includes(item.id)).slice(0, 30).map(lineFor));
   const [search, setSearch] = useState(""), [adding, setAdding] = useState(!lines.length);
-  const [department, setDepartment] = useState(""), [otherDepartment, setOtherDepartment] = useState("");
-  const [addressedTo, setAddressedTo] = useState<string>(), [purpose, setPurpose] = useState<string>();
+  const [department, setDepartment] = useState(oldDepartment && !known ? "Other" : oldDepartment), [otherDepartment, setOtherDepartment] = useState(known ? "" : oldDepartment);
+  const [addressedTo, setAddressedTo] = useState<string | undefined>(old?.materialForm?.addressedTo), [purpose, setPurpose] = useState<string | undefined>(old?.materialForm?.purpose);
   const [signature, setSignature] = useState<RequestSignature>([]);
   const [requests, setRequests] = useState<Requisition[]>([]);
   const [busy, setBusy] = useState(false), [problem, setProblem] = useState("");
@@ -83,20 +84,23 @@ export function CaptainSupplyForm({ boat, prefill, onSent }: Props & { prefill: 
     setBusy(true); setProblem("");
     const now = new Date().toLocaleString("sv-SE", { timeZone: "Asia/Manila" }), date = now.slice(0, 10);
     try {
-      await send("SR", {
+      const data: RequisitionData = {
         title: reason.trim().slice(0, 250), targetDate: date,
         materialForm: { requestDate: date, requestTime: now.slice(11, 16), department: group, addressedTo: sendTo.trim(), purpose: reason.trim(), requestedBy: access.email, signature },
         items: lines.map((line, index) => ({ sku: line.sku || `REQUEST-${index + 1}`, name: line.name, unit: line.unit.trim(), quantity: Number(line.quantity), current: Number(onboard(line)), minimum: 0, remarks: line.remarks.trim() })),
-      });
+      };
+      if (revise) revise.onDone(await resendMaterialRequest(boat, revise.row.id, data));
+      else await send("SR", data);
     } catch { setProblem(say(notSent)); setBusy(false); }
   }
   return <div className={`${today.page} ${styles.narrow}`}>
-    <BackLink href={vesselPath(access, boat, "requisitions")}>{say(["Back to Requests", "Bumalik sa mga hiling"])}</BackLink>
-    <h1>{say(["Ask for supplies", "Humiling ng suplay"])}</h1>
+    <BackLink href={revise ? requestUrl(access, boat, "SR", revise.row.id) : vesselPath(access, boat, "requisitions")}>{revise ? say(["Back to the request", "Bumalik sa hiling"]) : say(["Back to Requests", "Bumalik sa mga hiling"])}</BackLink>
+    <h1>{revise ? say(["Fix this request", "Itama ang hiling na ito"]) : say(["Ask for supplies", "Humiling ng suplay"])}</h1>
+    {revise?.row.data.returned && <div className={styles.issue}><strong>{say(["The office said:", "Sabi ng opisina:"])} {revise.row.data.returned.note}</strong></div>}
     {!mayEdit(access, "vessel-requisitions") ? <Problem>{say(viewOnly)}</Problem> : <form className={styles.form} onSubmit={submit} noValidate>
       <section>
         <h2>1. {say(["What do you need?", "Ano ang kailangan mo?"])}</h2>
-        {lines.map((line) => { const sent = openRequestFor(requests, { id: line.sku || "-", name: line.name, category: "", unit: line.unit }); return <div key={line.key} className={styles.item}>
+        {lines.map((line) => { const sent = openRequestFor(requests.filter((row) => row.id !== revise?.row.id), { id: line.sku || "-", name: line.name, category: "", unit: line.unit }); return <div key={line.key} className={styles.item}>
           <h3>{line.name}</h3>
           {listed(line) && <p>{say([`${onboard(line)} ${line.unit} onboard now`, `${onboard(line)} ${line.unit} ang nasa bangka ngayon`])}</p>}
           {sent && <p data-warning>{say([`Already asked for in SR-${sent.id}.`, `Nahiling na sa SR-${sent.id}.`])}</p>}
@@ -125,7 +129,7 @@ export function CaptainSupplyForm({ boat, prefill, onSent }: Props & { prefill: 
           {signature.length > 0 && <button type="button" className={styles.link} onClick={() => setSignature([])}>{say(["Clear and sign again", "Burahin at pumirma muli"])}</button>}</div>
       </section>
       <Problem>{problem}</Problem>
-      <button type="submit" className={styles.primary} disabled={busy}>{busy ? say(["Sending…", "Ipinapadala…"]) : say(["Send to the office", "Ipadala sa opisina"])}</button>
+      <button type="submit" className={styles.primary} disabled={busy}>{busy ? say(["Sending…", "Ipinapadala…"]) : say(revise ? ["Send again", "Ipadala muli"] : ["Send to the office", "Ipadala sa opisina"])}</button>
     </form>}
   </div>;
 }

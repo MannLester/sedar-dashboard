@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import Image from "next/image";
-import { signOut } from "@/app/auth-actions";
 import { registerVesselAccount, saveUserPermissions } from "@/app/access-actions";
 import { mayEdit, permissionGroups, tugboatCrewPreset, type AssignedVessel, type TabKey, type Permission, type DeveloperUser } from "@/lib/permissions";
+import { saveFullName } from "@/app/signing-actions";
+import { DeveloperShell } from "./developer-shell";
 import styles from "./developer-dashboard.module.css";
 
 export function DeveloperDashboard({ initialUsers }: { initialUsers: DeveloperUser[] }) {
@@ -13,6 +12,7 @@ export function DeveloperDashboard({ initialUsers }: { initialUsers: DeveloperUs
   const [selectedId, setSelectedId] = useState(initialUsers.find(user => !user.developer)?.id || initialUsers[0].id);
   const [query, setQuery] = useState("");
   const [newEmail, setNewEmail] = useState("");
+  const [newName, setNewName] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newAssignment, setNewAssignment] = useState<AssignedVessel>("sedar-1");
   const [pending, setPending] = useState(false);
@@ -22,7 +22,7 @@ export function DeveloperDashboard({ initialUsers }: { initialUsers: DeveloperUs
   const saving = useRef(false);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const selected = users.find(user => user.id === selectedId)!;
-  const visible = users.filter(user => user.email.toLowerCase().includes(query.trim().toLowerCase()));
+  const visible = users.filter(user => `${user.name || ""} ${user.email}`.toLowerCase().includes(query.trim().toLowerCase()));
   const effectiveEdits = (key: TabKey) => selected.assignedVessel
     ? mayEdit(selected, key)
     :
@@ -56,6 +56,19 @@ export function DeveloperDashboard({ initialUsers }: { initialUsers: DeveloperUs
     } catch { if (mounted.current) setError("Unable to save account scope."); }
     finally { saving.current = false; if (mounted.current) setPending(false); }
   }
+  async function saveName(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving.current) return;
+    const id = selected.id, typed = String(new FormData(event.currentTarget).get("name") || "");
+    saving.current = true; setPending(true); setError(""); setNotice("");
+    try {
+      const result = await saveFullName(id, typed);
+      if (!mounted.current) return;
+      if (result.error !== undefined) setError(result.error);
+      else { const name = result.name; setUsers((current) => current.map((user) => user.id === id ? { ...user, name } : user)); setNotice("Full name saved."); }
+    } catch { if (mounted.current) setError("Unable to save the full name."); }
+    finally { saving.current = false; if (mounted.current) setPending(false); }
+  }
   async function applyPreset() {
     if (selected.developer || saving.current || !selected.assignedVessel) return;
     const previous = selected.permissions;
@@ -71,33 +84,25 @@ export function DeveloperDashboard({ initialUsers }: { initialUsers: DeveloperUs
     if (saving.current) return;
     saving.current = true; setPending(true); setError("");
     try {
-      const account = await registerVesselAccount(newEmail, newPassword, newAssignment);
-      if (mounted.current) { setUsers((current) => [account, ...current]); setSelectedId(account.id); setQuery(""); setNewEmail(""); setNewPassword(""); setNotice("Account registered with database permissions."); }
+      const account = await registerVesselAccount(newEmail, newPassword, newAssignment, newName);
+      if (mounted.current) { setUsers((current) => [account, ...current]); setSelectedId(account.id); setQuery(""); setNewName(""); setNewEmail(""); setNewPassword(""); setNotice("Account registered with database permissions."); }
     } catch (cause) { if (mounted.current) setError(cause instanceof Error ? cause.message : "Unable to register account."); }
     finally { saving.current = false; if (mounted.current) setPending(false); }
   }
 
-  return <div className={styles.shell}>
-    <aside className={styles.sidebar}>
-      <Link href="/boats" className={styles.brand}><Image src="/images/sedar-logo.png" width={40} height={40} alt="" /><strong>SEDAR</strong></Link>
-      <p>DEVELOPER WORKSPACE</p>
-      <Link href="/dev" aria-current="page" className={styles.active}>User permissions</Link>
-      <Link href="/boats">Back to fleet <span aria-hidden="true">↗</span></Link>
-      <div className={styles.account}><strong>Developer</strong><small>devgods@admin.com</small><form action={signOut}><button>Sign out</button></form></div>
-    </aside>
-    <main className={styles.main}>
-      <div className={styles.heading}><div><p>WORKSPACE ADMINISTRATION</p><h1>User permissions</h1><span>Choose who can view and make changes in your workspace.</span></div><span className={styles.badge}>Developer access</span></div>
+  return <DeveloperShell page="users" title="User permissions" lead="Choose who can view and make changes in your workspace.">
       <div className={styles.layout}>
         <section className={styles.users} aria-labelledby="users-title">
-          <div className={styles.listHeading}><h2 id="users-title">Registered users <span>{users.length}</span></h2><label className="sr-only" htmlFor="user-search">Search users</label><input id="user-search" type="search" placeholder="Search by email" value={query} onChange={event => setQuery(event.target.value)} /></div>
+          <div className={styles.listHeading}><h2 id="users-title">Registered users <span>{users.length}</span></h2><label className="sr-only" htmlFor="user-search">Search users</label><input id="user-search" type="search" placeholder="Search by name or email" value={query} onChange={event => setQuery(event.target.value)} /></div>
           <div className={styles.userList}>
             {visible.length ? visible.map(user => <button key={user.id} className={styles.user} aria-pressed={selectedId === user.id} disabled={pending} onClick={() => { setSelectedId(user.id); setNotice(""); setError(""); }}>
-              <span className={styles.avatar}>{user.email.slice(0, 1).toUpperCase()}</span><span><strong>{user.email}</strong><small>{user.developer ? "Developer" : user.assignedVessel ? "Vessel Account · M/TUG Sedar 1" : "Shore / Fleet-Wide"} · Joined {user.joined}</small></span>
-            </button>) : <div className={styles.empty}><strong>No users found</strong><p>Try a different email address.</p><button onClick={() => setQuery("")}>Clear search</button></div>}
+              <span className={styles.avatar}>{user.email.slice(0, 1).toUpperCase()}</span><span><strong>{user.name || user.email}</strong><small>{user.name && `${user.email} · `}{user.developer ? "Developer" : user.assignedVessel ? "Vessel Account · M/TUG Sedar 1" : "Shore / Fleet-Wide"} · Joined {user.joined}</small></span>
+            </button>) : <div className={styles.empty}><strong>No users found</strong><p>Try a different name or email address.</p><button onClick={() => setQuery("")}>Clear search</button></div>}
           </div>
            <p className={styles.listFooter}>New members start with read-only access.</p>
            <form className={styles.register} onSubmit={(event) => void register(event)}>
              <h3>Register account</h3>
+             <label>Full name<input value={newName} onChange={(event) => setNewName(event.target.value)} required maxLength={120} autoComplete="off" /></label>
              <label>Email<input type="email" value={newEmail} onChange={(event) => setNewEmail(event.target.value)} required maxLength={254} placeholder="crew@sedar.com" /></label>
              <label>Initial password<input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required minLength={8} maxLength={128} autoComplete="new-password" /></label>
              <label>Account Type / Assigned Vessel<select value={newAssignment ?? "shore"} onChange={(event) => setNewAssignment(event.target.value === "sedar-1" ? "sedar-1" : null)}><option value="shore">Shore / Fleet-Wide</option><option value="sedar-1">Vessel Account — M/TUG Sedar 1</option></select></label>
@@ -107,6 +112,7 @@ export function DeveloperDashboard({ initialUsers }: { initialUsers: DeveloperUs
         <section className={styles.permissions} aria-labelledby="permissions-title" aria-busy={pending}>
           <div className={styles.detailHeading}><div><p>PERMISSIONS FOR</p><h2 id="permissions-title">{selected.email}</h2><span>{selected.developer ? "Developer · Full access" : "Member"}</span></div><div className={styles.feedback}><span role="status">{notice}</span></div></div>
           {error && <div role="alert" className={styles.error}>{error}</div>}
+          <form key={selected.id} className={styles.scopeControls} onSubmit={(event) => void saveName(event)}><label>Full name, printed on signed documents<input name="name" defaultValue={selected.name || ""} maxLength={120} autoComplete="off" required /></label><button type="submit" disabled={pending}>Save name</button></form>
            {!selected.developer && <div className={styles.scopeControls}>
              <label>Account Type / Assigned Vessel<select value={selected.assignedVessel ?? "shore"} disabled={pending} onChange={(event) => void saveAssignment(event.target.value === "sedar-1" ? "sedar-1" : null)}><option value="shore">Shore / Fleet-Wide</option><option value="sedar-1">Vessel Account — M/TUG Sedar 1</option></select></label>
              {selected.assignedVessel && <button className={styles.preset} disabled={pending} onClick={() => void applyPreset()}>Apply Tugboat Crew Preset</button>}
@@ -123,6 +129,5 @@ export function DeveloperDashboard({ initialUsers }: { initialUsers: DeveloperUs
            <p className={styles.note}>Assigned vessel accounts are limited to M/TUG Sedar 1, regardless of fleet-wide toggles. Fleet-wide members retain the existing inherited vessel edit controls.</p>
         </section>
       </div>
-    </main>
-  </div>;
+  </DeveloperShell>;
 }

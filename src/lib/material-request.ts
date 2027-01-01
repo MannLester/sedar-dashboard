@@ -13,7 +13,10 @@ export const officeSignatures = [
   { key: 'materialApproval', label: 'Approved by', done: 'Approved' },
 ] as const;
 export type OfficeSignature = typeof officeSignatures[number]['key'];
-export type Signed = { actor: string; name?: string; at: string; signature: RequestSignature };
+export type Signed = { actor: string; name?: string; role?: string; at: string; signature: RequestSignature };
+/** Why a signatory sent the request back. Once the boat sends it again this moves to the history, with who had signed. */
+export type SentBack = { note: string; by: string; name: string; role: string; box: string; at: string };
+export type PastSentBack = SentBack & { resentAt: string; signed: { box: string; name: string; at: string }[] };
 export const problemTypes = ['missing','count','broken','wrong'] as const;
 export type ProblemType = typeof problemTypes[number];
 export type ItemProblem = { type: ProblemType; count?: number; note: string };
@@ -25,7 +28,7 @@ export type Delivery = { version: number; items: Record<string, DeliveredItem> }
 
 /** The signature the office still has to give, or undefined once every signatory has signed. */
 export function nextSignature(row: Requisition) {
-  if (!row.data.materialForm || row.status !== 'Pending Approval') return undefined;
+  if (!row.data.materialForm || row.status !== 'Pending Approval' || row.data.returned) return undefined;
   return officeSignatures.find(step => !row.data[step.key]);
 }
 export function problemValid(problem: ItemProblem, quantity: number) {
@@ -51,11 +54,12 @@ export const deliveredCount = (row: Requisition) => (row.data.items || []).filte
 /** A request can only be completed when it is approved and every item has arrived with a photo or was closed by the office. */
 export const deliveryComplete = (row: Requisition) => row.status === 'Approved' && !!row.data.items?.length && states(row).every(state => state === 'arrived' || state === 'closed');
 
-export const materialRequestStatuses = ['Draft','Submitted','Received','Verified','Approved','Problem reported','Completed'] as const;
+export const materialRequestStatuses = ['Draft','Sent back','Submitted','Received','Verified','Approved','Problem reported','Completed'] as const;
 export function materialRequestStatus(row: Requisition): typeof materialRequestStatuses[number] {
   if (row.status === 'Draft') return 'Draft';
   if (row.status === 'Completed') return 'Completed';
   if (row.status === 'Approved') return problemReported(row) ? 'Problem reported' : 'Approved';
+  if (row.data.returned) return 'Sent back';
   return row.data.materialVerification ? 'Verified' : row.data.materialReceipt ? 'Received' : 'Submitted';
 }
 export function matchesMaterialRequest(row: Requisition, filters: { query?: string; status?: string; vessel?: string; from?: string; to?: string }) {

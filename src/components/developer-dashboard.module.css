@@ -54,8 +54,8 @@
 .scopeControls, .register { display: grid; gap: 12px; padding: 18px 24px; border-bottom: 1px solid #e2e8f0; }
 .register { padding: 16px; border-top: 1px solid #e2e8f0; border-bottom: 0; }
 .scopeControls label, .register label { display: grid; gap: 6px; color: #0e233a; font-size: 12px; font-weight: 600; }
-.scopeControls select, .register :is(input, select) { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #0e233a; }
-.scopeControls :is(select, button):focus-visible, .register :is(input, select, button):focus-visible { outline: 2px solid #f59e0b; }
+.scopeControls :is(select, input), .register :is(input, select) { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #0e233a; }
+.scopeControls :is(select, input, button):focus-visible, .register :is(input, select, button):focus-visible { outline: 2px solid #f59e0b; }
 .scopeControls button, .register button { width: fit-content; padding: 10px 14px; border: 1px solid #f59e0b; border-radius: 8px; background: #f59e0b; color: white; font-weight: 600; }
 .scopeControls button:hover, .register button:hover { background: #d97706; }
 .scopeControls button:disabled, .register button:disabled { opacity: .55; cursor: not-allowed; }

@@ -1,15 +1,17 @@
 "use client";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { advanceRequisition, loadRequisitions, type Requisition } from "@/app/requisition-actions";
 import { requestStep, requestTitle, type RequestStep } from "@/lib/captain-requests";
 import type { Words } from "@/lib/captain-today";
 import { requestsChanged } from "@/lib/inventory-alerts";
 import { requestUrl } from "@/lib/linked-pages";
+import { turnNames } from "@/lib/signing";
 import { mayEdit, vesselPath } from "@/lib/permissions";
 import { useAccess } from "./access-provider";
 import { CaptainDelivery } from "./captain-delivery";
+import { CaptainSupplyForm } from "./captain-request-forms";
 import { BackLink, Problem, type Say } from "./captain-parts";
 import { MaterialRequisitionForm } from "./material-requisition-form";
 import { ShellIcon } from "./shell-icon";
@@ -23,7 +25,7 @@ const newest = (fresh: Requisition[], old: Requisition[] | null) => fresh.map((r
 export function CaptainRequests({ boat }: { boat: number }) {
   const access = useAccess();
   const say: Say = useWords();
-  const params = useSearchParams();
+  const params = useSearchParams(), router = useRouter();
   const opened = Number(params.get("request")) || 0;
   const home = vesselPath(access, boat, "requisitions");
   const canEdit = mayEdit(access, "vessel-requisitions");
@@ -45,6 +47,7 @@ export function CaptainRequests({ boat }: { boat: number }) {
 
   if (opened) {
     const row = rows?.find((item) => item.id === opened);
+    if (params.has("fix") && row?.data.returned && row.data.materialForm) return <CaptainSupplyForm key={`${row.id}-${row.data.round || 0}`} boat={boat} prefill={[]} onSent={() => {}} revise={{ row, onDone: (fresh) => { setRows(fresh); requestsChanged(); router.replace(`${requestUrl(access, boat, "SR", row.id)}&sent=1`); } }} />;
     return <div className={`${today.page} ${styles.narrow}`}>
       <div className={styles.noPrint}><BackLink href={params.has("form") ? requestUrl(access, boat, row?.kind || "SR", opened) : home}>{params.has("form") ? say(["Back to the request", "Bumalik sa hiling"]) : say(["Back to Requests", "Bumalik sa mga hiling"])}</BackLink></div>
       {offline}{loading}
@@ -55,7 +58,7 @@ export function CaptainRequests({ boat }: { boat: number }) {
     </div>;
   }
   const groups: { id: RequestStep; title: Words }[] = [
-    { id: "draft", title: ["Not sent yet", "Hindi pa naipapadala"] }, { id: "open", title: ["Approved", "Aprubado na"] },
+    { id: "fix", title: ["Sent back to you", "Ibinalik sa iyo"] }, { id: "draft", title: ["Not sent yet", "Hindi pa naipapadala"] }, { id: "open", title: ["Approved", "Aprubado na"] },
     { id: "waiting", title: ["Waiting for the office", "Hinihintay ang opisina"] }, { id: "done", title: ["Finished", "Tapos na"] },
   ];
   return <div className={today.page}>
@@ -65,9 +68,9 @@ export function CaptainRequests({ boat }: { boat: number }) {
     {rows && !rows.length && <p className={styles.lead}>{say(["No requests yet.", "Wala pang hiling."])}</p>}
     {rows && groups.map(({ id, title }) => {
       const mine = rows.filter((row) => requestStep(row).step === id);
-      return mine.length > 0 && <section key={id} className={today.tasks} data-fine={id !== "draft" || undefined}><h2>{say(title)} ({mine.length})</h2><ul>{mine.map((row) => <li key={row.id}>
+      return mine.length > 0 && <section key={id} className={today.tasks} data-fine={id !== "draft" && id !== "fix" || undefined}><h2>{say(title)} ({mine.length})</h2><ul>{mine.map((row) => <li key={row.id}>
         <ShellIcon name={row.kind === "SJR" ? "maintenance" : "inventory"} /><div><strong>{requestTitle(row)}</strong><span>{say(requestStep(row).words)} {row.kind}-{row.id} · {date(row.created_at)}</span></div>
-        <Link href={requestUrl(access, boat, row.kind, row.id)} aria-label={`${say(["Look", "Tingnan"])}: ${requestTitle(row)}`}>{say(id === "draft" ? ["Finish", "Tapusin"] : ["Look", "Tingnan"])}</Link>
+        <Link href={requestUrl(access, boat, row.kind, row.id)} aria-label={`${say(id === "fix" ? ["Fix", "Itama"] : ["Look", "Tingnan"])}: ${requestTitle(row)}`}>{say(id === "fix" ? ["Fix", "Itama"] : id === "draft" ? ["Finish", "Tapusin"] : ["Look", "Tingnan"])}</Link>
       </li>)}</ul></section>;
     })}
   </div>;
@@ -85,7 +88,7 @@ function RequestPage({ row, boat, canEdit, say, date, sent, onChange }: { row: R
     finally { setBusy(false); }
   };
   const steps: { words: Words; at?: string | null; done: boolean }[] = [
-    { words: ["Sent to the office", "Naipadala sa opisina"], at: step === "draft" ? null : row.created_at, done: step !== "draft" },
+    { words: ["Sent to the office", "Naipadala sa opisina"], at: step === "draft" ? null : row.data.returns?.at(-1)?.resentAt || row.created_at, done: step !== "draft" },
     ...(material ? [
       { words: ["The office received it", "Natanggap ng opisina"] as Words, at: row.data.materialReceipt?.at, done: !!row.data.materialReceipt },
       { words: ["The office verified it", "Na-verify ng opisina"] as Words, at: row.data.materialVerification?.at, done: !!row.data.materialVerification },
@@ -96,8 +99,14 @@ function RequestPage({ row, boat, canEdit, say, date, sent, onChange }: { row: R
   return <>
     {sent && step === "waiting" && <p role="status" className={styles.saved}>{say(["Sent", "Naipadala na"])}<small>{say(["The office can see your request now.", "Makikita na ng opisina ang hiling mo."])}</small></p>}
     <div><h1>{requestTitle(row)}</h1><p className={styles.lead}>{say(repair ? ["Repair request", "Hiling na pagkumpuni"] : ["Supply request", "Hiling na suplay"])} {row.kind}-{row.id}</p></div>
+    {step === "fix" && row.data.returned && <section className={styles.card}>
+      <h2>{say(["The office sent this back", "Ibinalik ito ng opisina"])}</h2>
+      <div className={styles.issue}><strong>{row.data.returned.note}</strong><p>{row.data.returned.name}, {row.data.returned.role}</p></div>
+      {canEdit && <Link className={styles.primary} href={`${requestUrl(access, boat, "SR", row.id)}&fix=1`}>{say(["Fix this request", "Itama ang hiling na ito"])}</Link>}
+    </section>}
     <section className={styles.card}>
       <h2>{say(words)}</h2>
+      {step === "waiting" && row.turn && <p className={styles.lead}>{row.turn.people.length ? say([`Next to sign: ${turnNames(row.turn)}`, `Susunod na pipirma: ${turnNames(row.turn)}`]) : say(["The office still has to choose who signs next.", "Pipiliin pa ng opisina kung sino ang susunod na pipirma."])}</p>}
       <ol className={styles.progress}>{steps.map((item) => <li key={item.words[0]} data-done={item.done || undefined}>{say(item.words)}{item.at && <small>{date(item.at)}</small>}</li>)}</ol>
       <Problem>{problem}</Problem>
       {canEdit && step === "draft" && <button type="button" className={styles.primary} disabled={busy} onClick={() => void run(() => advanceRequisition(boat, row.id, "Pending Approval"))}>{busy ? say(["Sending…", "Ipinapadala…"]) : say(["Send to the office", "Ipadala sa opisina"])}</button>}

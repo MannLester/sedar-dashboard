@@ -32,14 +32,18 @@ export function recordReason(record: RecordItem, day = manilaDay()): Words {
   return same(label(record, day));
 }
 
-/** Approved supplies the captain still has to check, for the Today page and the bell. */
+/** Requests the captain has to act on: sent back by the office, or approved and waiting to be checked, for the Today page and the bell. */
 export function captainDeliveries(requests: Requisition[], boat: number, access: Access): CaptainTask[] {
   if (!mayEdit(access, "vessel-requisitions")) return [];
-  return requests.filter((row) => row.boat === boat && deliveryNeedsBoat(row)).map((row) => {
+  const back = requests.filter((row) => row.boat === boat && row.status === "Pending Approval" && row.data.materialForm && row.data.returned).map((row): CaptainTask => ({
+    id: `request-${row.id}`, kind: "requests", late: false, name: same(row.data.materialForm!.purpose), why: [`Sent back: ${row.data.returned!.note}`, `Ibinalik: ${row.data.returned!.note}`],
+    href: requestUrl(access, boat, "SR", row.id), action: ["Fix request", "Itama ang hiling"],
+  }));
+  return [...back, ...requests.filter((row) => row.boat === boat && deliveryNeedsBoat(row)).map((row): CaptainTask => {
     const total = row.data.items?.length || 0, checked = checkedCount(row), answered = Object.values(row.data.delivery?.items || {}).some((item) => item.past?.length || item.reply);
     const why: Words = answered ? ["The office answered your problem.", "Sumagot na ang opisina sa problema."] : checked ? [`${checked} of ${total} items checked`, `${checked} sa ${total} item ang nasuri`] : ["Approved. Check the items when they arrive.", "Aprubado na. Suriin ang mga item pagdating."];
     return { id: `request-${row.id}`, kind: "requests", late: false, name: same(row.data.materialForm!.purpose), why, href: requestUrl(access, boat, "SR", row.id), action: ["Check delivery", "Suriin ang dumating"] };
-  });
+  })];
 }
 
 /** What the captain has to do, one plain line and one button each. A button only offers what this account may do. */
@@ -93,6 +97,6 @@ const activityWords: Record<string, string> = {
   "Maintenance checklist signed": "Napirmahan ang checklist", "Daily engine log signed": "Napirmahan ang araw-araw na engine log", "Safety drill recorded": "Naitala ang safety drill",
   "Document added": "Nagdagdag ng dokumento", "Crew member added": "Nagdagdag ng tauhan", "New copy uploaded": "Na-upload ang bagong kopya", "Renewal started": "Sinimulan ang renewal",
   "Material request sent": "Naipadala ang hiling na suplay", "Repair request sent": "Naipadala ang hiling na pagkumpuni", "Office received the request": "Natanggap ng opisina ang hiling",
-  "Request verified": "Na-verify ang hiling", "Delivery problem reported": "Iniulat ang problema sa dumating", "Office answered a delivery problem": "Sumagot ang opisina sa problema", "Request approved": "Naaprubahan ang hiling", "Repair completed": "Tapos na ang pagkumpuni", "Items arrived onboard": "Dumating na ang mga suplay", "Count corrected": "Itinama ang bilang",
+  "Request sent back": "Ibinalik ang hiling", "Request corrected and sent again": "Itinama at ipinadala muli ang hiling", "Request verified": "Na-verify ang hiling", "Delivery problem reported": "Iniulat ang problema sa dumating", "Office answered a delivery problem": "Sumagot ang opisina sa problema", "Request approved": "Naaprubahan ang hiling", "Repair completed": "Tapos na ang pagkumpuni", "Items arrived onboard": "Dumating na ang mga suplay", "Count corrected": "Itinama ang bilang",
 };
 export const activityFilipino = (text: string) => activityWords[text] || text.replace(/^Used /, "Gumamit ng ").replace(/^Received /, "Natanggap ang ");

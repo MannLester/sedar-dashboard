@@ -37,9 +37,11 @@ export function vesselActivity(boat: number, source: { records?: RecordItem[]; e
     const repair = row.kind === "SJR", subject = `${row.data.materialForm?.purpose || row.data.title} · ${row.kind}-${row.id}`;
     const add = (step: string, at: string | null | undefined, text: string, by: string | null) => { if (at) list.push({ id: `${row.kind}-${row.id}-${step}`, at, text, subject, by: by || "", section: "requisitions" }); };
     add("sent", row.created_at, repair ? "Repair request sent" : "Material request sent", row.requested_by);
-    add("received", row.data.materialReceipt?.at, "Office received the request", row.data.materialReceipt?.actor || "");
-    add("verified", row.data.materialVerification?.at, "Request verified", row.data.materialVerification?.actor || "");
-    add("approved", row.approved_at, "Request approved", row.approved_by);
+    add("received", row.data.materialReceipt?.at, "Office received the request", row.data.materialReceipt?.name || row.data.materialReceipt?.actor || "");
+    add("verified", row.data.materialVerification?.at, "Request verified", row.data.materialVerification?.name || row.data.materialVerification?.actor || "");
+    add("approved", row.approved_at, "Request approved", row.data.materialApproval?.name || row.approved_by);
+    for (const back of [...(row.data.returns || []), ...(row.data.returned ? [row.data.returned] : [])]) add(`back-${back.at}`, back.at, "Request sent back", back.name);
+    for (const back of row.data.returns || []) add(`again-${back.resentAt}`, back.resentAt, "Request corrected and sent again", row.requested_by);
     const checks = Object.values(row.data.delivery?.items || {}).flatMap((item) => [...(item.past || []), ...(item.reportedAt ? [{ reportedAt: item.reportedAt, reply: item.reply }] : [])]);
     for (const at of new Set(checks.map((check) => check.reportedAt))) add(`problem-${at}`, at, "Delivery problem reported", row.requested_by);
     for (const reply of checks.flatMap((check) => check.reply || [])) add(`reply-${reply.at}`, reply.at, "Office answered a delivery problem", reply.by);

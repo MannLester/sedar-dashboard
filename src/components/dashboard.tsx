@@ -15,6 +15,8 @@ import { useStock } from "./shared-inventory";
 import { drillAlerts, isDrillAlert } from "@/lib/safety-drills";
 import { boatStockRecords, stockRecordItem } from "@/lib/inventory-alerts";
 import { captainDeliveries } from "@/lib/captain-today";
+import { ToSignPage } from "./to-sign";
+import { useToSign } from "./use-to-sign";
 import { useBoatRequests } from "./use-boat-requests";
 import { InventoryAlerts, useNewRequests } from "./inventory-alerts";
 import { ShellSkeleton } from "@/components/shell-skeleton";
@@ -600,7 +602,10 @@ export default function Dashboard({ email }: { email: string }) {
   const inventoryManager = !vesselAccount && access.inventoryProfile === "inventory-manager";
   const newRequests = useNewRequests(inventoryManager);
   const boatRequests = useBoatRequests(1, vesselAccount && mayAccess(access, vesselPath(access, 1, "requisitions")));
-  const deliveries = vesselAccount ? captainDeliveries(boatRequests, 1, access) : [], alertCount = issues.length + deliveries.length;
+  const deliveries = vesselAccount ? captainDeliveries(boatRequests, 1, access) : [];
+  const toSign = useToSign(!inventoryManager || page === "sign");
+  // The Inventory Manager signs from the Requests page, so a second list would only repeat it.
+  const signing = !inventoryManager && toSign.roles.length > 0, signRows = signing ? toSign.rows : [], alertCount = issues.length + deliveries.length + signRows.length;
   const linkCount = (url: string) => inventoryManager && url === "/inventory?tab=requests" ? newRequests.requests.length : 0;
   const linkName = (name: string, url: string) => linkCount(url) ? `${t(name)}, ${linkCount(url)} ${msg("new", "bago")}` : t(name);
   const nav = vesselAccount ? [
@@ -643,6 +648,7 @@ export default function Dashboard({ email }: { email: string }) {
     page === "home" ||
     (page === "boats" && (!segments[1] || boats.includes(boat))) ||
     page === "todo" ||
+    path === "/sign" ||
     page === "menu";
   const list = records
     .filter((r) => r.boat === boat && r.section === section)
@@ -739,6 +745,7 @@ export default function Dashboard({ email }: { email: string }) {
           </button>
         </div>
         <nav aria-label={msg("Main navigation", "Pangunahing nabigasyon")}>
+          {signing && <div><Link className={path === "/sign" ? "active" : ""} aria-current={path === "/sign" ? "page" : undefined} href="/sign" aria-label={`${msg("To sign", "Pipirmahan")}, ${signRows.length}`} title={sidebarCollapsed ? `${msg("To sign", "Pipirmahan")}, ${signRows.length}` : undefined}><span><ShellIcon name="check" /></span><span className="sidebar-link-label">{msg("To sign", "Pipirmahan")}</span>{signRows.length > 0 && <b className="sidebar-count" aria-hidden="true">{signRows.length}</b>}</Link></div>}
           {nav.map(([icon, name, url], i) => allowed(url) && (
             <div key={url}>
               {inventoryManager ? i === 0 && <p className="nav-label">Inventory operations</p> : vesselAccount ? i === 0 && <p className="nav-label">Vessel operations</p> : <>
@@ -892,7 +899,7 @@ export default function Dashboard({ email }: { email: string }) {
                 <div>
                   <h2 id={alertsTitleId}>{msg("Alerts", "Mga abiso")}</h2>
                   <p>
-                    {vesselAccount ? alertCount ? msg(`${alertCount} ${alertCount === 1 ? "thing" : "things"} to do`, `${alertCount} kailangang gawin`) : msg("Nothing to do right now.", "Wala kang kailangang gawin ngayon.") : issues.length
+                    {signRows.length ? msg(`${signRows.length} to sign, ${alertCount - signRows.length} other ${alertCount - signRows.length === 1 ? "task" : "tasks"}`, `${signRows.length} pipirmahan, ${alertCount - signRows.length} iba pang gawain`) : vesselAccount ? alertCount ? msg(`${alertCount} ${alertCount === 1 ? "thing" : "things"} to do`, `${alertCount} kailangang gawin`) : msg("Nothing to do right now.", "Wala kang kailangang gawin ngayon.") : issues.length
                       ? msg(
                           `${issues.length} outstanding tasks across your fleet`,
                           `${issues.length} natitirang gawain sa mga bangka`,
@@ -914,6 +921,10 @@ export default function Dashboard({ email }: { email: string }) {
                 </button>
               </div>
               <div className="alerts-list">
+                {signRows.map((row) => <button className="alert-item" key={`sign-${row.id}`} onClick={() => { document.getElementById(alertsPopoverId)?.hidePopover(); router.push("/sign"); }}>
+                  <span className="alert-indicator amber" aria-hidden="true">!</span>
+                  <div><strong>{row.data.materialForm?.purpose || row.data.title}</strong><p>Sedar {row.boat} · SR-{row.id}</p><StatusBadge status="Submitted">{msg("Needs your signature", "Kailangan ng pirma mo")}</StatusBadge></div><span aria-hidden="true">&#8250;</span>
+                </button>)}
                 {deliveries.map((task) => <button className="alert-item" key={task.id} onClick={() => { document.getElementById(alertsPopoverId)?.hidePopover(); router.push(task.href); }}>
                   <span className="alert-indicator amber" aria-hidden="true">!</span>
                   <div><strong>{msg(...task.name)}</strong><p>{msg(...task.why)}</p><StatusBadge status="Approved">{msg(...task.action)}</StatusBadge></div><span aria-hidden="true">&#8250;</span>
@@ -944,7 +955,7 @@ export default function Dashboard({ email }: { email: string }) {
                       <span aria-hidden="true">&#8250;</span>
                     </button>
                   ))
-                ) : !deliveries.length && (
+                ) : !deliveries.length && !signRows.length && (
                   <div className="alerts-empty">
                     <span aria-hidden="true">&#10003;</span>
                     <strong>{t("All good")}</strong>
@@ -1622,6 +1633,7 @@ export default function Dashboard({ email }: { email: string }) {
                   ))}
                 </>
               )}
+              {path === "/sign" && <ToSignPage {...toSign} />}
               {page === "menu" && (
                 <>
                   <h1>{t("Settings")}</h1>
@@ -1686,6 +1698,7 @@ export default function Dashboard({ email }: { email: string }) {
         <Link href={`${vesselUrl()}?view=pages`} aria-current={captainView === "pages" ? "page" : undefined}>{msg("All pages", "Lahat ng pahina")}</Link>
       </nav> : <nav className="bottom-nav" aria-label={msg("Mobile navigation", "Nabigasyon sa mobile")}>
         {(inventoryManager ? nav : [
+          ...(signing ? [["check", "To sign", "/sign"]] : []),
           ["overview", "Home", "/"],
           ["fleet", "Boats", "/boats"],
           ["tasks", "To do", "/todo"],
@@ -1700,9 +1713,10 @@ export default function Dashboard({ email }: { email: string }) {
             <span>
               <ShellIcon name={i} />
               {n === "To do" && <b>{issues.length}</b>}
+              {u === "/sign" && signRows.length > 0 && <b>{signRows.length}</b>}
               {linkCount(u) > 0 && <b>{linkCount(u)}</b>}
             </span>
-            {t(n)}
+            {u === "/sign" ? msg("To sign", "Pipirmahan") : t(n)}
           </Link>
         ))}
         <form action={signOut}><button type="submit">{t("Sign out")}</button></form>

@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { createRequisition, type RequisitionData } from '@/app/requisition-actions';
+import { createRequisition, resendMaterialRequest, type Requisition, type RequisitionData } from '@/app/requisition-actions';
 import { minimumFor, stockItems } from '@/lib/inventory-review';
 import { remainingOnboard } from '@/lib/linked-pages';
 import { useStock } from './shared-inventory';
@@ -15,30 +15,32 @@ const localNow = () => new Date().toLocaleString('sv-SE', {timeZone:'Asia/Manila
 /** `rob` stays undefined until someone types it, so it follows the onboard inventory. */
 type Row = { name: string; sku: string; unit: string; quantity: string; rob?: string; remarks: string };
 const blank = (): Row => ({name:'',sku:'',unit:'pcs',quantity:'',remarks:''});
-export function MaterialRequisitionForm({ boat, saved, prefill = [], onSent }: { boat: number; saved?: RequisitionData; prefill?: string[]; onSent?: () => void }) {
+export function MaterialRequisitionForm({ boat, saved: original, revise, prefill = [], onSent }: { boat: number; saved?: RequisitionData; revise?: { id: number; onDone: (rows: Requisition[]) => void; onCancel: () => void }; prefill?: string[]; onSent?: () => void }) {
+  // While a request is being corrected, its old signatures no longer count and are not shown.
+  const saved = revise ? undefined : original;
   const finish = useClearWhenLeft(onSent);
   const asked = stockItems.filter(item=>prefill.includes(item.id)).slice(0,30);
-  const access = useAccess(); const router = useRouter(); const form = saved?.materialForm;
-  const [date,setDate] = useState(form?.requestDate || localNow().slice(0,10));
-  const [time,setTime] = useState(form?.requestTime || localNow().slice(11,16));
+  const access = useAccess(); const router = useRouter(); const form = original?.materialForm;
+  const [date,setDate] = useState(saved && form?.requestDate || localNow().slice(0,10));
+  const [time,setTime] = useState(saved && form?.requestTime || localNow().slice(11,16));
   const [department,setDepartment] = useState(form?.department || '');
   const [addressedTo,setAddressedTo] = useState(form?.addressedTo || '');
   const [purpose,setPurpose] = useState(form?.purpose || (asked.length ? `Restock ${asked.map(item=>item.name).join(', ')}`.slice(0,2000) : ''));
-  const [rows,setRows] = useState<Row[]>(saved?.items?.map(i=>({name:i.name,sku:i.sku,unit:i.unit,quantity:String(i.quantity),rob:String(i.current),remarks:i.remarks || ''})) || (asked.length ? asked.map(item=>({...blank(),name:item.name,sku:item.id,unit:item.unit})) : [blank()]));
+  const [rows,setRows] = useState<Row[]>(original?.items?.map(i=>({name:i.name,sku:i.sku,unit:i.unit,quantity:String(i.quantity),rob:String(i.current),remarks:i.remarks || ''})) || (asked.length ? asked.map(item=>({...blank(),name:item.name,sku:item.id,unit:item.unit})) : [blank()]));
   const { data: stock } = useStock(!saved);
   const onboard = (row: Row) => row.rob ?? remainingOnboard(stock,row.sku,boat);
-  const [signature,setSignature] = useState<RequestSignature>(form?.signature || []);
+  const [signature,setSignature] = useState<RequestSignature>(saved ? form?.signature || [] : []);
   const [busy,setBusy] = useState(false); const [error,setError] = useState('');
   const readOnly = !!saved || !mayEdit(access,'vessel-requisitions') || access.id === 'local-demo';
   const update = (index:number, change:Partial<Row>) => setRows(old=>old.map((row,i)=>i===index?{...row,...change}:row));
   async function submit(event:React.FormEvent) {
     event.preventDefault(); if(readOnly || busy || !signatureComplete(signature)) return;
     setBusy(true);setError('');
-    try { await createRequisition(boat,'SR',{ title:purpose.slice(0,250), targetDate:date, materialForm:{requestDate:date,requestTime:time,department,addressedTo,purpose,requestedBy:access.email,signature}, items:rows.map((row,i)=>({sku:row.sku || `REQUEST-${i+1}`,name:row.name,unit:row.unit,quantity:Number(row.quantity),current:Number(onboard(row)),minimum:0,remarks:row.remarks})) }); finish(); router.push(vesselPath(access,boat,'requisitions')+'?created=submitted&type=SR'); }
+    try { const data: RequisitionData = { title:purpose.slice(0,250), targetDate:date, materialForm:{requestDate:date,requestTime:time,department,addressedTo,purpose,requestedBy:access.email,signature}, items:rows.map((row,i)=>({sku:row.sku || `REQUEST-${i+1}`,name:row.name,unit:row.unit,quantity:Number(row.quantity),current:Number(onboard(row)),minimum:0,remarks:row.remarks})) }; if(revise){revise.onDone(await resendMaterialRequest(boat,revise.id,data));return;} await createRequisition(boat,'SR',data); finish(); router.push(vesselPath(access,boat,'requisitions')+'?created=submitted&type=SR'); }
     catch(cause){setError(cause instanceof Error?cause.message:'Unable to submit request.');setBusy(false);}
   }
   return <section className={styles.page} aria-label="Material requisition form">
-    {!saved && <><p className={styles.eyebrow}>VESSEL OPERATIONS / MATERIAL REQUEST</p><h1>Requisition Form</h1>{asked.length>0 && <p className={styles.prefilled} role="status"><strong>{asked.length===1?asked[0].name:`${asked.length} items`}</strong> {asked.length===1?'is':'are'} already on the form. Enter how many you need, fill in the blanks, then sign at the bottom.</p>}</>}
+    {!saved && !revise && <><p className={styles.eyebrow}>VESSEL OPERATIONS / MATERIAL REQUEST</p><h1>Requisition Form</h1>{asked.length>0 && <p className={styles.prefilled} role="status"><strong>{asked.length===1?asked[0].name:`${asked.length} items`}</strong> {asked.length===1?'is':'are'} already on the form. Enter how many you need, fill in the blanks, then sign at the bottom.</p>}</>}
     <form onSubmit={submit}>
       <div className={styles.paper}>
         <div className={styles.formHeader}><strong>SMS-C</strong><div><strong>SEDAR TUG SERVICES CORP.</strong><p>Batangas, Philippines</p><b>SAFETY MANAGEMENT SYSTEM PART C<br/>CHECKLIST &amp; FORMS</b></div><div>Rev. No: 3 - 06/26<br/>Eff. Date: June 11, 2026<br/>Form No: SM-023</div></div>
@@ -54,11 +56,11 @@ export function MaterialRequisitionForm({ boat, saved, prefill = [], onSent }: {
         </fieldset>
         <div className={styles.signatures}>
           <div><strong>Requested by</strong><p>{form?.requestedBy || access.email}</p><RequestSignaturePad signature={signature} onChange={setSignature} disabled={readOnly || busy} label="Requested by signature" />{!readOnly && <><small>Draw your signature above to enable submission.</small><button type="button" disabled={busy} onClick={()=>setSignature([])}>Clear signature</button></>}<p>Date: {date}</p></div>
-          {officeSignatures.map(({key,label})=>{const signed=saved?.[key];return <div key={label}><strong>{label}</strong>{signed ? <><p>{signed.name || signed.actor}</p><RequestSignaturePad signature={signed.signature} disabled label={`${label} signature`}/><p>Date: {new Date(signed.at).toLocaleString('en-GB',{timeZone:'Asia/Manila'})}</p></> : <><div className={styles.signatureBlank}/><small>Signature over printed name</small><p>Date:</p></>}</div>;})}
+          {officeSignatures.map(({key,label})=>{const signed=saved?.[key];return <div key={label}><strong>{label}</strong>{signed ? <><p>{signed.name || signed.actor}{signed.role && <small> {signed.role}</small>}</p><RequestSignaturePad signature={signed.signature} disabled label={`${label} signature`}/><p>Date: {new Date(signed.at).toLocaleString('en-GB',{timeZone:'Asia/Manila'})}</p></> : <><div className={styles.signatureBlank}/><small>Signature over printed name</small><p>Date:</p></>}</div>;})}
         </div>
       </div>
       {error && <p role="alert" className={styles.error}>{error}</p>}
-      {!saved && <div className={styles.actions}><Link href={vesselPath(access,boat,'requisitions')}>Cancel</Link>{!readOnly && signatureComplete(signature) && <button type="submit" disabled={busy}>{busy?'Submitting...':'Submit requisition'}</button>}</div>}
+      {!saved && <div className={styles.actions}>{revise?<button type="button" disabled={busy} onClick={revise.onCancel}>Cancel</button>:<Link href={vesselPath(access,boat,'requisitions')}>Cancel</Link>}{!readOnly && signatureComplete(signature) && <button type="submit" disabled={busy}>{busy?'Submitting...':revise?'Send again':'Submit requisition'}</button>}</div>}
     </form>
   </section>;
 }

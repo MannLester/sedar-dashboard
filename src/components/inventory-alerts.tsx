@@ -11,7 +11,7 @@ import { StatusBadge } from "./status-badge";
 const month = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }).slice(0, 7);
 
 type NewRequests = { requests: Requisition[]; failed: boolean };
-/** Boat requests that need the office: a signature, or an answer to a delivery problem. Shared by the bell and the Requests link. */
+/** Boat requests that need this account: a signature, or an answer to a delivery problem. Shared by the bell and the Requests link. */
 export function useNewRequests(enabled: boolean): NewRequests {
   const [requests, setRequests] = useState<Requisition[]>([]);
   const [failed, setFailed] = useState(false);
@@ -20,7 +20,7 @@ export function useNewRequests(enabled: boolean): NewRequests {
     let active = true;
     const check = () => {
       if (document.visibilityState !== "visible") return;
-      loadMaterialInbox().then((rows) => { if (active) { setRequests(rows.filter((row) => materialRequestStatus(row) === "Submitted" || nextSignature(row) || problemReported(row))); setFailed(false); } }).catch(() => { if (active) setFailed(true); });
+      loadMaterialInbox().then((rows) => { if (active) { setRequests(rows.filter((row) => problemReported(row) || (nextSignature(row) ? !row.turn || row.turn.mine : materialRequestStatus(row) === "Submitted"))); setFailed(false); } }).catch(() => { if (active) setFailed(true); });
     };
     check();
     const timer = setInterval(check, 30000);

@@ -1,9 +1,11 @@
 "use server";
 
-import { deliveryComplete, itemState, nextSignature, problemValid, readyToReport, signatureComplete, type DeliveredItem, type Delivery, type DeliveryAnswer, type ItemProblem, type MaterialForm, type OfficeSignature, type RequestSignature, type Signed } from "@/lib/material-request";
+import { deliveryComplete, itemState, officeSignatures, problemValid, readyToReport, signatureComplete, type DeliveredItem, type Delivery, type DeliveryAnswer, type ItemProblem, type MaterialForm, type OfficeSignature, type PastSentBack, type RequestSignature, type SentBack, type Signed } from "@/lib/material-request";
 import { getAccess } from "@/lib/access";
 import { dataset, supabase } from "@/lib/fleet-store";
 import { mayAccess, mayEdit, vesselPath } from "@/lib/permissions";
+import { personName, signTurn, type SignTurn } from "@/lib/signing";
+import { loadSigning, withTurns } from "@/lib/signing-store";
 
 export type RequisitionItem = {
   sku: string; name: string; quantity: number; unit: string; unitCost?: number; category?: string;
@@ -11,7 +13,7 @@ export type RequisitionItem = {
 };
 export type RequisitionLine = { description: string; hours: number; cost?: number; system?: string; serviceType?: string; vendor?: string };
 export type RequisitionData = {
-  materialReceipt?: Signed; materialVerification?: Signed; materialApproval?: Signed; delivery?: Delivery; materialForm?: MaterialForm; title: string; system?: string; priority?: string; vendor?: string; justification?: string;
+  materialReceipt?: Signed; materialVerification?: Signed; materialApproval?: Signed; delivery?: Delivery; returned?: SentBack; returns?: PastSentBack[]; round?: number; materialForm?: MaterialForm; title: string; system?: string; priority?: string; vendor?: string; justification?: string;
   pmsReference?: string; serviceType?: string; targetDate?: string; category?: string;
   deliveryPort?: string; items?: RequisitionItem[]; scope?: RequisitionLine[];
   requestingOfficer?: string; attachments?: { id: string; name: string }[];
@@ -20,6 +22,8 @@ export type Requisition = {
   id: number; boat: number; kind: "SJR" | "SR"; status: "Draft" | "Pending Approval" | "Approved" | "Completed";
   data: RequisitionData; requested_by: string; approved_by: string | null; completed_by: string | null;
   created_at: string; approved_at: string | null; completed_at: string | null;
+  /** Whose signature is next. Worked out when the request is loaded, never saved. */
+  turn?: SignTurn;
 };
 const key = (kind: "SJR" | "SR", assignedVessel?: string | null) => assignedVessel ? "vessel-requisitions" : kind === "SJR" ? "vessel-maintenance" : "vessel-inventory";
 const validString = (value: unknown, max = 250) => typeof value === "string" && value.trim().length > 0 && value.length <= max;
@@ -53,13 +57,15 @@ async function requireAccess(boat: number, kind: "SJR" | "SR", write: boolean) {
 }
 export async function loadRequisitions(boat: number): Promise<Requisition[]> {
   const access = await requireAccess(boat, "SJR", false);
+  return withTurns(await readRequisitions(boat, access), access.email);
+}
+async function readRequisitions(boat: number, access: Awaited<ReturnType<typeof requireAccess>>): Promise<Requisition[]> {
   if (process.env.NODE_ENV === "development" && access.id === "local-demo" &&
       (!process.env.SUPABASE_URL || !process.env.SUPABASE_SECRET_KEY)) return [];
   return (await supabase(`/rest/v1/vessel_requisitions?dataset=eq.${encodeURIComponent(dataset())}&boat=eq.${boat}&select=id,boat,kind,status,data,requested_by,approved_by,completed_by,created_at,approved_at,completed_at&order=id.desc`)).json();
 }
-export async function createRequisition(boat: number, kind: "SJR" | "SR", data: RequisitionData, draft = false) {
-  if (kind !== "SJR" && kind !== "SR") throw new Error("Invalid requisition type.");
-  const access = await requireAccess(boat, kind, true);
+/** Checks what was typed and returns only what the sender is allowed to set. */
+async function checkedData(access: { email: string }, boat: number, kind: "SJR" | "SR", data: RequisitionData, draft: boolean): Promise<RequisitionData> {
   if (!data || !validString(data.title) || (!draft && !validDate(data.targetDate)) || (data.targetDate && !validDate(data.targetDate)) || JSON.stringify(data).length > 250000)
     throw new Error("Enter a title and valid target date.");
   if (data.attachments && (!Array.isArray(data.attachments) || data.attachments.length > 5 ||
@@ -67,7 +73,7 @@ export async function createRequisition(boat: number, kind: "SJR" | "SR", data: 
     throw new Error("Invalid supporting files.");
   if (data.materialForm) data = { ...data, materialForm: { ...data.materialForm, requestedBy: access.email } };
   // Signatures and deliveries are only ever added by their own actions.
-  data = { ...data, materialReceipt: undefined, materialVerification: undefined, materialApproval: undefined, delivery: undefined };
+  data = { ...data, materialReceipt: undefined, materialVerification: undefined, materialApproval: undefined, delivery: undefined, returned: undefined, returns: undefined, round: undefined };
   if (!draft) validateSubmission(kind, data);
   if (kind === "SR" && !draft) {
     const stockIds = (data.items ?? []).map((item) => item.stockRecordId).filter(Boolean);
@@ -77,6 +83,12 @@ export async function createRequisition(boat: number, kind: "SJR" | "SR", data: 
         throw new Error("A stock item no longer belongs to this vessel.");
     }
   }
+  return data;
+}
+export async function createRequisition(boat: number, kind: "SJR" | "SR", data: RequisitionData, draft = false) {
+  if (kind !== "SJR" && kind !== "SR") throw new Error("Invalid requisition type.");
+  const access = await requireAccess(boat, kind, true);
+  data = await checkedData(access, boat, kind, data, draft);
   await supabase("/rest/v1/vessel_requisitions", {
     method: "POST",
     headers: { Prefer: "return=minimal" },
@@ -108,20 +120,59 @@ async function requireInventoryInbox(write = false) {
   return access;
 }
 export async function loadMaterialInbox(): Promise<Requisition[]> {
-  await requireInventoryInbox();
+  const access = await requireInventoryInbox();
+  return withTurns(await readInbox(), access.email);
+}
+async function readInbox(): Promise<Requisition[]> {
   return (await supabase(`/rest/v1/vessel_requisitions?dataset=eq.${encodeURIComponent(dataset())}&kind=eq.SR&status=neq.Draft&select=*&order=id.desc`)).json();
 }
-/** Adds the next office signature. The last one approves the request, and only then can the boat confirm the delivery. */
-export async function signMaterialRequest(id: number, key: OfficeSignature, name: string, signature: RequestSignature): Promise<Requisition[]> {
-  const access = await requireInventoryInbox(true);
-  if (!Number.isSafeInteger(id) || id < 1 || !validString(name, 120) || !signatureComplete(signature)) throw new Error('Enter the printed name and sign before saving.');
-  const row = (await loadMaterialInbox()).find(r=>r.id===id);
-  if (!row) throw new Error('Material request unavailable.');
-  if (nextSignature(row)?.key !== key) throw new Error('This request has changed. Reload and try again.');
-  const signed: Signed = { actor: access.email, name: name.trim(), at: new Date().toISOString(), signature };
-  const query = new URLSearchParams({dataset:`eq.${dataset()}`,id:`eq.${id}`,kind:'eq.SR',status:'eq.Pending Approval',[`data->${key}`]:'is.null'});
-  await patchOne(query, { data: { ...row.data, [key]: signed }, ...(key === 'materialApproval' ? { status: 'Approved', approved_by: access.email, approved_at: signed.at } : {}) });
-  return loadMaterialInbox();
+export type ToSign = { roles: string[]; rows: Requisition[] };
+/** What is waiting for this account's signature, with the roles it holds. Any signed-in account may ask. */
+export async function loadToSign(): Promise<ToSign> {
+  const access = await getAccess();
+  if (!access || access.id === "local-demo") return { roles: [], rows: [] };
+  const { setup, people } = await loadSigning();
+  const roles = setup.roles.filter((role) => people[access.id] && Object.values(setup.holders[role.id] || {}).some((ids) => ids.includes(access.id))).map((role) => role.name);
+  if (!roles.length) return { roles, rows: [] };
+  const rows = await (await supabase(`/rest/v1/vessel_requisitions?dataset=eq.${encodeURIComponent(dataset())}&kind=eq.SR&status=eq.Pending%20Approval&select=*&order=id.asc`)).json() as Requisition[];
+  return { roles, rows: rows.map((row) => ({ ...row, turn: signTurn(row, setup, people, access.email) })).filter((row) => row.turn?.mine) };
+}
+/** The request, if it is this account's turn to sign exactly the version it was shown. */
+async function requireTurn(id: number, box: OfficeSignature, round: number) {
+  const access = await getAccess();
+  if (!access || access.id === "local-demo" || !Number.isSafeInteger(id) || id < 1) throw new Error("Access denied.");
+  const { setup, people } = await loadSigning();
+  const row = (await (await supabase(`/rest/v1/vessel_requisitions?dataset=eq.${encodeURIComponent(dataset())}&kind=eq.SR&id=eq.${id}&select=*`)).json() as Requisition[]).find((item) => item.id === id);
+  const turn = row && signTurn(row, setup, people, access.email);
+  if (!row || !turn?.mine || turn.key !== box || (row.data.round || 0) !== round) throw new Error("This request has changed. Reload and try again.");
+  const query = new URLSearchParams({ dataset: `eq.${dataset()}`, id: `eq.${id}`, kind: "eq.SR", status: "eq.Pending Approval", [`data->${box}`]: "is.null", "data->returned": "is.null", "data->>round": round ? `eq.${round}` : "is.null" });
+  return { row, turn, query, email: access.email, name: personName(people[access.id]) };
+}
+/** Adds this account's signature. The last one approves the request, and only then can the boat confirm the delivery. */
+export async function signMaterialRequest(id: number, box: OfficeSignature, round: number, signature: RequestSignature): Promise<void> {
+  if (!signatureComplete(signature)) throw new Error("Sign before saving.");
+  const { row, turn, query, email, name } = await requireTurn(id, box, round);
+  const signed: Signed = { actor: email, name, role: turn.role, at: new Date().toISOString(), signature };
+  await patchOne(query, { data: { ...row.data, [box]: signed }, ...(box === "materialApproval" ? { status: "Approved", approved_by: email, approved_at: signed.at } : {}) });
+}
+/** Returns the request to the boat with a reason. Nobody can sign it until the boat sends it again. */
+export async function sendBackMaterialRequest(id: number, box: OfficeSignature, round: number, note: string): Promise<void> {
+  if (!validString(note, 500)) throw new Error("Write what needs to change.");
+  const { row, turn, query, email, name } = await requireTurn(id, box, round);
+  const returned: SentBack = { note: note.trim(), by: email, name, role: turn.role, box: turn.label, at: new Date().toISOString() };
+  await patchOne(query, { data: { ...row.data, returned } });
+}
+/** The corrected request. Every signature starts over, because the request is no longer the one that was signed. */
+export async function resendMaterialRequest(boat: number, id: number, input: RequisitionData): Promise<Requisition[]> {
+  const access = await requireAccess(boat, "SR", true);
+  const row = (await readRequisitions(boat, access)).find((item) => item.id === id && item.kind === "SR"), returned = row?.data.returned;
+  if (!row || !returned || row.status !== "Pending Approval" || !input?.materialForm) throw new Error("This request has changed. Reload and try again.");
+  if (access.assignedVessel !== `sedar-${boat}` && row.requested_by !== access.email) throw new Error("Only the sender can correct this request.");
+  const data = await checkedData(access, boat, "SR", input, false);
+  const signed = officeSignatures.flatMap((box) => { const given = row.data[box.key]; return given ? [{ box: box.label, name: given.name || given.actor, at: given.at }] : []; });
+  const query = new URLSearchParams({ dataset: `eq.${dataset()}`, id: `eq.${id}`, boat: `eq.${boat}`, kind: "eq.SR", status: "eq.Pending Approval", "data->returned->>at": `eq.${returned.at}` });
+  await patchOne(query, { data: { ...data, round: (row.data.round || 0) + 1, returns: [...row.data.returns || [], { ...returned, resentAt: new Date().toISOString(), signed }] } });
+  return loadRequisitions(boat);
 }
 /** Saves only if the request is still as we read it, so two people can never overwrite each other. */
 async function patchOne(query: URLSearchParams, body: unknown) {
@@ -132,7 +183,7 @@ const deliveryVersion = (row: Requisition) => row.data.delivery ? `eq.${row.data
 async function requireDelivery(boat: number, id: number) {
   const access = await requireAccess(boat,'SR',true);
   if (access.assignedVessel !== `sedar-${boat}` || !Number.isSafeInteger(id) || id < 1) throw new Error('Only the assigned tugboat account can confirm a delivery.');
-  const row = (await loadRequisitions(boat)).find(r=>r.id===id && r.kind==='SR');
+  const row = (await readRequisitions(boat, access)).find(r=>r.id===id && r.kind==='SR');
   if (!row?.data.materialForm) throw new Error('Request unavailable.');
   const query = new URLSearchParams({dataset:`eq.${dataset()}`,id:`eq.${id}`,boat:`eq.${boat}`,kind:'eq.SR',status:'eq.Approved','data->delivery->>version':deliveryVersion(row)});
   return { access, row, query };
@@ -166,7 +217,7 @@ export async function reportDeliveryProblems(boat: number, id: number): Promise<
 export async function answerDeliveryProblem(id: number, index: number, action: DeliveryAnswer, note: string): Promise<Requisition[]> {
   const access = await requireInventoryInbox(true);
   if (!Number.isSafeInteger(id) || id < 1 || !Number.isInteger(index) || !['resend', 'close'].includes(action) || typeof note !== 'string' || note.length > 300 || action === 'close' && !note.trim()) throw new Error('Write why this item will not be delivered.');
-  const row = (await loadMaterialInbox()).find(r=>r.id===id);
+  const row = (await readInbox()).find(r=>r.id===id);
   if (!row || row.status !== 'Approved' || itemState(row, index) !== 'reported') throw new Error('This request has changed. Reload and try again.');
   const item = row.data.delivery!.items[index], reply = { action, note: note.trim(), at: new Date().toISOString(), by: access.email };
   const next: DeliveredItem = action === 'close' ? { ...item, reply } : { received: false, at: item.at, by: item.by, past: [...item.past || [], { problem: item.problem!, photo: item.photo, reportedAt: item.reportedAt!, reply }] };

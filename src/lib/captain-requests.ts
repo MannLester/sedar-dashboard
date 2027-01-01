@@ -2,7 +2,7 @@ import type { Requisition } from "@/app/requisition-actions";
 import type { Words } from "./captain-today";
 import { deliveryNeedsBoat } from "./material-request";
 
-export type RequestStep = "draft" | "waiting" | "open" | "done";
+export type RequestStep = "fix" | "draft" | "waiting" | "open" | "done";
 /** Where a request stands, in the captain's words, and the one thing the captain can do about it. */
 export function requestStep(row: Requisition): { step: RequestStep; words: Words; confirm?: Words } {
   const repair = row.kind === "SJR";
@@ -15,6 +15,7 @@ export function requestStep(row: Requisition): { step: RequestStep; words: Words
     step: "open", words: material ? ["Approved. Check the items when they arrive.", "Aprubado na. Suriin ang mga item pagdating."] : ["Approved by the office", "Inaprubahan na ng opisina"],
     confirm: material ? undefined : repair ? ["The repair is finished", "Tapos na ang pagkumpuni"] : ["All items have arrived", "Dumating na ang lahat"],
   };
+  if (material && row.data.returned) return { step: "fix", words: ["Sent back. Fix it and send it again.", "Ibinalik. Itama at ipadala muli."] };
   if (material && row.data.materialReceipt) return { step: "waiting", words: row.data.materialVerification ? ["Verified. Waiting for approval.", "Na-verify na. Hinihintay ang pag-apruba."] : ["Received by the office. Waiting for the other signatures.", "Natanggap ng opisina. Hinihintay ang ibang pirma."] };
   return { step: "waiting", words: ["Sent. Waiting for the office.", "Naipadala na. Hinihintay ang opisina."] };
 }

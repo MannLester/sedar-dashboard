@@ -43,7 +43,7 @@ export function CaptainToday({ boat, records, requests, date, lang, setLang }: L
       <div className={styles.main}>
         {!tasks.length && <p className={styles.clear}><ShellIcon name="check" />{say(["Nothing to do right now. All records are up to date.", "Wala kang kailangang gawin ngayon. Maayos ang lahat ng tala."])}</p>}
         {late.length > 0 && <TaskList title={say(late.some((task) => task.kind === "consumables") ? [`Do these first (${late.length})`, `Unahin ang mga ito (${late.length})`] : [`Late: do these first (${late.length})`, `Huli na: unahin ang mga ito (${late.length})`])} tasks={late} say={say} late />}
-        {deliveries.length > 0 && <TaskList title={say([`Supplies to check (${deliveries.length})`, `Mga suplay na susuriin (${deliveries.length})`])} tasks={deliveries} say={say} />}
+        {deliveries.length > 0 && <TaskList title={say([`Requests to act on (${deliveries.length})`, `Mga hiling na may gagawin ka (${deliveries.length})`])} tasks={deliveries} say={say} />}
         {soon.length > 0 && <FoldList title={say([`Coming up (${soon.length})`, `Malapit na (${soon.length})`])} fold={late.length > 0}>{soon.map((task) => <TaskRow key={task.id} task={task} say={say} />)}</FoldList>}
       </div>
       <aside className={styles.side}>

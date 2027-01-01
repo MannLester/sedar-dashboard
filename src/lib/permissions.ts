@@ -14,7 +14,7 @@ export type TabKey = typeof permissionGroups[number]["tabs"][number][0];
 export type Permission = { allowAccess: boolean; allowEdits: boolean };
 export type Permissions = Record<TabKey, Permission>;
 export type AssignedVessel = "sedar-1" | null;
-export type DeveloperUser = { id: string; email: string; joined: string; developer: boolean; permissions: Permissions; assignedVessel?: AssignedVessel };
+export type DeveloperUser = { id: string; email: string; name?: string; joined: string; developer: boolean; permissions: Permissions; assignedVessel?: AssignedVessel };
 export const developerEmail = "devgods@admin.com";
 export function defaultPermissions(edit = false): Permissions {
   return Object.fromEntries(permissionGroups.flatMap(group => group.tabs.map(([key]) =>
@@ -62,6 +62,8 @@ export function routeKey(path: string): TabKey | null {
   return ({ documents: "documents", crew: "crew", inventory: "inventory", maintenance: "maintenance", reports: "reports", todo: "todo", menu: "menu" } as Record<string, TabKey>)[parts[0]] || null;
 }
 export function mayAccess(access: Access, path: string) {
+  // Anyone may be given a signing role. The page itself only lists what this account can sign.
+  if (path === '/sign') return true;
   if (path === '/document-control' || path.startsWith('/document-control/')) return !access.assignedVessel && (access.developer || !!access.documentsManager);
   if (access.documentsManager && !access.developer) return false;
   if (access.assignedVessel && path === "/chief-engineer/monitoring")
