@@ -2,8 +2,9 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { createRequisition, loadRequisitions, resendMaterialRequest, type Requisition, type RequisitionData } from "@/app/requisition-actions";
+import { createRequisition, loadRequisitions, resendRequest, type Requisition, type RequisitionData } from "@/app/requisition-actions";
 import { shrinkPhoto } from "@/lib/attachments";
+import { uploadSupport } from "@/lib/request-files";
 import { quantityProblem } from "@/lib/captain-requests";
 import { stockItems } from "@/lib/inventory-review";
 import { openRequestFor, remainingOnboard, requestUrl } from "@/lib/linked-pages";
@@ -38,8 +39,9 @@ type Line = { key: number; sku: string; name: string; unit: string; quantity: st
 let lineKey = 0;
 const lineFor = (item: { id: string; name: string; unit: string }): Line => ({ key: ++lineKey, sku: item.id, name: item.name, unit: item.unit, quantity: "", onboard: "", remarks: "" });
 
+export type Revise = { row: Requisition; onDone: (rows: Requisition[]) => void };
 /** The questions behind the official Requisition Form (SM-023). What is sent fills that form exactly. */
-export function CaptainSupplyForm({ boat, prefill, onSent, revise }: Props & { prefill: string[]; revise?: { row: Requisition; onDone: (rows: Requisition[]) => void } }) {
+export function CaptainSupplyForm({ boat, prefill, onSent, revise }: Props & { prefill: string[]; revise?: Revise }) {
   const access = useAccess(), send = useSend(boat, onSent);
   const say: Say = useWords();
   const { data: stock } = useStock();
@@ -89,7 +91,7 @@ export function CaptainSupplyForm({ boat, prefill, onSent, revise }: Props & { p
         materialForm: { requestDate: date, requestTime: now.slice(11, 16), department: group, addressedTo: sendTo.trim(), purpose: reason.trim(), requestedBy: access.email, signature },
         items: lines.map((line, index) => ({ sku: line.sku || `REQUEST-${index + 1}`, name: line.name, unit: line.unit.trim(), quantity: Number(line.quantity), current: Number(onboard(line)), minimum: 0, remarks: line.remarks.trim() })),
       };
-      if (revise) revise.onDone(await resendMaterialRequest(boat, revise.row.id, data));
+      if (revise) revise.onDone(await resendRequest(boat, revise.row.id, data));
       else await send("SR", data);
     } catch { setProblem(say(notSent)); setBusy(false); }
   }
@@ -138,68 +140,83 @@ const systems: { value: string; label: [string, string] }[] = [
   { value: "Main Engines", label: ["Engine", "Makina"] }, { value: "Twin Z-Drive", label: ["Z-Drive", "Z-Drive"] }, { value: "Towing Winch", label: ["Towing winch", "Towing winch"] },
   { value: "Hull & Rudder", label: ["Hull or rudder", "Katawan o timon"] }, { value: "Safety & Fire", label: ["Safety or fire", "Kaligtasan o sunog"] }, { value: "Other", label: ["Other", "Iba pa"] },
 ];
-export function CaptainRepairForm({ boat, onSent }: Props) {
+/** The questions behind the official Ship Job Requisition Form (SM-024). What is sent fills that form exactly. */
+export function CaptainRepairForm({ boat, onSent, revise }: Props & { revise?: Revise }) {
   const send = useSend(boat, onSent), access = useAccess();
   const say: Say = useWords();
-  const [system, setSystem] = useState(""), [title, setTitle] = useState(""), [details, setDetails] = useState("");
-  const [priority, setPriority] = useState(""), [day, setDay] = useState(""), [name, setName] = useState(""), [vendor, setVendor] = useState("");
-  const [photos, setPhotos] = useState<{ file: File; url: string }[]>([]);
+  const old = revise?.row.data, form = old?.jobForm, oldDepartment = form?.department || "", known = ["Engine", "Deck"].includes(oldDepartment);
+  const [system, setSystem] = useState(old ? systems.some((item) => item.value === old.system) ? old.system! : "Other" : ""), [title, setTitle] = useState(old?.title || ""), [details, setDetails] = useState(old?.justification || ""), [workSpec, setWorkSpec] = useState(form?.workSpec || "");
+  const [department, setDepartment] = useState(oldDepartment && !known ? "Other" : oldDepartment), [otherDepartment, setOtherDepartment] = useState(known ? "" : oldDepartment), [location, setLocation] = useState(form?.location || "");
+  const [priority, setPriority] = useState(old?.priority || ""), [day, setDay] = useState(old?.targetDate || ""), [name, setName] = useState(form?.requesterName || ""), [suggested, setSuggested] = useState(form?.suggested || ""), [remarks, setRemarks] = useState(form?.remarks || "");
+  const [kept, setKept] = useState(old?.attachments || []), [photos, setPhotos] = useState<{ file: File; url: string }[]>([]), [signature, setSignature] = useState<RequestSignature>([]);
   const [busy, setBusy] = useState(false), [problem, setProblem] = useState("");
+  const count = kept.length + photos.length;
   const addPhotos = async (files: FileList | null) => {
     setProblem("");
     try {
-      const added = await Promise.all(Array.from(files || []).slice(0, 5 - photos.length).map(async (file) => { const photo = await shrinkPhoto(file); return { file: photo, url: URL.createObjectURL(photo) }; }));
-      setPhotos((all) => [...all, ...added].slice(0, 5));
+      const added = await Promise.all(Array.from(files || []).slice(0, 5 - count).map(async (file) => { const photo = await shrinkPhoto(file); return { file: photo, url: URL.createObjectURL(photo) }; }));
+      setPhotos((all) => [...all, ...added].slice(0, 5 - kept.length));
     } catch { setProblem(say(["This photo cannot be used. Take a new one or choose another.", "Hindi magamit ang larawang ito. Kumuha ng bago o pumili ng iba."])); }
   };
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (busy) return;
+    const group = department === "Other" ? otherDepartment.trim() : department;
     if (!system) return setProblem(say(["Choose which part of the boat.", "Piliin kung aling bahagi ng bangka."]));
     if (!title.trim()) return setProblem(say(["Write what needs repair.", "Isulat kung ano ang kailangang kumpunihin."]));
     if (!details.trim()) return setProblem(say(["Describe what is wrong.", "Ilarawan kung ano ang sira."]));
+    if (!group) return setProblem(say(["Choose the department.", "Piliin ang departamento."]));
+    if (!location.trim()) return setProblem(say(["Write the location.", "Isulat ang lokasyon."]));
     if (!priority) return setProblem(say(["Choose how urgent it is.", "Piliin kung gaano kaapurahan."]));
-    if (!day || day < manilaDay()) return setProblem(say(["Choose a date from today onward.", "Pumili ng petsa mula ngayon."]));
-    if (!name.trim()) return setProblem(say(["Write your name or position.", "Isulat ang pangalan o posisyon mo."]));
+    if (!day || day < manilaDay() && day !== old?.targetDate) return setProblem(say(["Choose a date from today onward.", "Pumili ng petsa mula ngayon."]));
+    if (!name.trim()) return setProblem(say(["Write your name.", "Isulat ang pangalan mo."]));
+    if (!signatureComplete(signature)) return setProblem(say(["Sign in the box first.", "Pumirma muna sa kahon."]));
     setBusy(true); setProblem("");
     try {
-      const attachments: { id: string; name: string }[] = [];
-      for (const { file } of photos) {
-        const upload = new FormData();
-        upload.set("boat", String(boat)); upload.set("kind", "SJR"); upload.set("file", file);
-        const response = await fetch("/api/requisition-files", { method: "POST", body: upload });
-        if (!response.ok) throw new Error("Photo not saved");
-        attachments.push(await response.json());
-      }
-      // The office picks the contractor, the kind of service and the hours, so none of them is guessed here.
-      await send("SJR", { title: title.trim(), requestingOfficer: name.trim(), priority, targetDate: day, justification: details.trim(), system, serviceType: "For office to decide", vendor: vendor.trim() || "For office to decide",
-        scope: [{ description: title.trim(), hours: 0, system }], attachments });
+      const attachments = [...kept];
+      for (const { file } of photos) attachments.push(await uploadSupport(boat, file));
+      const data: RequisitionData = { title: title.trim(), justification: details.trim(), system, priority, targetDate: day, attachments,
+        jobForm: { requestDate: manilaDay(), department: group, location: location.trim(), workSpec: workSpec.trim() || undefined, remarks: remarks.trim() || undefined, suggested: suggested.trim() || undefined, requesterName: name.trim(), requestedBy: access.email, signature } };
+      if (revise) revise.onDone(await resendRequest(boat, revise.row.id, data));
+      else await send("SJR", data);
     } catch { setProblem(say(notSent)); setBusy(false); }
   }
+  const text = (id: string, label: [string, string], value: string, set: (value: string) => void, max: number, rows = 0) => <div className={styles.field}><label htmlFor={id}>{say(label)}</label>{rows
+    ? <textarea id={id} rows={rows} maxLength={max} value={value} onChange={(event) => { set(event.target.value); setProblem(""); }} /> : <input id={id} maxLength={max} value={value} onChange={(event) => { set(event.target.value); setProblem(""); }} />}</div>;
+  const choose = (set: (value: string) => void) => (value: string) => { set(value); setProblem(""); };
   return <div className={`${today.page} ${styles.narrow}`}>
-    <BackLink href={vesselPath(access, boat, "requisitions")}>{say(["Back to Requests", "Bumalik sa mga hiling"])}</BackLink>
-    <h1>{say(["Ask for a repair", "Humiling ng pagkumpuni"])}</h1>
+    <BackLink href={revise ? requestUrl(access, boat, "SJR", revise.row.id) : vesselPath(access, boat, "requisitions")}>{revise ? say(["Back to the request", "Bumalik sa hiling"]) : say(["Back to Requests", "Bumalik sa mga hiling"])}</BackLink>
+    <h1>{revise ? say(["Fix this request", "Itama ang hiling na ito"]) : say(["Ask for a repair", "Humiling ng pagkumpuni"])}</h1>
+    {old?.returned && <div className={styles.issue}><strong>{say(["The office said:", "Sabi ng opisina:"])} {old.returned.note}</strong></div>}
     {!mayEdit(access, "vessel-requisitions") ? <Problem>{say(viewOnly)}</Problem> : <form className={styles.form} onSubmit={submit} noValidate>
       <section>
         <h2>1. {say(["What is broken?", "Ano ang sira?"])}</h2>
-        <Choices label={say(["Which part of the boat?", "Aling bahagi ng bangka?"])} value={system} onChange={(value) => { setSystem(value); setProblem(""); }} options={systems.map((option) => ({ value: option.value, label: say(option.label) }))} />
-        <div className={styles.field}><label htmlFor="repair">{say(["What needs repair?", "Ano ang kailangang kumpunihin?"])}</label><input id="repair" maxLength={250} value={title} onChange={(event) => setTitle(event.target.value)} /></div>
-        <div className={styles.field}><label htmlFor="wrong">{say(["What is wrong with it?", "Ano ang problema nito?"])}</label><textarea id="wrong" rows={4} maxLength={2000} value={details} onChange={(event) => setDetails(event.target.value)} /></div>
-        {photos.length > 0 && <ul className={styles.photos}>{photos.map((photo, index) => <li key={photo.url}><Image unoptimized src={photo.url} width={130} height={100} alt={say([`Photo ${index + 1}`, `Larawan ${index + 1}`])} /><button type="button" onClick={() => setPhotos((all) => all.filter((other) => other !== photo))}>{say(["Remove", "Alisin"])}</button></li>)}</ul>}
-        {photos.length < 5 && <label className={`${styles.secondary} ${styles.upload}`}>{say(["Add photos (optional)", "Magdagdag ng larawan (hindi kailangan)"])}<input type="file" accept="image/*" multiple onChange={(event) => { void addPhotos(event.target.files).finally(() => { event.target.value = ""; }); }} /></label>}
+        <Choices label={say(["Which part of the boat?", "Aling bahagi ng bangka?"])} value={system} onChange={choose(setSystem)} options={systems.map((option) => ({ value: option.value, label: say(option.label) }))} />
+        {text("repair", ["What needs repair?", "Ano ang kailangang kumpunihin?"], title, setTitle, 250)}
+        {text("wrong", ["What is wrong with it?", "Ano ang problema nito?"], details, setDetails, 2000, 4)}
+        {text("work", ["What work should be done? (optional)", "Anong trabaho ang dapat gawin? (hindi kailangan)"], workSpec, setWorkSpec, 4000, 3)}
+        {count > 0 && <ul className={styles.photos}>{kept.map((file, index) => <li key={file.id}>{/\.pdf$/i.test(file.name) ? file.name : <Image unoptimized src={`/api/requisition-files?id=${encodeURIComponent(file.id)}`} width={130} height={100} alt={say([`Photo ${index + 1}`, `Larawan ${index + 1}`])} />}<button type="button" onClick={() => setKept((all) => all.filter((other) => other !== file))}>{say(["Remove", "Alisin"])}</button></li>)}
+          {photos.map((photo, index) => <li key={photo.url}><Image unoptimized src={photo.url} width={130} height={100} alt={say([`Photo ${kept.length + index + 1}`, `Larawan ${kept.length + index + 1}`])} /><button type="button" onClick={() => setPhotos((all) => all.filter((other) => other !== photo))}>{say(["Remove", "Alisin"])}</button></li>)}</ul>}
+        {count < 5 && <label className={`${styles.secondary} ${styles.upload}`}>{say(["Add photos (optional)", "Magdagdag ng larawan (hindi kailangan)"])}<input type="file" accept="image/*" multiple onChange={(event) => { void addPhotos(event.target.files).finally(() => { event.target.value = ""; }); }} /></label>}
       </section>
       <section>
-        <h2>2. {say(["When is it needed?", "Kailan ito kailangan?"])}</h2>
-        <Choices label={say(["How urgent is it?", "Gaano ito kaapurahan?"])} value={priority} onChange={(value) => { setPriority(value); setProblem(""); }} options={[{ value: "Urgent", label: say(["Urgent", "Apurahan"]) }, { value: "Routine", label: say(["It can wait", "Puwedeng maghintay"]) }, { value: "Drydock", label: say(["Next drydock", "Sa susunod na drydock"]) }]} />
-        <div className={styles.field}><label htmlFor="needed">{say(["Needed by", "Kailangan sa"])}</label><input id="needed" type="date" min={manilaDay()} value={day} onChange={(event) => setDay(event.target.value)} /></div>
+        <h2>2. {say(["Where and when?", "Saan at kailan?"])}</h2>
+        <Choices label={say(["Which department?", "Anong departamento?"])} value={department} onChange={choose(setDepartment)} options={[{ value: "Engine", label: say(["Engine", "Makina"]) }, { value: "Deck", label: "Deck" }, { value: "Other", label: say(["Other", "Iba pa"]) }]} />
+        {department === "Other" && text("department", ["Write the department", "Isulat ang departamento"], otherDepartment, setOtherDepartment, 250)}
+        {text("location", ["Location, such as Batangas Port", "Lokasyon, gaya ng Batangas Port"], location, setLocation, 250)}
+        <Choices label={say(["How urgent is it?", "Gaano ito kaapurahan?"])} value={priority} onChange={choose(setPriority)} options={[{ value: "Urgent", label: say(["Urgent", "Apurahan"]) }, { value: "Routine", label: say(["It can wait", "Puwedeng maghintay"]) }, { value: "Drydock", label: say(["Next drydock", "Sa susunod na drydock"]) }]} />
+        <div className={styles.field}><label htmlFor="needed">{say(["Needed by", "Kailangan sa"])}</label><input id="needed" type="date" min={manilaDay()} value={day} onChange={(event) => { setDay(event.target.value); setProblem(""); }} /></div>
+        {text("vendor", ["Who should do the job? (optional)", "Sino ang dapat gumawa? (hindi kailangan)"], suggested, setSuggested, 250)}
+        {text("remarks", ["Remarks (optional)", "Iba pang tala (hindi kailangan)"], remarks, setRemarks, 2000, 2)}
       </section>
       <section>
-        <h2>3. {say(["Who is asking?", "Sino ang humihiling?"])}</h2>
-        <div className={styles.field}><label htmlFor="asker">{say(["Your name or position", "Pangalan o posisyon mo"])}</label><input id="asker" maxLength={250} value={name} onChange={(event) => setName(event.target.value)} /></div>
-        <div className={styles.field}><label htmlFor="vendor">{say(["Contractor you suggest (optional)", "Mungkahing contractor (hindi kailangan)"])}</label><input id="vendor" maxLength={250} value={vendor} onChange={(event) => setVendor(event.target.value)} /></div>
+        <h2>3. {say(["Sign with your finger", "Pumirma gamit ang daliri"])}</h2>
+        {text("asker", ["Your name", "Pangalan mo"], name, setName, 250)}
+        <div className={styles.signature}><RequestSignaturePad signature={signature} onChange={(value) => { setSignature(value); setProblem(""); }} disabled={busy} label="Requested by signature" />
+          {signature.length > 0 && <button type="button" className={styles.link} onClick={() => setSignature([])}>{say(["Clear and sign again", "Burahin at pumirma muli"])}</button>}</div>
       </section>
       <Problem>{problem}</Problem>
-      <button type="submit" className={styles.primary} disabled={busy}>{busy ? say(["Sending…", "Ipinapadala…"]) : say(["Send to the office", "Ipadala sa opisina"])}</button>
+      <button type="submit" className={styles.primary} disabled={busy}>{busy ? say(["Sending…", "Ipinapadala…"]) : say(revise ? ["Send again", "Ipadala muli"] : ["Send to the office", "Ipadala sa opisina"])}</button>
     </form>}
   </div>;
 }

@@ -7,12 +7,14 @@ import { requestStep, requestTitle, type RequestStep } from "@/lib/captain-reque
 import type { Words } from "@/lib/captain-today";
 import { requestsChanged } from "@/lib/inventory-alerts";
 import { requestUrl } from "@/lib/linked-pages";
+import { onForm } from "@/lib/material-request";
 import { turnNames } from "@/lib/signing";
 import { mayEdit, vesselPath } from "@/lib/permissions";
 import { useAccess } from "./access-provider";
 import { CaptainDelivery } from "./captain-delivery";
-import { CaptainSupplyForm } from "./captain-request-forms";
+import { CaptainRepairForm, CaptainSupplyForm } from "./captain-request-forms";
 import { BackLink, Problem, type Say } from "./captain-parts";
+import { JobRequisitionPaper } from "./job-requisition-form";
 import { MaterialRequisitionForm } from "./material-requisition-form";
 import { ShellIcon } from "./shell-icon";
 import { useWords } from "./use-language";
@@ -47,13 +49,16 @@ export function CaptainRequests({ boat }: { boat: number }) {
 
   if (opened) {
     const row = rows?.find((item) => item.id === opened);
-    if (params.has("fix") && row?.data.returned && row.data.materialForm) return <CaptainSupplyForm key={`${row.id}-${row.data.round || 0}`} boat={boat} prefill={[]} onSent={() => {}} revise={{ row, onDone: (fresh) => { setRows(fresh); requestsChanged(); router.replace(`${requestUrl(access, boat, "SR", row.id)}&sent=1`); } }} />;
+    if (params.has("fix") && row?.data.returned) {
+      const form = { boat, onSent: () => {}, revise: { row, onDone: (fresh: Requisition[]) => { setRows(fresh); requestsChanged(); router.replace(`${requestUrl(access, boat, row.kind, row.id)}&sent=1`); } } }, key = `${row.id}-${row.data.round || 0}`;
+      return row.data.jobForm ? <CaptainRepairForm key={key} {...form} /> : <CaptainSupplyForm key={key} prefill={[]} {...form} />;
+    }
     return <div className={`${today.page} ${styles.narrow}`}>
       <div className={styles.noPrint}><BackLink href={params.has("form") ? requestUrl(access, boat, row?.kind || "SR", opened) : home}>{params.has("form") ? say(["Back to the request", "Bumalik sa hiling"]) : say(["Back to Requests", "Bumalik sa mga hiling"])}</BackLink></div>
       {offline}{loading}
       {rows && !row && <p className={styles.lead}>{say(["This request is no longer here.", "Wala na rito ang hiling na ito."])}</p>}
-      {row && (params.has("form") && row.data.materialForm
-        ? <><button type="button" className={`${styles.secondary} ${styles.noPrint}`} onClick={() => window.print()}>{say(["Print", "I-print"])}</button><div className={styles.paper}><MaterialRequisitionForm key={row.id} boat={boat} saved={row.data} /></div></>
+      {row && (params.has("form") && onForm(row)
+        ? <><button type="button" className={`${styles.secondary} ${styles.noPrint}`} onClick={() => window.print()}>{say(["Print", "I-print"])}</button><div className={styles.paper}>{row.data.jobForm ? <JobRequisitionPaper row={row} /> : <MaterialRequisitionForm key={row.id} boat={boat} saved={row.data} />}</div></>
         : <RequestPage key={row.id} {...{ row, boat, canEdit, say, date }} sent={params.has("sent")} onChange={(fresh) => { setRows(fresh); requestsChanged(); }} />)}
     </div>;
   }
@@ -93,6 +98,11 @@ function RequestPage({ row, boat, canEdit, say, date, sent, onChange }: { row: R
       { words: ["The office received it", "Natanggap ng opisina"] as Words, at: row.data.materialReceipt?.at, done: !!row.data.materialReceipt },
       { words: ["The office verified it", "Na-verify ng opisina"] as Words, at: row.data.materialVerification?.at, done: !!row.data.materialVerification },
     ] : []),
+    ...(row.data.jobForm ? [
+      { words: ["The office received it", "Natanggap ng opisina"] as Words, at: row.data.jobReceipt?.at, done: !!row.data.jobReceipt },
+      { words: ["Technical verified it", "Na-verify ng technical"] as Words, at: row.data.jobVerification?.at, done: !!row.data.jobVerification },
+      { words: ["The supervisor noted it", "Nabasa ng supervisor"] as Words, at: row.data.jobNote?.at, done: !!row.data.jobNote },
+    ] : []),
     { words: ["The office approved it", "Inaprubahan ng opisina"], at: row.approved_at, done: !!row.approved_at },
     { words: repair ? ["The repair is finished", "Tapos na ang pagkumpuni"] : ["The items arrived", "Dumating na ang mga hiniling"], at: row.completed_at, done: step === "done" },
     ...(row.data.stock?.lines?.some((line) => line.supply || line.direct) ? [{ words: ["Added to your boat’s inventory", "Naidagdag sa imbentaryo ng bangka"] as Words, at: row.data.stock.at, done: true }] : []),
@@ -103,12 +113,14 @@ function RequestPage({ row, boat, canEdit, say, date, sent, onChange }: { row: R
     {step === "fix" && row.data.returned && <section className={styles.card}>
       <h2>{say(["The office sent this back", "Ibinalik ito ng opisina"])}</h2>
       <div className={styles.issue}><strong>{row.data.returned.note}</strong><p>{[row.data.returned.name, row.data.returned.role].filter(Boolean).join(", ")}</p></div>
-      {canEdit && <Link className={styles.primary} href={`${requestUrl(access, boat, "SR", row.id)}&fix=1`}>{say(["Fix this request", "Itama ang hiling na ito"])}</Link>}
+      {canEdit && <Link className={styles.primary} href={`${requestUrl(access, boat, row.kind, row.id)}&fix=1`}>{say(["Fix this request", "Itama ang hiling na ito"])}</Link>}
     </section>}
     <section className={styles.card}>
       <h2>{say(words)}</h2>
       {step === "waiting" && row.turn && <p className={styles.lead}>{row.turn.people.length ? say([`Next to sign: ${turnNames(row.turn)}`, `Susunod na pipirma: ${turnNames(row.turn)}`]) : say(["The office still has to choose who signs next.", "Pipiliin pa ng opisina kung sino ang susunod na pipirma."])}</p>}
       <ol className={styles.progress}>{steps.map((item) => <li key={item.words[0]} data-done={item.done || undefined}>{say(item.words)}{item.at && <small>{date(item.at)}</small>}</li>)}</ol>
+      {row.data.jobPlan?.doneBy && <p className={styles.lead}>{say(["Who will do it", "Sino ang gagawa"])}: <strong>{row.data.jobPlan.doneBy}</strong></p>}
+      {row.data.jobPlan?.releaseDate && <p className={styles.lead}>{say(["Expected to be finished", "Inaasahang matapos"])}: <strong>{date(row.data.jobPlan.releaseDate)}</strong></p>}
       <Problem>{problem}</Problem>
       {canEdit && step === "draft" && <button type="button" className={styles.primary} disabled={busy} onClick={() => void run(() => advanceRequisition(boat, row.id, "Pending Approval"))}>{busy ? say(["Sending…", "Ipinapadala…"]) : say(["Send to the office", "Ipadala sa opisina"])}</button>}
       {canEdit && confirm && !asking && <button type="button" className={styles.primary} onClick={() => setAsking(true)}>{say(confirm)}</button>}
@@ -121,11 +133,11 @@ function RequestPage({ row, boat, canEdit, say, date, sent, onChange }: { row: R
     {checking && <CaptainDelivery {...{ row, boat, canEdit, say, onChange }} />}
     {!(checking) && <section className={styles.card}>
       <h2>{say(repair ? ["What needs repair", "Ano ang kukumpunihin"] : ["What was asked for", "Ano ang hiniling"])}</h2>
-      <ul className={styles.lines}>{repair ? (row.data.scope || []).map((line, index) => <li key={index}>{line.description}</li>)
+      <ul className={styles.lines}>{repair ? row.data.jobForm ? <li>{row.data.title}</li> : (row.data.scope || []).map((line, index) => <li key={index}>{line.description}</li>)
         : (row.data.items || []).map((item, index) => <li key={index}><span>{item.name}{item.remarks && <small>{item.remarks}</small>}{row.data.delivery?.items[index]?.reply && <small>{say(["Not delivered", "Hindi naihatid"])}: {row.data.delivery.items[index].reply!.note}</small>}</span><strong>{item.quantity.toLocaleString()} {item.unit}{row.data.delivery?.items[index]?.photo && <a className={styles.sub} href={`/api/requisition-files?id=${encodeURIComponent(row.data.delivery.items[index].photo!)}`} target="_blank" rel="noreferrer">{say(["See photo", "Tingnan ang larawan"])}</a>}</strong></li>)}</ul>
       {repair && row.data.justification && <p className={styles.lead}>{row.data.justification}</p>}
       {!!row.data.attachments?.length && <div>{row.data.attachments.map((file, index) => <a key={file.id} className={styles.back} href={`/api/requisition-files?id=${encodeURIComponent(file.id)}`} target="_blank" rel="noreferrer">{say([`Open photo ${index + 1}`, `Buksan ang larawan ${index + 1}`])}</a>)}</div>}
     </section>}
-    {material && <Link className={styles.secondary} href={`${requestUrl(access, boat, row.kind, row.id)}&form=1`}>{say(["See or print the official form", "Tingnan o i-print ang opisyal na form"])}</Link>}
+    {onForm(row) && step !== "draft" && <Link className={styles.secondary} href={`${requestUrl(access, boat, row.kind, row.id)}&form=1`}>{say(["See or print the official form", "Tingnan o i-print ang opisyal na form"])}</Link>}
   </>;
 }

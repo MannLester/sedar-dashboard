@@ -4,16 +4,16 @@ import { accountsRequest } from "./auth";
 import { dataset, supabase } from "./fleet-store";
 import { nextSignature } from "./material-request";
 import { normalizePermissions } from "./permissions";
-import { anyOffice, applySigningChange, defaultSetup, signTurn, upgradeSetup, type People, type SigningChange, type SigningPerson, type SigningSetup } from "./signing";
+import { anyOffice, applySigningChange, boxSetting, defaultSetup, officeFor, signingDocuments, signTurn, upgradeSetup, type People, type SigningChange, type SigningPerson, type SigningSetup } from "./signing";
 
 type AccountRow = { id: string; email: string; full_name: string | null; role: string; permissions: unknown; assigned_vessel: string | null; inventory_profile: string | null; documents_manager: boolean | null };
 const columns = "id,email,full_name,role,permissions,assigned_vessel,inventory_profile,documents_manager";
-const person = (account: AccountRow): SigningPerson => ({ id: account.id, email: account.email, name: account.full_name || "", office: isOffice(account) });
-/** Shore accounts the administrator trusts to edit Inventory. New sign-ups are read-only, so they never count. */
-function isOffice(account: AccountRow) {
+const person = (account: AccountRow): SigningPerson => ({ id: account.id, email: account.email, name: account.full_name || "", office: trusted(account, "inventory"), repairs: trusted(account, "maintenance") });
+/** Shore accounts the administrator trusts to edit this tab. New sign-ups are read-only, so they never count. */
+function trusted(account: AccountRow, tab: "inventory" | "maintenance") {
   if (account.assigned_vessel || account.documents_manager && account.role !== "developer") return false;
   const permissions = normalizePermissions(account.permissions);
-  return account.role === "developer" || permissions.inventory.allowAccess && permissions.inventory.allowEdits;
+  return account.role === "developer" || permissions[tab].allowAccess && permissions[tab].allowEdits;
 }
 async function accounts(query: string): Promise<AccountRow[]> {
   const response = await accountsRequest(query);
@@ -32,7 +32,7 @@ export async function loadSigning(): Promise<{ setup: SigningSetup; people: Peop
   return { setup, people: Object.fromEntries(found.map((account) => [account.id, person(account)])) };
 }
 /** True when this account may sign at least one box that is open to the whole office. */
-export const signsForOffice = (setup: SigningSetup, me: SigningPerson | undefined) => !!me?.office && Object.values(setup.boxes).some((boxes) => Object.values(boxes).includes(anyOffice));
+export const signsForOffice = (setup: SigningSetup, me: SigningPerson | undefined) => signingDocuments.some((document) => officeFor(document.id, me) && document.boxes.some((box) => boxSetting(setup, document.id, box.key) === anyOffice));
 /** Saves one change on top of the latest setup, so two administrators never overwrite each other. */
 export async function saveSigningChange(change: SigningChange, actor: string): Promise<SigningSetup> {
   for (let attempt = 0; attempt < 4; attempt++) {

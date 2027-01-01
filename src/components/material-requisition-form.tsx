@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { createRequisition, resendMaterialRequest, type Requisition, type RequisitionData } from '@/app/requisition-actions';
+import { createRequisition, resendRequest, type Requisition, type RequisitionData } from '@/app/requisition-actions';
 import { minimumFor, stockItems } from '@/lib/inventory-review';
 import { remainingOnboard } from '@/lib/linked-pages';
 import { useStock } from './shared-inventory';
@@ -36,7 +36,7 @@ export function MaterialRequisitionForm({ boat, saved: original, revise, prefill
   async function submit(event:React.FormEvent) {
     event.preventDefault(); if(readOnly || busy || !signatureComplete(signature)) return;
     setBusy(true);setError('');
-    try { const data: RequisitionData = { title:purpose.slice(0,250), targetDate:date, materialForm:{requestDate:date,requestTime:time,department,addressedTo,purpose,requestedBy:access.email,signature}, items:rows.map((row,i)=>({sku:row.sku || `REQUEST-${i+1}`,name:row.name,unit:row.unit,quantity:Number(row.quantity),current:Number(onboard(row)),minimum:0,remarks:row.remarks})) }; if(revise){revise.onDone(await resendMaterialRequest(boat,revise.id,data));return;} await createRequisition(boat,'SR',data); finish(); router.push(vesselPath(access,boat,'requisitions')+'?created=submitted&type=SR'); }
+    try { const data: RequisitionData = { title:purpose.slice(0,250), targetDate:date, materialForm:{requestDate:date,requestTime:time,department,addressedTo,purpose,requestedBy:access.email,signature}, items:rows.map((row,i)=>({sku:row.sku || `REQUEST-${i+1}`,name:row.name,unit:row.unit,quantity:Number(row.quantity),current:Number(onboard(row)),minimum:0,remarks:row.remarks})) }; if(revise){revise.onDone(await resendRequest(boat,revise.id,data));return;} await createRequisition(boat,'SR',data); finish(); router.push(vesselPath(access,boat,'requisitions')+'?created=submitted&type=SR'); }
     catch(cause){setError(cause instanceof Error?cause.message:'Unable to submit request.');setBusy(false);}
   }
   return <section className={styles.page} aria-label="Material requisition form">

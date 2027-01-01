@@ -1,4 +1,5 @@
 import { getAccess } from "@/lib/access";
+import { loadToSign } from "@/app/requisition-actions";
 import { dataset, supabase } from "@/lib/fleet-store";
 import { mayAccess, mayEdit, vesselPath, type Access } from "@/lib/permissions";
 
@@ -34,12 +35,18 @@ export async function GET(request: Request) {
     const id = new URL(request.url).searchParams.get("id");
     if (!access || !id || !id.startsWith(`${dataset()}/`)) return new Response("Unavailable", { status: 404 });
     const boat = Number(id.split("/")[1]);
-    if (!Number.isInteger(boat) || !(officeInbox(access) || mayAccess(access, vesselPath(access, boat, "requisitions"))))
-      return new Response("Forbidden", { status: 403 });
+    const viewer = Number.isInteger(boat) && mayAccess(access, vesselPath(access, boat, "requisitions"));
+    if (!Number.isInteger(boat)) return new Response("Forbidden", { status: 403 });
+    // Someone asked to sign a repair may see its photos, even without access to that boat's pages.
+    if (!viewer && (await loadToSign()).rows.some((row) => row.boat === boat && row.data.attachments?.some((file) => file.id === id))) return await fileResponse(id);
+    if (!viewer && !officeInbox(access)) return new Response("Forbidden", { status: 403 });
     const rows = await (await supabase(`/rest/v1/vessel_requisitions?dataset=eq.${encodeURIComponent(dataset())}&boat=eq.${boat}${officeInbox(access) ? "&kind=eq.SR" : ""}&select=data`)).json() as { data: { attachments?: { id: string }[]; delivery?: { items: Record<string, { photo?: string; past?: { photo?: string }[] }> } } }[];
     if (!rows.some((row) => row.data.attachments?.some((file) => file.id === id) || Object.values(row.data.delivery?.items || {}).some((item) => item.photo === id || item.past?.some((round) => round.photo === id))))
       return new Response("Unavailable", { status: 404 });
-    const file = await supabase(`/storage/v1/object/requisition-support/${id}`);
-    return new Response(file.body, { headers: { "Content-Type": file.headers.get("Content-Type") || "application/octet-stream", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+    return await fileResponse(id);
   } catch { return new Response("File unavailable.", { status: 503 }); }
+}
+async function fileResponse(id: string) {
+  const file = await supabase(`/storage/v1/object/requisition-support/${id}`);
+  return new Response(file.body, { headers: { "Content-Type": file.headers.get("Content-Type") || "application/octet-stream", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
 }

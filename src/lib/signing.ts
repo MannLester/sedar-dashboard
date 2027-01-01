@@ -1,5 +1,5 @@
 import type { Requisition } from "@/app/requisition-actions";
-import { nextSignature, officeSignatures, type OfficeSignature } from "./material-request";
+import { jobSignatures, nextSignature, officeSignatures, signaturesFor, type OfficeSignature } from "./material-request";
 
 /** Office roles cover every boat. Boat roles are held for one boat at a time. */
 export type SigningRole = { id: string; name: string; scope: "office" | "boat" };
@@ -7,9 +7,9 @@ export type SigningRole = { id: string; name: string; scope: "office" | "boat" }
 export type SigningSetup = { roles: SigningRole[]; holders: Record<string, Record<string, string[]>>; boxes: Record<string, Record<string, string>>;
   /** Documents where each box must be signed by a different person. Off unless the administrator turns it on. */
   onePerBox?: Record<string, boolean>; version?: number };
-/** `office` marks accounts that count for a box set to "Any office account". */
-export type SigningPerson = { id: string; email: string; name: string; office?: boolean };
-/** In place of a role: any office account that may edit Inventory. */
+/** `office` marks accounts that count for a box set to "Any office account", and `repairs` those that count for repairs only. */
+export type SigningPerson = { id: string; email: string; name: string; office?: boolean; repairs?: boolean };
+/** In place of a role: any office account that may edit Inventory or, for repairs, Maintenance. */
 export const anyOffice = "*office", anyOfficeName = "Any office account";
 export type People = Record<string, SigningPerson>;
 export const boatNumbers = [1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -17,7 +17,11 @@ export const boatNumbers = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 /** Every document whose signature boxes are assigned to roles. */
 export const signingDocuments = [
   { id: "supply", name: "Supply request (SM-023)", note: "Delivered after the last signature", first: "Requested by", firstWho: "The boat that sends it", boxes: officeSignatures as readonly { key: string; label: string }[] },
+  { id: "repair", name: "Repair request (SM-024)", note: "Approved after the last signature", first: "Requested by", firstWho: "The boat that sends it", boxes: jobSignatures as readonly { key: string; label: string }[] },
 ] as const;
+const documentOf = (row: Requisition) => row.data.jobForm ? "repair" : "supply";
+/** A box nobody has set yet is open to the whole office. */
+export const boxSetting = (setup: SigningSetup, document: string, box: string) => setup.boxes[document]?.[box] ?? anyOffice;
 
 /** Sample job titles, used until the administrator changes them. */
 export const defaultSetup = (inventoryManagers: string[] = []): SigningSetup => ({
@@ -38,20 +42,21 @@ export const upgradeSetup = (setup: SigningSetup): SigningSetup => setup.version
 const place = (role: SigningRole, boat: number) => role.scope === "office" ? "all" : String(boat);
 export const roleHolders = (setup: SigningSetup, role: SigningRole | undefined, boat: number, people: People) =>
   role ? (setup.holders[role.id]?.[place(role, boat)] || []).flatMap((id) => people[id] || []) : [];
-const anyBox = (setup: SigningSetup, document: string, box: string) => setup.boxes[document]?.[box] === anyOffice;
+const anyBox = (setup: SigningSetup, document: string, box: string) => boxSetting(setup, document, box) === anyOffice;
+export const officeFor = (document: string, person: SigningPerson | undefined) => !!person && !!(person.office || document === "repair" && person.repairs);
 /** Everyone who may sign one box for one boat. */
-const boxPeople = (setup: SigningSetup, document: string, box: string, boat: number, people: People) =>
-  anyBox(setup, document, box) ? Object.values(people).filter((person) => person.office) : roleHolders(setup, boxRole(setup, document, box), boat, people);
-export const boxRole = (setup: SigningSetup, document: string, box: string) => setup.roles.find((role) => role.id === setup.boxes[document]?.[box]);
+export const boxPeople = (setup: SigningSetup, document: string, box: string, boat: number, people: People) =>
+  anyBox(setup, document, box) ? Object.values(people).filter((person) => officeFor(document, person)) : roleHolders(setup, boxRole(setup, document, box), boat, people);
+export const boxRole = (setup: SigningSetup, document: string, box: string) => setup.roles.find((role) => role.id === boxSetting(setup, document, box));
 
 /** Whose turn it is to sign. `people` leaves out the sender and, when the document asks for it, anyone who already signed. */
 export type SignTurn = { key: OfficeSignature; label: string; role: string; any: boolean; people: SigningPerson[]; mine: boolean };
 export function signTurn(row: Requisition, setup: SigningSetup, people: People, email: string): SignTurn | undefined {
   const step = nextSignature(row);
   if (!step) return undefined;
-  const any = anyBox(setup, "supply", step.key), role = boxRole(setup, "supply", step.key);
-  const signed = new Set([row.requested_by, ...(setup.onePerBox?.supply ? officeSignatures.map((box) => row.data[box.key]?.actor) : [])]);
-  const able = boxPeople(setup, "supply", step.key, row.boat, people).filter((person) => !signed.has(person.email));
+  const document = documentOf(row), any = anyBox(setup, document, step.key), role = boxRole(setup, document, step.key);
+  const signed = new Set([row.requested_by, ...(setup.onePerBox?.[document] ? signaturesFor(row).map((box) => row.data[box.key]?.actor) : [])]);
+  const able = boxPeople(setup, document, step.key, row.boat, people).filter((person) => !signed.has(person.email));
   return { key: step.key, label: step.label, role: any ? anyOfficeName : role?.name || "No role chosen", any, people: able, mine: able.some((person) => person.email === email) };
 }
 export const personName = (person: SigningPerson) => person.name || person.email;
@@ -121,7 +126,7 @@ export function signingWarnings(setup: SigningSetup, people: People): string[] {
     for (const boat of boats) {
       const held = document.boxes.map((box) => boxPeople(setup, document.id, box.key, boat, people).map((person) => person.id));
       const missing = roles.filter((_, index) => !held[index].length);
-      for (const role of missing) { const name = role?.name || "an office account that can edit Inventory", list = empty.get(name) || []; if (!list.includes(boat)) empty.set(name, [...list, boat]); }
+      for (const role of missing) { const name = role?.name || `an office account that can edit Inventory${document.id === "repair" ? " or Maintenance" : ""}`, list = empty.get(name) || []; if (!list.includes(boat)) empty.set(name, [...list, boat]); }
       if (setup.onePerBox?.[document.id] && !missing.length && !enoughPeople(held)) short.push(boat);
     }
     const where = (list: number[]) => boats.length > 1 && list.length < boats.length ? ` for Sedar ${list.join(", ")}` : "";

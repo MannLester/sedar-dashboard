@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { changeSigning, saveFullName } from "@/app/signing-actions";
-import { anyOffice, anyOfficeName, boatNumbers, boxRole, personName, roleHolders, roleInUse, signingDocuments, signingWarnings, type People, type SigningChange, type SigningPerson, type SigningRole, type SigningSetup } from "@/lib/signing";
+import { anyOffice, anyOfficeName, boatNumbers, boxPeople, boxRole, boxSetting, personName, roleHolders, roleInUse, signingDocuments, signingWarnings, type People, type SigningChange, type SigningPerson, type SigningRole, type SigningSetup } from "@/lib/signing";
 import styles from "./signing-roles.module.css";
 
 export function SigningRoles({ initial, initialAccounts }: { initial: SigningSetup; initialAccounts: SigningPerson[] }) {
@@ -52,9 +52,9 @@ export function SigningRoles({ initial, initialAccounts }: { initial: SigningSet
     </> : <>
       {signingDocuments.map((document) => <section key={document.id} className={styles.card} data-document><div className={styles.top}><h2>{document.name}</h2><p>{document.note}</p></div><ol className={styles.boxes}>
         <li><strong>1. {document.first}</strong><span>{document.firstWho}</span></li>
-        {document.boxes.map((box, index) => { const any = setup.boxes[document.id]?.[box.key] === anyOffice, role = boxRole(setup, document.id, box.key), held = any ? Object.values(people).filter((person) => person.office).map(personName).join(", ") || "Nobody yet" : role?.scope === "office" ? roleHolders(setup, role, 1, people).map(personName).join(" or ") || "Nobody yet" : `The ${role?.name.toLowerCase()} of that boat`; return <li key={box.key}><label>{index + 2}. {box.label}<select value={any ? anyOffice : role?.id || ""} disabled={busy} onChange={(event) => void save({ type: "set-box", document: document.id, box: box.key, role: event.target.value }, `${box.label} was changed.`)}>{!role && !any && <option value="">Choose who signs</option>}<option value={anyOffice}>{anyOfficeName}</option>{setup.roles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><span>{held}</span></li>; })}
+        {document.boxes.map((box, index) => { const any = boxSetting(setup, document.id, box.key) === anyOffice, role = boxRole(setup, document.id, box.key), held = any ? boxPeople(setup, document.id, box.key, 1, people).map(personName).join(", ") || "Nobody yet" : role?.scope === "office" ? roleHolders(setup, role, 1, people).map(personName).join(" or ") || "Nobody yet" : `The ${role?.name.toLowerCase()} of that boat`; return <li key={box.key}><label>{index + 2}. {box.label}<select value={any ? anyOffice : role?.id || ""} disabled={busy} onChange={(event) => void save({ type: "set-box", document: document.id, box: box.key, role: event.target.value }, `${box.label} was changed.`)}>{!role && !any && <option value="">Choose who signs</option>}<option value={anyOffice}>{anyOfficeName}</option>{setup.roles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><span>{held}</span></li>; })}
       </ol><label className={styles.check}><input type="checkbox" checked={!!setup.onePerBox?.[document.id]} disabled={busy} onChange={(event) => void save({ type: "set-one-per-box", document: document.id, on: event.target.checked }, event.target.checked ? "Each box now needs a different person." : "One person can now sign more than one box.")} />Each box must be signed by a different person</label></section>)}
-      <p>Any office account means an office account that is allowed to edit Inventory. Checklists and daily engine logs are signed on the boat with the account’s PIN. A change here applies only to signatures not given yet.</p>
+      <p>Any office account means an office account that is allowed to edit Inventory. For repair requests, accounts allowed to edit Maintenance count too. Checklists and daily engine logs are signed on the boat with the account’s PIN. A change here applies only to signatures not given yet.</p>
     </>}
   </div>;
 }

@@ -1,6 +1,6 @@
 "use server";
 
-import { deliveryComplete, itemState, officeSignatures, problemValid, readyToReport, stillToCome, signatureComplete, type DeliveredItem, type Delivery, type DeliveryAnswer, type ItemProblem, type MaterialForm, type OfficeSignature, type PastSentBack, type RequestSignature, type SentBack, type Signed } from "@/lib/material-request";
+import { deliveryComplete, givenSignatures, itemState, onForm, problemValid, signaturesFor, readyToReport, stillToCome, signatureComplete, type DeliveredItem, type Delivery, type DeliveryAnswer, type ItemProblem, type JobForm, type JobPlan, type MaterialForm, type OfficeSignature, type PastSentBack, type RequestSignature, type SentBack, type Signed } from "@/lib/material-request";
 import { getAccess } from "@/lib/access";
 import { dataset, supabase } from "@/lib/fleet-store";
 import { applyDelivery, type DeliveryStock, type StockLine } from "@/lib/delivery-stock";
@@ -16,6 +16,7 @@ export type RequisitionItem = {
 };
 export type RequisitionLine = { description: string; hours: number; cost?: number; system?: string; serviceType?: string; vendor?: string };
 export type RequisitionData = {
+  jobForm?: JobForm; jobPlan?: JobPlan; jobReceipt?: Signed; jobVerification?: Signed; jobNote?: Signed; jobApproval?: Signed;
   materialReceipt?: Signed; materialVerification?: Signed; materialApproval?: Signed; delivery?: Delivery; returned?: SentBack; returns?: PastSentBack[]; round?: number; stock?: DeliveryStock; materialForm?: MaterialForm; title: string; system?: string; priority?: string; vendor?: string; justification?: string;
   pmsReference?: string; serviceType?: string; targetDate?: string; category?: string;
   deliveryPort?: string; items?: RequisitionItem[]; scope?: RequisitionLine[];
@@ -34,7 +35,12 @@ const validDate = (value: unknown) => typeof value === "string" && /^\d{4}-\d{2}
 const validMoney = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1e9;
 function validateSubmission(kind: "SJR" | "SR", data: RequisitionData) {
   if (!validDate(data.targetDate)) throw new Error("A valid required date is needed before submission.");
-  if (kind === "SJR") {
+  if (kind === "SJR" && data.jobForm) {
+    const form = data.jobForm, optional = (value: unknown, max: number) => value === undefined || typeof value === "string" && value.length <= max;
+    if (!validString(data.system) || !["Routine", "Urgent", "Drydock"].includes(data.priority ?? "") || !validString(data.justification, 2000) || !validDate(form.requestDate) || !validString(form.department) || !validString(form.location) ||
+        !validString(form.requesterName) || !optional(form.workSpec, 4000) || !optional(form.remarks, 2000) || !optional(form.suggested, 250) || !signatureComplete(form.signature))
+      throw new Error("Complete the department, location, problem, name and Requested by signature.");
+  } else if (kind === "SJR") {
     if (!validString(data.system) || !validString(data.vendor) || !validString(data.justification, 2000) ||
         !["Routine", "Urgent", "Drydock"].includes(data.priority ?? "") ||
         !Array.isArray(data.scope) || !data.scope.length || data.scope.length > 20 ||
@@ -75,8 +81,10 @@ async function checkedData(access: { email: string }, boat: number, kind: "SJR" 
       !data.attachments.every((file) => validString(file.name) && typeof file.id === "string" && file.id.startsWith(`${dataset()}/${boat}/requisitions/`))))
     throw new Error("Invalid supporting files.");
   if (data.materialForm) data = { ...data, materialForm: { ...data.materialForm, requestedBy: access.email } };
+  data = kind === "SJR" ? { ...data, materialForm: undefined } : { ...data, jobForm: undefined };
+  if (data.jobForm) data = { ...data, jobForm: { ...data.jobForm, requestedBy: access.email } };
   // Signatures and deliveries are only ever added by their own actions.
-  data = { ...data, materialReceipt: undefined, materialVerification: undefined, materialApproval: undefined, delivery: undefined, returned: undefined, returns: undefined, round: undefined, stock: undefined };
+  data = { ...data, jobPlan: undefined, jobReceipt: undefined, jobVerification: undefined, jobNote: undefined, jobApproval: undefined, materialReceipt: undefined, materialVerification: undefined, materialApproval: undefined, delivery: undefined, returned: undefined, returns: undefined, round: undefined, stock: undefined };
   if (!draft) validateSubmission(kind, data);
   if (kind === "SR" && !draft) {
     const stockIds = (data.items ?? []).map((item) => item.stockRecordId).filter(Boolean);
@@ -91,6 +99,7 @@ async function checkedData(access: { email: string }, boat: number, kind: "SJR" 
 export async function createRequisition(boat: number, kind: "SJR" | "SR", data: RequisitionData, draft = false) {
   if (kind !== "SJR" && kind !== "SR") throw new Error("Invalid requisition type.");
   const access = await requireAccess(boat, kind, true);
+  if (kind === "SJR" && !data?.jobForm) throw new Error("Use the Ship Job Requisition Form. Reload the page and try again.");
   data = await checkedData(access, boat, kind, data, draft);
   await supabase("/rest/v1/vessel_requisitions", {
     method: "POST",
@@ -106,6 +115,7 @@ export async function advanceRequisition(boat: number, id: number, next: "Pendin
   const requisitions = await loadRequisitions(boat);
   const selected = requisitions.find((row) => row.id === id);
   if (!selected || !mayEdit(access, key(selected.kind, access.assignedVessel))) throw new Error("Requisition unavailable or read-only.");
+  if (selected.data.jobForm && next === "Approved") throw new Error("Repair requests are approved by their signatures.");
   if (selected.data.materialForm && next !== "Pending Approval") throw new Error("Material request verification and approval are handled separately from vessel submission.");
   if ((next === "Pending Approval" && selected.status !== "Draft") || (next === "Approved" && selected.status !== "Pending Approval") || (next === "Completed" && selected.status !== "Approved"))
     throw new Error("This requisition has changed. Reload and try again.");
@@ -138,7 +148,7 @@ export async function loadToSign(): Promise<ToSign> {
   const roles = setup.roles.filter((role) => people[access.id] && Object.values(setup.holders[role.id] || {}).some((ids) => ids.includes(access.id))).map((role) => role.name);
   const signer = roles.length > 0 || signsForOffice(setup, people[access.id]);
   if (!signer) return { signer, roles, rows: [] };
-  const rows = await (await supabase(`/rest/v1/vessel_requisitions?dataset=eq.${encodeURIComponent(dataset())}&kind=eq.SR&status=eq.Pending%20Approval&select=*&order=id.asc`)).json() as Requisition[];
+  const rows = await (await supabase(`/rest/v1/vessel_requisitions?dataset=eq.${encodeURIComponent(dataset())}&status=eq.Pending%20Approval&select=*&order=id.asc`)).json() as Requisition[];
   return { signer, roles, rows: rows.map((row) => ({ ...row, turn: signTurn(row, setup, people, access.email) })).filter((row) => row.turn?.mine) };
 }
 /** The request, if it is this account's turn to sign exactly the version it was shown. */
@@ -146,35 +156,53 @@ async function requireTurn(id: number, box: OfficeSignature, round: number) {
   const access = await getAccess();
   if (!access || access.id === "local-demo" || !Number.isSafeInteger(id) || id < 1) throw new Error("Access denied.");
   const { setup, people } = await loadSigning();
-  const row = (await (await supabase(`/rest/v1/vessel_requisitions?dataset=eq.${encodeURIComponent(dataset())}&kind=eq.SR&id=eq.${id}&select=*`)).json() as Requisition[]).find((item) => item.id === id);
+  const row = (await (await supabase(`/rest/v1/vessel_requisitions?dataset=eq.${encodeURIComponent(dataset())}&id=eq.${id}&select=*`)).json() as Requisition[]).find((item) => item.id === id);
   const turn = row && signTurn(row, setup, people, access.email);
   if (!row || !turn?.mine || turn.key !== box || (row.data.round || 0) !== round) throw new Error("This request has changed. Reload and try again.");
-  const query = new URLSearchParams({ dataset: `eq.${dataset()}`, id: `eq.${id}`, kind: "eq.SR", status: "eq.Pending Approval", [`data->${box}`]: "is.null", "data->returned": "is.null", "data->>round": round ? `eq.${round}` : "is.null" });
+  const query = new URLSearchParams({ dataset: `eq.${dataset()}`, id: `eq.${id}`, kind: `eq.${row.kind}`, status: "eq.Pending Approval", [`data->${box}`]: "is.null", "data->returned": "is.null", "data->>round": round ? `eq.${round}` : "is.null" });
   return { row, turn, query, email: access.email, name: personName(people[access.id]) };
 }
-/** Adds this account's signature. The last one approves the request, and only then can the boat confirm the delivery. */
-export async function signMaterialRequest(id: number, box: OfficeSignature, round: number, signature: RequestSignature): Promise<void> {
+export type PlanInput = { doneBy: string; releaseDate: string };
+/** Adds this account's signature. The last one approves the request. A repair also takes who does the job and the tentative release date. */
+export async function signRequest(id: number, box: OfficeSignature, round: number, signature: RequestSignature, plan?: PlanInput): Promise<void> {
   if (!signatureComplete(signature)) throw new Error("Sign before saving.");
   const { row, turn, query, email, name } = await requireTurn(id, box, round);
   const signed: Signed = { actor: email, name, role: turn.any ? undefined : turn.role, at: new Date().toISOString(), signature };
-  await patchOne(query, { data: { ...row.data, [box]: signed }, ...(box === "materialApproval" ? { status: "Approved", approved_by: email, approved_at: signed.at } : {}) });
+  const jobPlan = row.data.jobForm && plan ? checkedPlan(plan, row.data.jobPlan, email) : row.data.jobPlan;
+  await patchOne(query, { data: { ...row.data, [box]: signed, jobPlan }, ...(box === signaturesFor(row).at(-1)!.key ? { status: "Approved", approved_by: email, approved_at: signed.at } : {}) });
+}
+function checkedPlan(plan: PlanInput, before: JobPlan | undefined, by: string): JobPlan | undefined {
+  const doneBy = typeof plan.doneBy === "string" ? plan.doneBy.trim() : "", releaseDate = plan.releaseDate || "";
+  if (doneBy.length > 250 || releaseDate && !validDate(releaseDate)) throw new Error("Check who will do the job and the release date.");
+  if (doneBy === (before?.doneBy || "") && releaseDate === (before?.releaseDate || "")) return before;
+  return { doneBy, releaseDate, by, at: new Date().toISOString() };
+}
+/** Dates slip, so the office can move the tentative release date after the last signature. Who does the job stays as it was signed. */
+export async function saveReleaseDate(boat: number, id: number, releaseDate: string): Promise<Requisition[]> {
+  const access = await requireAccess(boat, "SJR", true);
+  const row = (await readRequisitions(boat, access)).find((item) => item.id === id);
+  if (access.assignedVessel || !row?.data.jobForm || row.status !== "Approved") throw new Error("This request has changed. Reload and try again.");
+  const jobPlan = checkedPlan({ doneBy: row.data.jobPlan?.doneBy || "", releaseDate }, row.data.jobPlan, access.email);
+  const query = new URLSearchParams({ dataset: `eq.${dataset()}`, id: `eq.${id}`, boat: `eq.${boat}`, kind: "eq.SJR", status: "eq.Approved", "data->jobPlan->>at": row.data.jobPlan ? `eq.${row.data.jobPlan.at}` : "is.null" });
+  await patchOne(query, { data: { ...row.data, jobPlan } });
+  return loadRequisitions(boat);
 }
 /** Returns the request to the boat with a reason. Nobody can sign it until the boat sends it again. */
-export async function sendBackMaterialRequest(id: number, box: OfficeSignature, round: number, note: string): Promise<void> {
+export async function sendBackRequest(id: number, box: OfficeSignature, round: number, note: string): Promise<void> {
   if (!validString(note, 500)) throw new Error("Write what needs to change.");
   const { row, turn, query, email, name } = await requireTurn(id, box, round);
   const returned: SentBack = { note: note.trim(), by: email, name, role: turn.any ? "" : turn.role, box: turn.label, at: new Date().toISOString() };
   await patchOne(query, { data: { ...row.data, returned } });
 }
 /** The corrected request. Every signature starts over, because the request is no longer the one that was signed. */
-export async function resendMaterialRequest(boat: number, id: number, input: RequisitionData): Promise<Requisition[]> {
-  const access = await requireAccess(boat, "SR", true);
-  const row = (await readRequisitions(boat, access)).find((item) => item.id === id && item.kind === "SR"), returned = row?.data.returned;
-  if (!row || !returned || row.status !== "Pending Approval" || !input?.materialForm) throw new Error("This request has changed. Reload and try again.");
+export async function resendRequest(boat: number, id: number, input: RequisitionData): Promise<Requisition[]> {
+  const kind = input?.jobForm ? "SJR" : "SR", access = await requireAccess(boat, kind, true);
+  const row = (await readRequisitions(boat, access)).find((item) => item.id === id && item.kind === kind), returned = row?.data.returned;
+  if (!row || !returned || row.status !== "Pending Approval" || !onForm({ data: input }) || !onForm(row)) throw new Error("This request has changed. Reload and try again.");
   if (access.assignedVessel !== `sedar-${boat}` && row.requested_by !== access.email) throw new Error("Only the sender can correct this request.");
-  const data = await checkedData(access, boat, "SR", input, false);
-  const signed = officeSignatures.flatMap((box) => { const given = row.data[box.key]; return given ? [{ box: box.label, name: given.name || given.actor, at: given.at }] : []; });
-  const query = new URLSearchParams({ dataset: `eq.${dataset()}`, id: `eq.${id}`, boat: `eq.${boat}`, kind: "eq.SR", status: "eq.Pending Approval", "data->returned->>at": `eq.${returned.at}` });
+  const data = await checkedData(access, boat, kind, input, false);
+  const signed = givenSignatures(row).map(({ label, given }) => ({ box: label, name: given.name || given.actor, at: given.at }));
+  const query = new URLSearchParams({ dataset: `eq.${dataset()}`, id: `eq.${id}`, boat: `eq.${boat}`, kind: `eq.${kind}`, status: "eq.Pending Approval", "data->returned->>at": `eq.${returned.at}` });
   await patchOne(query, { data: { ...data, round: (row.data.round || 0) + 1, returns: [...row.data.returns || [], { ...returned, resentAt: new Date().toISOString(), signed }] } });
   return loadRequisitions(boat);
 }

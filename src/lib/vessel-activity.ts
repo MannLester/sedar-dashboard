@@ -1,5 +1,6 @@
 import type { Requisition } from "@/app/requisition-actions";
 import { describeStockEvent, stockHistory, stockItems, type InventoryReview } from "./inventory-review";
+import { givenSignatures } from "./material-request";
 import { engineForMeterRow, type RecordItem } from "./mock";
 
 export type VesselActivity = { id: string; at: string; text: string; subject: string; by: string; section: "documents" | "crew" | "parts" | "drills" | "consumables" | "requisitions" };
@@ -39,7 +40,8 @@ export function vesselActivity(boat: number, source: { records?: RecordItem[]; e
     add("sent", row.created_at, repair ? "Repair request sent" : "Material request sent", row.requested_by);
     add("received", row.data.materialReceipt?.at, "Office received the request", row.data.materialReceipt?.name || row.data.materialReceipt?.actor || "");
     add("verified", row.data.materialVerification?.at, "Request verified", row.data.materialVerification?.name || row.data.materialVerification?.actor || "");
-    add("approved", row.approved_at, "Request approved", row.data.materialApproval?.name || row.approved_by);
+    if (row.data.jobForm) for (const { key, done, given } of givenSignatures(row).slice(0, 3)) add(key, given.at, done === "Received" ? "Office received the request" : `Request ${done.toLowerCase()}`, given.name || given.actor);
+    add("approved", row.approved_at, "Request approved", (row.data.materialApproval || row.data.jobApproval)?.name || row.approved_by);
     for (const back of [...(row.data.returns || []), ...(row.data.returned ? [row.data.returned] : [])]) add(`back-${back.at}`, back.at, "Request sent back", back.name);
     for (const back of row.data.returns || []) add(`again-${back.resentAt}`, back.resentAt, "Request corrected and sent again", row.requested_by);
     const checks = Object.values(row.data.delivery?.items || {}).flatMap((item) => [...(item.past || []), ...(item.reportedAt ? [{ reportedAt: item.reportedAt, reply: item.reply }] : [])]);

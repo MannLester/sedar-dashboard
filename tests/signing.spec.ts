@@ -1,12 +1,13 @@
 import { test, expect } from "@playwright/test";
 import type { Requisition } from "../src/app/requisition-actions";
 import { requestStep } from "../src/lib/captain-requests";
-import { materialRequestStatus } from "../src/lib/material-request";
+import { jobSignatures, materialRequestStatus, nextSignature, requestStatus } from "../src/lib/material-request";
 import { applySigningChange, defaultSetup, signingWarnings, signTurn, turnNames, upgradeSetup, type People, type SigningSetup } from "../src/lib/signing";
 
 const people: People = Object.fromEntries([["a", "Ana"], ["b", "Ben"], ["c", "Carla"], ["d", "Dino"]].map(([id, name]) => [id, { id, name, email: `${id}@sedar.com` }]));
 const byRole = { materialReceipt: "inventory-manager", materialVerification: "technical-superintendent", materialApproval: "operations-manager" };
-const full: SigningSetup = { ...defaultSetup(["a"]), boxes: { supply: byRole }, onePerBox: { supply: true }, holders: { "inventory-manager": { all: ["a"] }, "technical-superintendent": { all: ["b"] }, "operations-manager": { all: ["c", "d", "b"] } } };
+const repairBy = Object.fromEntries(jobSignatures.map((box) => [box.key, "inventory-manager"]));
+const full: SigningSetup = { ...defaultSetup(["a"]), boxes: { supply: byRole, repair: repairBy }, onePerBox: { supply: true }, holders: { "inventory-manager": { all: ["a"] }, "technical-superintendent": { all: ["b"] }, "operations-manager": { all: ["c", "d", "b"] } } };
 const signed = (id: string) => ({ actor: `${id}@sedar.com`, name: id, at: "2026-12-16T01:00:00Z", signature: [] });
 const request = (data: object = {}, status = "Pending Approval") => ({ id: 7, boat: 1, kind: "SR", status, requested_by: "sedar1@sedar.com", created_at: "2026-12-15T17:00:00Z", data: { title: "x", items: [], materialForm: {}, ...data } }) as unknown as Requisition;
 
@@ -47,7 +48,7 @@ test("roles keep clear names and cannot be removed while a document needs them",
 });
 test("the administrator is warned when a document could never be finished", () => {
   expect(signingWarnings(full, people)).toEqual([]);
-  expect(signingWarnings({ ...defaultSetup(["a"]), boxes: { supply: byRole } }, people)).toHaveLength(2);
+  expect(signingWarnings({ ...defaultSetup(["a"]), boxes: { supply: byRole, repair: repairBy } }, people)).toHaveLength(2);
   const same = { ...full, holders: { ...full.holders, "operations-manager": { all: ["b"] } } };
   expect(signingWarnings(same, people)[0]).toContain("not enough people");
 });
@@ -68,4 +69,19 @@ test("an older setup opens up only the boxes nobody had changed", () => {
   const now = upgradeSetup(old);
   expect(now.boxes.supply).toEqual({ materialReceipt: "*office", materialVerification: "*office", materialApproval: "port-captain" });
   expect(upgradeSetup({ ...now, boxes: { supply: byRole } }).boxes.supply).toEqual(byRole);
+});
+
+test("a repair on form SM-024 is signed in its own four boxes, and older repairs are left as they were", () => {
+  const office: People = { ...people, a: { ...people.a, office: true }, b: { ...people.b, repairs: true } }, setup = defaultSetup();
+  const repair = (data: object = {}) => ({ ...request({ materialForm: undefined, jobForm: {}, ...data }), kind: "SJR" }) as Requisition;
+  const order = [], given: Record<string, object> = {};
+  for (let next = nextSignature(repair()); next; next = nextSignature(repair(given))) { order.push([next.label, requestStatus(repair(given))]); given[next.key] = signed("a"); }
+  expect(order).toEqual([["Received by", "Submitted"], ["Verified by", "Received"], ["Noted by", "Verified"], ["Approved for payment by", "Noted"]]);
+  expect(["a", "b", "c"].map((id) => signTurn(repair(), setup, office, `${id}@sedar.com`)?.mine)).toEqual([true, true, false]);
+  expect(signTurn(request(), setup, office, "b@sedar.com")?.mine).toBe(false);
+  expect(requestStep(repair({ returned: { note: "x" } })).step).toBe("fix");
+  expect(signTurn({ ...request({ materialForm: undefined }), kind: "SJR" } as Requisition, setup, office, "a@sedar.com")).toBeUndefined();
+  const only = applySigningChange(setup, { type: "set-box", document: "repair", box: "jobApproval", role: "operations-manager" });
+  expect(signTurn(repair({ jobReceipt: signed("a") }), only, office, "b@sedar.com")?.mine).toBe(true);
+  expect(signTurn(repair({ jobReceipt: signed("a"), jobVerification: signed("a"), jobNote: signed("a") }), only, office, "b@sedar.com")?.mine).toBe(false);
 });

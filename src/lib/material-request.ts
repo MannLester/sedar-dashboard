@@ -1,6 +1,10 @@
 import type { Requisition } from '@/app/requisition-actions';
 export type RequestSignature = number[][][];
 export type MaterialForm = { requestDate: string; requestTime: string; department: string; addressedTo: string; purpose: string; requestedBy: string; signature: RequestSignature };
+/** Ship Job Requisition Form SM-024. The problem itself is the request's title and justification, and photos are its attachments. */
+export type JobForm = { requestDate: string; department: string; location: string; workSpec?: string; remarks?: string; suggested?: string; requesterName: string; requestedBy: string; signature: RequestSignature };
+/** What the office fills in while signing: who does the job, and the tentative date of release. */
+export type JobPlan = { doneBy: string; releaseDate: string; by: string; at: string };
 export function signatureComplete(strokes: RequestSignature) {
   if (!Array.isArray(strokes) || strokes.length > 100 || strokes.some(s => !Array.isArray(s) || s.length > 2000 || s.some(p => !Array.isArray(p) || p.length !== 2 || p.some(n => !Number.isFinite(n)) || p[0] < 0 || p[0] > 400 || p[1] < 0 || p[1] > 140))) return false;
   return strokes.reduce((total, stroke) => total + stroke.slice(1).reduce((distance, p, i) => distance + Math.hypot(p[0] - stroke[i][0], p[1] - stroke[i][1]), 0), 0) >= 20;
@@ -12,7 +16,21 @@ export const officeSignatures = [
   { key: 'materialVerification', label: 'Verified by', done: 'Verified' },
   { key: 'materialApproval', label: 'Approved by', done: 'Approved' },
 ] as const;
-export type OfficeSignature = typeof officeSignatures[number]['key'];
+/** The office signatures on form SM-024. */
+export const jobSignatures = [
+  { key: 'jobReceipt', label: 'Received by', done: 'Received' },
+  { key: 'jobVerification', label: 'Verified by', done: 'Verified' },
+  { key: 'jobNote', label: 'Noted by', done: 'Noted' },
+  { key: 'jobApproval', label: 'Approved for payment by', done: 'Approved' },
+] as const;
+export type OfficeSignature = typeof officeSignatures[number]['key'] | typeof jobSignatures[number]['key'];
+export type SignatureBox = { key: OfficeSignature; label: string; done: string };
+export const signaturesFor = (row: Pick<Requisition, 'data'>): readonly SignatureBox[] => row.data.jobForm ? jobSignatures : officeSignatures;
+export const givenSignatures = (row: Pick<Requisition, 'data'>) => signaturesFor(row).flatMap(box => { const given = row.data[box.key]; return given ? [{ ...box, given }] : []; });
+/** True for requests on an official form, which the office signs box by box. */
+export const onForm = (row: Pick<Requisition, 'data'>) => !!(row.data.materialForm || row.data.jobForm);
+/** The whole "Description of Problems", without repeating a title that is only its first words. */
+export const jobProblem = (data: Requisition['data']) => { const title = data.title.trim(), more = (data.justification || '').trim(); return more.startsWith(title) ? more : more ? `${title}. ${more}` : title; };
 export type Signed = { actor: string; name?: string; role?: string; at: string; signature: RequestSignature };
 /** Why a signatory sent the request back. Once the boat sends it again this moves to the history, with who had signed. */
 export type SentBack = { note: string; by: string; name: string; role: string; box: string; at: string };
@@ -28,8 +46,8 @@ export type Delivery = { version: number; items: Record<string, DeliveredItem> }
 
 /** The signature the office still has to give, or undefined once every signatory has signed. */
 export function nextSignature(row: Requisition) {
-  if (!row.data.materialForm || row.status !== 'Pending Approval' || row.data.returned) return undefined;
-  return officeSignatures.find(step => !row.data[step.key]);
+  if (!onForm(row) || row.status !== 'Pending Approval' || row.data.returned) return undefined;
+  return signaturesFor(row).find(step => !row.data[step.key]);
 }
 export function problemValid(problem: ItemProblem, quantity: number) {
   return !!problem && problemTypes.includes(problem.type) && typeof problem.note === 'string' && !!problem.note.trim() && problem.note.length <= 300
@@ -71,6 +89,13 @@ export function materialRequestStatus(row: Requisition): typeof materialRequestS
   if (row.status === 'Approved') return problemReported(row) ? 'Problem reported' : 'Approved';
   if (row.data.returned) return 'Sent back';
   return row.data.materialVerification ? 'Verified' : row.data.materialReceipt ? 'Received' : 'Submitted';
+}
+export const repairStatuses = ['Draft','Sent back','Submitted','Received','Verified','Noted','Approved','Completed'] as const;
+/** The status shown for any request. Repairs sent before form SM-024 was used keep their own single approval. */
+export function requestStatus(row: Requisition): string {
+  if (row.kind === 'SR') return materialRequestStatus(row);
+  if (row.status !== 'Pending Approval') return row.status;
+  return row.data.returned ? 'Sent back' : givenSignatures(row).at(-1)?.done || 'Submitted';
 }
 export function matchesMaterialRequest(row: Requisition, filters: { query?: string; status?: string; vessel?: string; from?: string; to?: string }) {
   const day = new Date(row.created_at).toLocaleDateString('en-CA',{timeZone:'Asia/Manila'});

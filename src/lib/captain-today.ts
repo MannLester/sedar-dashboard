@@ -2,7 +2,7 @@ import type { Requisition } from "@/app/requisition-actions";
 import { stockRecordItem } from "./inventory-alerts";
 import { stockItems } from "./inventory-review";
 import { boatItemUrl, openRequestFor, requestItemsUrl, requestUrl } from "./linked-pages";
-import { checkedCount, deliveryNeedsBoat } from "./material-request";
+import { checkedCount, deliveryNeedsBoat, onForm } from "./material-request";
 import { alertDrill, buildDrillBook } from "./safety-drills";
 import { daysLeft, engineForMeterRow, label, manilaDay, serviceHoursLeft, status, type RecordItem } from "./mock";
 import { mayAccess, mayEdit, vesselPath, type Access } from "./permissions";
@@ -41,9 +41,9 @@ export function drillsToStart(records: RecordItem[], boat: number, access: Acces
 /** Requests the captain has to act on: sent back by the office, or approved and waiting to be checked, for the Today page and the bell. */
 export function captainDeliveries(requests: Requisition[], boat: number, access: Access): CaptainTask[] {
   if (!mayEdit(access, "vessel-requisitions")) return [];
-  const back = requests.filter((row) => row.boat === boat && row.status === "Pending Approval" && row.data.materialForm && row.data.returned).map((row): CaptainTask => ({
-    id: `request-${row.id}`, kind: "requests", late: false, name: same(row.data.materialForm!.purpose), why: [`Sent back: ${row.data.returned!.note}`, `Ibinalik: ${row.data.returned!.note}`],
-    href: requestUrl(access, boat, "SR", row.id), action: ["Fix request", "Itama ang hiling"],
+  const back = requests.filter((row) => row.boat === boat && row.status === "Pending Approval" && onForm(row) && row.data.returned).map((row): CaptainTask => ({
+    id: `request-${row.id}`, kind: "requests", late: false, name: same(row.data.materialForm?.purpose || row.data.title), why: [`Sent back: ${row.data.returned!.note}`, `Ibinalik: ${row.data.returned!.note}`],
+    href: requestUrl(access, boat, row.kind, row.id), action: ["Fix request", "Itama ang hiling"],
   }));
   return [...back, ...requests.filter((row) => row.boat === boat && deliveryNeedsBoat(row)).map((row): CaptainTask => {
     const total = row.data.items?.length || 0, checked = checkedCount(row), answered = Object.values(row.data.delivery?.items || {}).some((item) => item.past?.length || item.reply);

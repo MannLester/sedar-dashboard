@@ -605,9 +605,11 @@ export default function Dashboard({ email }: { email: string }) {
   const newRequests = useNewRequests(inventoryManager);
   const boatRequests = useBoatRequests(1, vesselAccount && mayAccess(access, vesselPath(access, 1, "requisitions")));
   const deliveries = vesselAccount ? captainDeliveries(boatRequests, 1, access) : [];
-  const toSign = useToSign(!inventoryManager || page === "sign");
+  const toSign = useToSign(true);
   // The Inventory Manager signs from the Requests page, so a second list would only repeat it.
-  const signing = !inventoryManager && toSign.signer, signRows = signing ? toSign.rows : [], alertCount = issues.length + deliveries.length + signRows.length;
+  const repairsOnly = toSign.rows.filter((row) => row.kind === "SJR");
+  // The Inventory Manager signs supply requests in the Requests tab, so only repairs bring up the To sign page.
+  const signing = toSign.signer && (!inventoryManager || repairsOnly.length > 0), signRows = !signing ? [] : inventoryManager ? repairsOnly : toSign.rows, alertCount = issues.length + deliveries.length + signRows.length;
   const linkCount = (url: string) => inventoryManager && url === "/inventory?tab=requests" ? newRequests.requests.length : 0;
   const linkName = (name: string, url: string) => linkCount(url) ? `${t(name)}, ${linkCount(url)} ${msg("new", "bago")}` : t(name);
   const nav = vesselAccount ? [
@@ -925,7 +927,7 @@ export default function Dashboard({ email }: { email: string }) {
               <div className="alerts-list">
                 {signRows.map((row) => <button className="alert-item" key={`sign-${row.id}`} onClick={() => { document.getElementById(alertsPopoverId)?.hidePopover(); router.push("/sign"); }}>
                   <span className="alert-indicator amber" aria-hidden="true">!</span>
-                  <div><strong>{row.data.materialForm?.purpose || row.data.title}</strong><p>Sedar {row.boat} · SR-{row.id}</p><StatusBadge status="Submitted">{msg("Needs your signature", "Kailangan ng pirma mo")}</StatusBadge></div><span aria-hidden="true">&#8250;</span>
+                  <div><strong>{row.data.materialForm?.purpose || row.data.title}</strong><p>Sedar {row.boat} · {row.kind}-{row.id}</p><StatusBadge status="Submitted">{msg("Needs your signature", "Kailangan ng pirma mo")}</StatusBadge></div><span aria-hidden="true">&#8250;</span>
                 </button>)}
                 {deliveries.map((task) => <button className="alert-item" key={task.id} onClick={() => { document.getElementById(alertsPopoverId)?.hidePopover(); router.push(task.href); }}>
                   <span className="alert-indicator amber" aria-hidden="true">!</span>
