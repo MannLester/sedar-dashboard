@@ -1,23 +1,27 @@
 import {authorizeEngineer} from "../../persistence";
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, CircleCheckBig, Download, LockKeyhole, ShieldCheck, X } from 'lucide-react'
-import { crewByVessel, masterRobByVessel } from '../../data/chiefEngineerMockData'
+import { checkPin } from '@/app/pin-actions'
+import { PinForm, pinOffline, pinProblem, useSigner } from '@/components/pin-form'
+import { usePeople } from '../../utils/people'
+import { masterRobByVessel } from '../../data/chiefEngineerMockData'
 import { useEngineRoom } from '../../context/engineRoomStore'
 import { generateDailyEngineLogPdf } from '../../utils/generateDailyEngineLogPdf'
 
 interface WatchLogSignoffModalProps {
   onClose: () => void
-  onSubmit: (preparedBy: string, remarks: string) => void
+  onSubmit: (preparedBy: string, remarks: string, verifiedBy: string) => void
 }
 
-// Kiosk sign-off in two steps: (1) the report details — PREPARED BY (the chief engineer or one
-// of this vessel's duty engineers), VERIFIED BY (designated chief, read-only) and optional
-// handover remarks; (2) a Security Check — download the PDF report first (compliance gate:
-// PIN entry and Confirm & Submit stay locked until the file is generated), then enter the
-// chief's 4-digit PIN. No user accounts, no logout/login.
+// Sign-off in two steps: (1) the report details: who prepared the log, the signed-in account as
+// verifier, and optional handover remarks; (2) save the PDF report, then enter the account's own
+// 4-digit PIN. An account without a PIN or printed name makes them first.
 export function WatchLogSignoffModal({ onClose, onSubmit }: WatchLogSignoffModalProps) {
   const { activeVessel, logs, hydraulicOilAdded, robReceived } = useEngineRoom()
-  const crew = crewByVessel[activeVessel.id]
+  const { signer, failed, setSigner } = useSigner()
+  const people = usePeople(activeVessel.id, signer?.name || '')
+  const verifier = signer?.name || ''
+  const [checking, setChecking] = useState(false)
   const [step, setStep] = useState<'details' | 'security'>('details')
   const [preparedBy, setPreparedBy] = useState('')
   const [remarks, setRemarks] = useState('')
@@ -81,23 +85,35 @@ export function WatchLogSignoffModal({ onClose, onSubmit }: WatchLogSignoffModal
       robReceived,
       hydraulicOilAdded,
       preparedBy,
-      verifiedBy: crew.chiefEngineer,
+      verifiedBy: verifier,
+      preparedRole: people.roleOf(preparedBy),
+      verifiedRole: people.roleOf(verifier),
       remarks,
     })
     setDownloaded(true)
   }
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (checking) return
     if (!preparedBy) return
     if (!downloaded) return
-    if (pin !== crew.chiefPin) {
-      setPinError('Incorrect PIN. Authorization refused — try again.')
-      setPin('')
-      pinInputRef.current?.focus()
+    setChecking(true)
+    try {
+      const check = await checkPin(pin)
+      if (!check.ok) {
+        setPinError(pinProblem(check)[0])
+        setPin('')
+        pinInputRef.current?.focus()
+        return
+      }
+    } catch {
+      setPinError(pinOffline[0])
       return
+    } finally {
+      setChecking(false)
     }
     authorizeEngineer(pin);
-    onSubmit(preparedBy, remarks)
+    onSubmit(preparedBy, remarks, verifier)
   }
 
   const isSecurity = step === 'security'
@@ -120,7 +136,9 @@ export function WatchLogSignoffModal({ onClose, onSubmit }: WatchLogSignoffModal
           </button>
         </header>
 
-        {!isSecurity ? (
+        {!signer || !signer.hasPin || !signer.name ? (
+          <div className="signoff-body">{!signer ? <p role={failed ? 'alert' : 'status'}>{failed ? 'This could not load. Check the connection and reload.' : 'Loading…'}</p> : <><p>You only do this once. Use the same PIN every time you sign.</p><PinForm signer={signer} onSaved={setSigner} /></>}</div>
+        ) : !isSecurity ? (
           <div className="signoff-body">
             <label className="signoff-field">
               <span>Prepared By <em>*</em></span>
@@ -134,8 +152,7 @@ export function WatchLogSignoffModal({ onClose, onSubmit }: WatchLogSignoffModal
                   <option value="" disabled>
                     Select preparer
                   </option>
-                  {/* The chief often prepares the log directly, so the roster leads with them. */}
-                  {[crew.chiefEngineer, ...crew.dutyEngineers].map((name) => (
+                  {people.names.map((name) => (
                     <option key={name} value={name}>
                       {name}
                     </option>
@@ -152,8 +169,8 @@ export function WatchLogSignoffModal({ onClose, onSubmit }: WatchLogSignoffModal
                 <input
                   type="text"
                   readOnly
-                  value={crew.chiefEngineer}
-                  aria-label="Verified by (designated chief engineer for this vessel)"
+                  value={verifier}
+                  aria-label="Verified by (the signed-in account)"
                 />
               </span>
             </label>
@@ -192,8 +209,8 @@ export function WatchLogSignoffModal({ onClose, onSubmit }: WatchLogSignoffModal
                 <input
                   type="text"
                   readOnly
-                  value={crew.chiefEngineer}
-                  aria-label="Verified by (designated chief engineer for this vessel)"
+                  value={verifier}
+                  aria-label="Verified by (the signed-in account)"
                 />
               </span>
             </label>
@@ -208,7 +225,7 @@ export function WatchLogSignoffModal({ onClose, onSubmit }: WatchLogSignoffModal
             )}
 
             <div className="signoff-field signoff-field-center">
-              <span id="signoff-pin-label">Chief Engineer PIN</span>
+              <span id="signoff-pin-label">Your PIN</span>
               <div
                 className={`signoff-pin${downloaded ? '' : ' signoff-pin-locked'}`}
                 onMouseDown={(event) => {
@@ -253,7 +270,7 @@ export function WatchLogSignoffModal({ onClose, onSubmit }: WatchLogSignoffModal
               <button
                 type="button"
                 className="button button-success"
-                disabled={!preparedBy}
+                disabled={!preparedBy || !signer?.hasPin}
                 onClick={openSecurityCheck}
               >
                 Submit Report
@@ -267,8 +284,8 @@ export function WatchLogSignoffModal({ onClose, onSubmit }: WatchLogSignoffModal
               <button
                 type="button"
                 className="button button-success"
-                disabled={!downloaded || pin.length !== 4}
-                onClick={handleSubmit}
+                disabled={!downloaded || pin.length !== 4 || checking}
+                onClick={() => void handleSubmit()}
               >
                 Confirm &amp; Submit
               </button>

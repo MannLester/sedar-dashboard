@@ -3,10 +3,18 @@ import type { Requisition } from "@/app/requisition-actions";
 import { accountsRequest } from "./auth";
 import { dataset, supabase } from "./fleet-store";
 import { nextSignature } from "./material-request";
-import { applySigningChange, defaultSetup, signTurn, type People, type SigningChange, type SigningPerson, type SigningSetup } from "./signing";
+import { normalizePermissions } from "./permissions";
+import { anyOffice, applySigningChange, defaultSetup, signTurn, upgradeSetup, type People, type SigningChange, type SigningPerson, type SigningSetup } from "./signing";
 
-type AccountRow = { id: string; email: string; full_name: string | null };
-const person = (account: AccountRow): SigningPerson => ({ id: account.id, email: account.email, name: account.full_name || "" });
+type AccountRow = { id: string; email: string; full_name: string | null; role: string; permissions: unknown; assigned_vessel: string | null; inventory_profile: string | null; documents_manager: boolean | null };
+const columns = "id,email,full_name,role,permissions,assigned_vessel,inventory_profile,documents_manager";
+const person = (account: AccountRow): SigningPerson => ({ id: account.id, email: account.email, name: account.full_name || "", office: isOffice(account) });
+/** Shore accounts the administrator trusts to edit Inventory. New sign-ups are read-only, so they never count. */
+function isOffice(account: AccountRow) {
+  if (account.assigned_vessel || account.documents_manager && account.role !== "developer") return false;
+  const permissions = normalizePermissions(account.permissions);
+  return account.role === "developer" || permissions.inventory.allowAccess && permissions.inventory.allowEdits;
+}
 async function accounts(query: string): Promise<AccountRow[]> {
   const response = await accountsRequest(query);
   if (!response.ok) throw new Error("Unable to load accounts.");
@@ -15,15 +23,16 @@ async function accounts(query: string): Promise<AccountRow[]> {
 /** The saved setup, or the sample one with the existing Inventory Manager in place until an administrator changes it. */
 export async function loadSigningSetup(): Promise<{ setup: SigningSetup; revision: number }> {
   const [saved] = await (await supabase(`/rest/v1/signing_setup?dataset=eq.${encodeURIComponent(dataset())}&select=data,revision`)).json() as { data: SigningSetup; revision: number }[];
-  if (saved) return { setup: saved.data, revision: saved.revision };
-  return { setup: defaultSetup((await accounts("?inventory_profile=eq.inventory-manager&select=id,email,full_name")).map((account) => account.id)), revision: 0 };
+  if (saved) return { setup: upgradeSetup(saved.data), revision: saved.revision };
+  return { setup: defaultSetup((await accounts(`?inventory_profile=eq.inventory-manager&select=${columns}`)).map((account) => account.id)), revision: 0 };
 }
 export async function loadSigning(): Promise<{ setup: SigningSetup; people: People }> {
   const { setup } = await loadSigningSetup();
-  const ids = [...new Set(Object.values(setup.holders).flatMap((places) => Object.values(places).flat()))];
-  const found = ids.length ? await accounts(`?id=in.(${ids.join(",")})&select=id,email,full_name`) : [];
+  const found = await accounts(`?select=${columns}`);
   return { setup, people: Object.fromEntries(found.map((account) => [account.id, person(account)])) };
 }
+/** True when this account may sign at least one box that is open to the whole office. */
+export const signsForOffice = (setup: SigningSetup, me: SigningPerson | undefined) => !!me?.office && Object.values(setup.boxes).some((boxes) => Object.values(boxes).includes(anyOffice));
 /** Saves one change on top of the latest setup, so two administrators never overwrite each other. */
 export async function saveSigningChange(change: SigningChange, actor: string): Promise<SigningSetup> {
   for (let attempt = 0; attempt < 4; attempt++) {

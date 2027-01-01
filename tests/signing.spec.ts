@@ -2,10 +2,11 @@ import { test, expect } from "@playwright/test";
 import type { Requisition } from "../src/app/requisition-actions";
 import { requestStep } from "../src/lib/captain-requests";
 import { materialRequestStatus } from "../src/lib/material-request";
-import { applySigningChange, defaultSetup, signingWarnings, signTurn, type People, type SigningSetup } from "../src/lib/signing";
+import { applySigningChange, defaultSetup, signingWarnings, signTurn, turnNames, upgradeSetup, type People, type SigningSetup } from "../src/lib/signing";
 
 const people: People = Object.fromEntries([["a", "Ana"], ["b", "Ben"], ["c", "Carla"], ["d", "Dino"]].map(([id, name]) => [id, { id, name, email: `${id}@sedar.com` }]));
-const full: SigningSetup = { ...defaultSetup(["a"]), holders: { "inventory-manager": { all: ["a"] }, "technical-superintendent": { all: ["b"] }, "operations-manager": { all: ["c", "d", "b"] } } };
+const byRole = { materialReceipt: "inventory-manager", materialVerification: "technical-superintendent", materialApproval: "operations-manager" };
+const full: SigningSetup = { ...defaultSetup(["a"]), boxes: { supply: byRole }, onePerBox: { supply: true }, holders: { "inventory-manager": { all: ["a"] }, "technical-superintendent": { all: ["b"] }, "operations-manager": { all: ["c", "d", "b"] } } };
 const signed = (id: string) => ({ actor: `${id}@sedar.com`, name: id, at: "2026-12-16T01:00:00Z", signature: [] });
 const request = (data: object = {}, status = "Pending Approval") => ({ id: 7, boat: 1, kind: "SR", status, requested_by: "sedar1@sedar.com", created_at: "2026-12-15T17:00:00Z", data: { title: "x", items: [], materialForm: {}, ...data } }) as unknown as Requisition;
 
@@ -46,7 +47,25 @@ test("roles keep clear names and cannot be removed while a document needs them",
 });
 test("the administrator is warned when a document could never be finished", () => {
   expect(signingWarnings(full, people)).toEqual([]);
-  expect(signingWarnings(defaultSetup(["a"]), people)).toHaveLength(2);
+  expect(signingWarnings({ ...defaultSetup(["a"]), boxes: { supply: byRole } }, people)).toHaveLength(2);
   const same = { ...full, holders: { ...full.holders, "operations-manager": { all: ["b"] } } };
-  expect(signingWarnings(same, people)[0]).toContain("cannot sign two boxes");
+  expect(signingWarnings(same, people)[0]).toContain("not enough people");
+});
+test("by default any office account may sign every box, but never the sender or a boat", () => {
+  const office: People = { ...people, a: { ...people.a, office: true }, b: { ...people.b, office: true } }, setup = defaultSetup(["a"]);
+  const later = request({ materialReceipt: signed("a"), materialVerification: signed("a") });
+  expect(["a", "b", "c"].map((id) => signTurn(later, setup, office, `${id}@sedar.com`)?.mine)).toEqual([true, true, false]);
+  expect(signTurn({ ...later, requested_by: "a@sedar.com" }, setup, office, "a@sedar.com")?.mine).toBe(false);
+  expect(turnNames(signTurn(later, setup, office, "")!)).toBe("any office account");
+  expect(signingWarnings(setup, office)).toEqual([]);
+  expect(signingWarnings(setup, people)[0]).toContain("there is no office account");
+  const strict = applySigningChange(setup, { type: "set-one-per-box", document: "supply", on: true });
+  expect(signTurn(later, strict, office, "a@sedar.com")?.mine).toBe(false);
+  expect(signingWarnings(strict, office)[0]).toContain("not enough people");
+});
+test("an older setup opens up only the boxes nobody had changed", () => {
+  const old = { roles: full.roles, holders: full.holders, boxes: { supply: { ...byRole, materialApproval: "port-captain" } } };
+  const now = upgradeSetup(old);
+  expect(now.boxes.supply).toEqual({ materialReceipt: "*office", materialVerification: "*office", materialApproval: "port-captain" });
+  expect(upgradeSetup({ ...now, boxes: { supply: byRole } }).boxes.supply).toEqual(byRole);
 });

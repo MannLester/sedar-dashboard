@@ -5,7 +5,7 @@ import { requestsChangeEvent } from "@/lib/inventory-alerts";
 
 /** Documents waiting for this account's signature, for the menu, the bell and the To sign page. */
 export function useToSign(enabled: boolean) {
-  const [state, setState] = useState<ToSign & { loaded: boolean; failed: boolean }>({ roles: [], rows: [], loaded: false, failed: false });
+  const [state, setState] = useState<ToSign & { loaded: boolean; failed: boolean }>({ signer: false, roles: [], rows: [], loaded: false, failed: false });
   const refresh = useCallback(async () => {
     try { setState({ ...await loadToSign(), loaded: true, failed: false }); }
     catch { setState((old) => ({ ...old, loaded: true, failed: true })); }

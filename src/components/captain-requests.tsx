@@ -101,7 +101,7 @@ function RequestPage({ row, boat, canEdit, say, date, sent, onChange }: { row: R
     <div><h1>{requestTitle(row)}</h1><p className={styles.lead}>{say(repair ? ["Repair request", "Hiling na pagkumpuni"] : ["Supply request", "Hiling na suplay"])} {row.kind}-{row.id}</p></div>
     {step === "fix" && row.data.returned && <section className={styles.card}>
       <h2>{say(["The office sent this back", "Ibinalik ito ng opisina"])}</h2>
-      <div className={styles.issue}><strong>{row.data.returned.note}</strong><p>{row.data.returned.name}, {row.data.returned.role}</p></div>
+      <div className={styles.issue}><strong>{row.data.returned.note}</strong><p>{[row.data.returned.name, row.data.returned.role].filter(Boolean).join(", ")}</p></div>
       {canEdit && <Link className={styles.primary} href={`${requestUrl(access, boat, "SR", row.id)}&fix=1`}>{say(["Fix this request", "Itama ang hiling na ito"])}</Link>}
     </section>}
     <section className={styles.card}>

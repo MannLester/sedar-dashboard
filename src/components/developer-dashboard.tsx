@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { registerVesselAccount, saveUserPermissions } from "@/app/access-actions";
 import { mayEdit, permissionGroups, tugboatCrewPreset, type AssignedVessel, type TabKey, type Permission, type DeveloperUser } from "@/lib/permissions";
+import { resetPin } from "@/app/pin-actions";
 import { saveFullName } from "@/app/signing-actions";
 import { DeveloperShell } from "./developer-shell";
 import styles from "./developer-dashboard.module.css";
@@ -69,6 +70,19 @@ export function DeveloperDashboard({ initialUsers }: { initialUsers: DeveloperUs
     } catch { if (mounted.current) setError("Unable to save the full name."); }
     finally { saving.current = false; if (mounted.current) setPending(false); }
   }
+  async function savePin(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving.current) return;
+    const form = event.currentTarget, id = selected.id, pin = String(new FormData(form).get("pin") || "");
+    saving.current = true; setPending(true); setError(""); setNotice("");
+    try {
+      const result = await resetPin(id, pin);
+      if (!mounted.current) return;
+      if (result !== "saved") setError("The PIN was not saved. Use exactly 4 numbers.");
+      else { form.reset(); setUsers((current) => current.map((user) => user.id === id ? { ...user, hasPin: true } : user)); setNotice("PIN saved. Tell it to the account holder."); }
+    } catch { if (mounted.current) setError("Unable to save the PIN."); }
+    finally { saving.current = false; if (mounted.current) setPending(false); }
+  }
   async function applyPreset() {
     if (selected.developer || saving.current || !selected.assignedVessel) return;
     const previous = selected.permissions;
@@ -113,6 +127,7 @@ export function DeveloperDashboard({ initialUsers }: { initialUsers: DeveloperUs
           <div className={styles.detailHeading}><div><p>PERMISSIONS FOR</p><h2 id="permissions-title">{selected.email}</h2><span>{selected.developer ? "Developer · Full access" : "Member"}</span></div><div className={styles.feedback}><span role="status">{notice}</span></div></div>
           {error && <div role="alert" className={styles.error}>{error}</div>}
           <form key={selected.id} className={styles.scopeControls} onSubmit={(event) => void saveName(event)}><label>Full name, printed on signed documents<input name="name" defaultValue={selected.name || ""} maxLength={120} autoComplete="off" required /></label><button type="submit" disabled={pending}>Save name</button></form>
+          <form key={`pin-${selected.id}-${selected.hasPin}`} className={styles.scopeControls} onSubmit={(event) => void savePin(event)}><label>Signing PIN, 4 numbers {selected.hasPin ? "(already set, type a new one to replace it)" : "(not set yet)"}<input name="pin" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} title="4 numbers" autoComplete="off" required /></label><button type="submit" disabled={pending}>Save PIN</button></form>
            {!selected.developer && <div className={styles.scopeControls}>
              <label>Account Type / Assigned Vessel<select value={selected.assignedVessel ?? "shore"} disabled={pending} onChange={(event) => void saveAssignment(event.target.value === "sedar-1" ? "sedar-1" : null)}><option value="shore">Shore / Fleet-Wide</option><option value="sedar-1">Vessel Account — M/TUG Sedar 1</option></select></label>
              {selected.assignedVessel && <button className={styles.preset} disabled={pending} onClick={() => void applyPreset()}>Apply Tugboat Crew Preset</button>}

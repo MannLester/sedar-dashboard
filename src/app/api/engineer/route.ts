@@ -1,7 +1,7 @@
 import { getAccess } from "@/lib/access";
 import { mayAccess, mayEdit } from "@/lib/permissions";
 import { dataset, supabase } from "@/lib/fleet-store";
-import { createHash } from "node:crypto";
+import { verifyPin } from "@/lib/pin-store";
 import {
   MACHINERY_TABS,
   PMS_INTERVALS,
@@ -178,19 +178,18 @@ export async function PUT(req: Request) {
       )
         return new Response("Read-only PMS", { status: 403 });
     }
+    let verifiedBy = "";
     const watchSigned =
       data.signoff?.signedAt &&
       data.signoff.signedAt !== before?.signoff?.signedAt;
-    if (signed.length && (!approval?.preparedBy || !approval?.verifiedBy))
-      return new Response("Preparer and verifier required", { status: 400 });
+    if (signed.length && (typeof approval?.preparedBy !== "string" || !approval.preparedBy.trim() || approval.preparedBy.length > 120))
+      return new Response("Choose who did the work", { status: 400 });
     if (signed.length || watchSigned) {
-      if (
-        createHash("sha256")
-          .update(String(pin || ""))
-          .digest("hex") !==
-        "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4"
-      )
-        return new Response("Incorrect Chief Engineer PIN", { status: 403 });
+      // The PIN belongs to the signed-in account, and the verifier is always that account's own name.
+      const check = await verifyPin(actor.id, pin);
+      if (!check.ok) return new Response("Incorrect PIN", { status: 403 });
+      verifiedBy = check.name;
+      if (watchSigned) data.signoff = { ...data.signoff, verifiedBy };
       if (
         signed.some((c) =>
           c.tasks.some(
@@ -268,8 +267,8 @@ export async function PUT(req: Request) {
         at: new Date().toISOString(),
         record: {
           ...c,
-          preparedBy: approval?.preparedBy,
-          verifiedBy: approval?.verifiedBy,
+          preparedBy: approval?.preparedBy.trim(),
+          verifiedBy,
         },
         actor: actor.email,
       })),

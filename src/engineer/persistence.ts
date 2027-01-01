@@ -1,8 +1,8 @@
 export let approvalPin = "";
-export let approval: { preparedBy: string; verifiedBy: string } | null = null;
+export let approval: { preparedBy: string } | null = null;
 export function authorizeEngineer(
   pin: string,
-  details?: { preparedBy: string; verifiedBy: string },
+  details?: { preparedBy: string },
 ) {
   approvalPin = pin;
   approval = details || null;

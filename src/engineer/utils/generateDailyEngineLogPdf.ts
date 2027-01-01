@@ -23,6 +23,9 @@ export interface DailyEngineLogPdfData {
   hydraulicOilAdded: number
   preparedBy: string
   verifiedBy: string
+  /** Positions from the Crew page. Left blank when the person is not listed there. */
+  preparedRole?: string
+  verifiedRole?: string
   remarks: string
 }
 
@@ -326,8 +329,8 @@ function renderDailyEngineLogPdf(data: DailyEngineLogPdfData, scale: number, log
     console.warn('[DailyEngineLogPdf] signature block clamped to fit the page', { y: Math.round(y) })
   }
   const boxes = [
-    { title: 'PREPARED BY:', name: (data.preparedBy || '—').toUpperCase(), role: '2ND/3RD ENGINEER/OILER', x: MARGIN },
-    { title: 'VERIFIED BY:', name: (data.verifiedBy || '—').toUpperCase(), role: 'CHIEF ENGINEER', x: MARGIN + boxW + 6 * s },
+    { title: 'PREPARED BY:', name: (data.preparedBy || '—').toUpperCase(), role: (data.preparedRole || '').toUpperCase(), x: MARGIN },
+    { title: 'VERIFIED BY:', name: (data.verifiedBy || '—').toUpperCase(), role: (data.verifiedRole || '').toUpperCase(), x: MARGIN + boxW + 6 * s },
   ]
   for (const box of boxes) {
     // Label: plain, left-aligned — no strip, no border.

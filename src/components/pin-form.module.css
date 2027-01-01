@@ -1,0 +1,15 @@
+/* Doubled class names keep these ahead of the engine console's and the Settings panel's element rules. */
+.form.form, .mine.mine { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; max-width:460px; color:#0e233a; font-size:18px; line-height:1.45; text-align:left; }
+.mine.mine { gap:8px; margin:20px 0; }
+.mine.mine h2 { margin:0; color:#0e233a; font-size:20px; font-weight:800; }
+.mine.mine p, .form.form p { margin:0; color:#475569; font-size:16px; }
+.form.form label { display:grid; gap:6px; margin:0; color:#0e233a; font-size:17px; font-weight:700; letter-spacing:normal; text-transform:none; }
+.form.form input { box-sizing:border-box; width:100%; min-height:54px; padding:0 14px; border:2px solid #94a3b8; border-radius:10px; background:#fff; color:#0e233a; font-size:19px; font-weight:600; }
+.form.form input.pin { max-width:200px; font-size:24px; letter-spacing:10px; -webkit-text-security:disc; }
+.form.form p.problem { color:#b91c1c; font-weight:700; }
+.mine.mine p.saved { color:#0f766e; font-weight:700; }
+.buttons.buttons { display:flex; flex-wrap:wrap; gap:8px 16px; }
+.buttons.buttons .primary, .mine.mine .button { justify-self:start; width:auto; min-height:54px; padding:0 24px; border:2px solid #94a3b8; border-radius:12px; background:#fff; color:#0e233a; font-size:18px; font-weight:800; cursor:pointer; }
+.buttons.buttons .primary { border-color:#f59e0b; background:#f59e0b; }
+.buttons.buttons .link { width:auto; min-height:54px; padding:0 8px; border:0; background:none; color:#0e233a; font-size:17px; font-weight:700; text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
+.form.form :is(input,button):focus-visible, .mine.mine button:focus-visible { outline:3px solid #f59e0b; outline-offset:2px; }

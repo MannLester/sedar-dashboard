@@ -3,7 +3,7 @@ import { describeStockEvent, stockHistory, stockItems, type InventoryReview } fr
 import { engineForMeterRow, type RecordItem } from "./mock";
 
 export type VesselActivity = { id: string; at: string; text: string; subject: string; by: string; section: "documents" | "crew" | "parts" | "drills" | "consumables" | "requisitions" };
-type EngineEvent = { id: string; kind: string; at: string; actor?: string; record: { interval?: string; engineId?: string; preparedBy?: string; signoff?: { signedBy?: string } } };
+type EngineEvent = { id: string; kind: string; at: string; actor?: string; record: { interval?: string; engineId?: string; preparedBy?: string; verifiedBy?: string; signoff?: { verifiedBy?: string } } };
 
 /** What a save did to a document, crew or drill record, worked out on the server from the before and after. */
 export function describeRecordChange(old: RecordItem | undefined, next: RecordItem): string | null {
@@ -28,7 +28,7 @@ export function vesselActivity(boat: number, source: { records?: RecordItem[]; e
     else if (record.drill) list.push({ id: `record-${record.id}`, at: record.drill.conductedAt, text: "Safety drill recorded", subject: record.name, by: record.drill.officer, section });
   }
   for (const event of source.engine || []) list.push({
-    id: `engine-${event.id}`, at: event.at, section: "parts", by: event.record.preparedBy || event.record.signoff?.signedBy || event.actor || "",
+    id: `engine-${event.id}`, at: event.at, section: "parts", by: event.record.verifiedBy || event.record.signoff?.verifiedBy || event.record.preparedBy || event.actor || "",
     text: event.kind === "pms" ? "Maintenance checklist signed" : "Daily engine log signed",
     subject: event.kind === "pms" ? `${engineNames[event.record.engineId || ""] || "Engine"} · ${Number((event.record.interval || "").replace("H", "")).toLocaleString()}-hour routine` : "All engines",
   });

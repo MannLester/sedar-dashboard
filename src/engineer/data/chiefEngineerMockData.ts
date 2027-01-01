@@ -7,15 +7,6 @@ export const defaultVesselId = assignedVessels[0].id
 
 export const consoleTitle = 'Engine Room Console'
 
-// Kiosk crew roster: each vessel's isolated database carries its own duty engineers,
-// designated chief engineer, and the chief's 4-digit authorisation PIN for the Security Check.
-export interface VesselCrew {
-  chiefEngineer: string
-  chiefPin: string
-  dutyEngineers: string[]
-}
-
-export const crewByVessel: Record<string,VesselCrew> = Object.fromEntries(assignedVessels.map(v=>[v.id,{chiefEngineer:"Chief Engineer",chiefPin:"1234",dutyEngineers:["Duty Engineer","Second Engineer"]}]));
 // Engine tabs plus the vessel-level fluids tab (not tied to any single engine).
 export type MonitorTabId = EngineId | 'VESSEL-FLUIDS'
 
@@ -45,7 +36,7 @@ export const PMS_INTERVALS: PMSInterval[] = ['250H', '500H', '1000H', '6000H', '
 // Display titles and required running hours for each maintenance tier — the PMS Console
 // derives lock/unlock from these against the active engine's odometer (elapsed since the
 // last 12,000-H drydock sign-off) using recurring modulo math. 12000H is the master
-// drydocking tier: its sign-off (Chief Engineer PIN) is the ONLY odometer reset.
+// drydocking tier: its sign-off is the ONLY odometer reset.
 export const PMS_INTERVAL_LABELS: Record<PMSInterval, string> = {
   '250H': '250-Hour Routine',
   '500H': '500-Hour Routine',

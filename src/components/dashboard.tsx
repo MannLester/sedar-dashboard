@@ -15,6 +15,7 @@ import { useStock } from "./shared-inventory";
 import { drillAlerts, isDrillAlert } from "@/lib/safety-drills";
 import { boatStockRecords, stockRecordItem } from "@/lib/inventory-alerts";
 import { captainDeliveries } from "@/lib/captain-today";
+import { MyPin } from "./pin-form";
 import { ToSignPage } from "./to-sign";
 import { useToSign } from "./use-to-sign";
 import { useBoatRequests } from "./use-boat-requests";
@@ -605,7 +606,7 @@ export default function Dashboard({ email }: { email: string }) {
   const deliveries = vesselAccount ? captainDeliveries(boatRequests, 1, access) : [];
   const toSign = useToSign(!inventoryManager || page === "sign");
   // The Inventory Manager signs from the Requests page, so a second list would only repeat it.
-  const signing = !inventoryManager && toSign.roles.length > 0, signRows = signing ? toSign.rows : [], alertCount = issues.length + deliveries.length + signRows.length;
+  const signing = !inventoryManager && toSign.signer, signRows = signing ? toSign.rows : [], alertCount = issues.length + deliveries.length + signRows.length;
   const linkCount = (url: string) => inventoryManager && url === "/inventory?tab=requests" ? newRequests.requests.length : 0;
   const linkName = (name: string, url: string) => linkCount(url) ? `${t(name)}, ${linkCount(url)} ${msg("new", "bago")}` : t(name);
   const nav = vesselAccount ? [
@@ -1670,6 +1671,7 @@ export default function Dashboard({ email }: { email: string }) {
                       <strong>{t(large ? "Large" : "Standard")}</strong>
                     </button>
                     </section>
+                    {access.id !== "local-demo" && <MyPin />}
                     {!inventoryManager && <>
                     <h2 className="settings-pages-title">{msg("More pages", "Iba pang pahina")}</h2>
                     {access.developer && <Link href="/dev">Developer dashboard</Link>}

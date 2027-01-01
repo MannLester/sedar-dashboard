@@ -23,6 +23,9 @@ export interface PmsReportPdfData {
   tasks: PmsReportTask[]
   preparedBy: string
   verifiedBy: string
+  /** Positions from the Crew page. Left blank when the person is not listed there. */
+  preparedRole?: string
+  verifiedRole?: string
 }
 
 const NAVY: [number, number, number] = [21, 47, 72]
@@ -173,11 +176,10 @@ function renderPmsReportPdf(data: PmsReportPdfData, logoDataUrl: string | null):
     {
       title: 'PREPARED BY:',
       name: (data.preparedBy || '—').toUpperCase(),
-      // The roster offers the chief directly; otherwise the preparer is the duty engineer.
-      role: data.preparedBy === data.verifiedBy ? 'CHIEF ENGINEER' : 'DUTY ENGINEER',
+      role: (data.preparedRole || '').toUpperCase(),
       x: MARGIN,
     },
-    { title: 'VERIFIED BY:', name: (data.verifiedBy || '—').toUpperCase(), role: 'CHIEF ENGINEER', x: MARGIN + boxW + 6 },
+    { title: 'VERIFIED BY:', name: (data.verifiedBy || '—').toUpperCase(), role: (data.verifiedRole || '').toUpperCase(), x: MARGIN + boxW + 6 },
   ]
   for (const box of boxes) {
     doc.setFont('helvetica', 'bold')

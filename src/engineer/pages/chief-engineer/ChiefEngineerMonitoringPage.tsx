@@ -3,7 +3,7 @@ import { ArrowLeft, CircleCheckBig, Eye, FileSignature, Loader2, Undo2 } from 'l
 import { DailyEngineMonitorCard } from '../../components/chief-engineer/DailyEngineMonitorCard'
 import { DailyLogSummary } from '../../components/chief-engineer/DailyLogSummary'
 import { WatchLogSignoffModal } from '../../components/chief-engineer/WatchLogSignoffModal'
-import { consoleTitle, crewByVessel, masterRobByVessel, type MonitorTabId } from '../../data/chiefEngineerMockData'
+import { consoleTitle, masterRobByVessel, type MonitorTabId } from '../../data/chiefEngineerMockData'
 import { useEngineRoom } from '../../context/engineRoomStore'
 import type { WatchLogReviewStatus } from '../../types/engineLog'
 import { useChiefEngineer } from './chiefEngineerOutlet'
@@ -66,17 +66,16 @@ export function ChiefEngineerMonitoringPage({ reviewStatus, onReviewStatusChange
   // The modal's two-step flow (Submit Report → Security Check) is the single final action: it
   // records the sign-off pair (plus optional handover remarks), then locks the log straight to
   // approved (no duty→chief hand-off).
-  const handleSignoff = (preparedBy: string, remarks: string) => {
+  const handleSignoff = (preparedBy: string, remarks: string, verifiedBy: string) => {
     if (isWorking) return
-    const crew = crewByVessel[activeVessel.id]
     setSignoffOpen(false)
     setSignoff({
       preparedBy,
-      verifiedBy: crew.chiefEngineer,
+      verifiedBy,
       signedAt: new Date().toISOString(),
       remarks: remarks.trim() || undefined,
     })
-    runAction('approved', `Watch log signed by ${preparedBy}, verified by ${crew.chiefEngineer}, and locked.`)
+    runAction('approved', `Watch log signed by ${preparedBy}, verified by ${verifiedBy}, and locked.`)
   }
 
   const isReadOnly = reviewStatus === 'pending' || reviewStatus === 'approved'
@@ -107,7 +106,7 @@ export function ChiefEngineerMonitoringPage({ reviewStatus, onReviewStatusChange
             onClick={() => setSignoffOpen(true)}
             disabled={isWorking}
             aria-live="polite"
-            title="Open the sign-off sheet (prepared by, verified by) and submit with the chief's PIN"
+            title="Open the sign-off sheet (prepared by, verified by) and submit with your PIN"
             className={`button button-primary button-lg ${DISABLED_CLS} ${isWorking ? 'cursor-wait opacity-80' : ''}`}
           >
             {isWorking ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <FileSignature size={15} strokeWidth={2.5} aria-hidden="true" />}

@@ -14,7 +14,7 @@ export type TabKey = typeof permissionGroups[number]["tabs"][number][0];
 export type Permission = { allowAccess: boolean; allowEdits: boolean };
 export type Permissions = Record<TabKey, Permission>;
 export type AssignedVessel = "sedar-1" | null;
-export type DeveloperUser = { id: string; email: string; name?: string; joined: string; developer: boolean; permissions: Permissions; assignedVessel?: AssignedVessel };
+export type DeveloperUser = { id: string; email: string; name?: string; hasPin?: boolean; joined: string; developer: boolean; permissions: Permissions; assignedVessel?: AssignedVessel };
 export const developerEmail = "devgods@admin.com";
 export function defaultPermissions(edit = false): Permissions {
   return Object.fromEntries(permissionGroups.flatMap(group => group.tabs.map(([key]) =>

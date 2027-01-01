@@ -4,7 +4,10 @@ import { ArrowLeft, Check, TriangleAlert } from 'lucide-react'
 import { useWords } from '@/components/use-language'
 import { engineName } from '@/lib/captain-today'
 import { authorizeEngineer } from '../../persistence'
-import { crewByVessel, MACHINERY_TABS, PMS_INTERVALS, PMS_INTERVAL_HOURS, PMS_INTERVAL_LABELS } from '../../data/chiefEngineerMockData'
+import { checkPin } from '@/app/pin-actions'
+import { PinForm, pinOffline, pinProblem, useSigner } from '@/components/pin-form'
+import { usePeople } from '../../utils/people'
+import { MACHINERY_TABS, PMS_INTERVALS, PMS_INTERVAL_HOURS, PMS_INTERVAL_LABELS } from '../../data/chiefEngineerMockData'
 import { isRoutineDue, pmsOdometer } from '../../utils/engineLog'
 import { generatePmsReportPdf } from '../../utils/generatePmsReportPdf'
 import { useEngineRoom } from '../../context/engineRoomStore'
@@ -12,7 +15,7 @@ import styles from './signoff.module.css'
 
 export type SignedState = { engineId: string; hours: number; preparedBy: string; savesBefore: number }
 
-// Last step of a checklist: who did the work, the PDF report, then the Chief Engineer's PIN.
+// Last step of a checklist: who did the work, the PDF report, then the PIN of the signed-in account.
 // The report must be saved before signing; whether it may come after is SEDAR's decision.
 export function ChiefEngineerPmsReviewPage() {
   const { engineId: engineParam, interval: intervalParam } = useParams()
@@ -25,6 +28,9 @@ export function ChiefEngineerPmsReviewPage() {
   const [pin, setPin] = useState('')
   const [error, setError] = useState('')
   const [signed, setSigned] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const { signer, failed, setSigner } = useSigner()
+  const people = usePeople(activeVessel.id, signer?.name || '')
 
   // Route validation mirrors the checklist screen's guard.
   const engineTab = MACHINERY_TABS.find((tab) => tab.id.toLowerCase() === (engineParam ?? '').toLowerCase())
@@ -41,7 +47,6 @@ export function ChiefEngineerPmsReviewPage() {
   if (signed) return null
   if (checklist.isDone || unanswered || !isRoutineDue(odometer, hours, checklist.completedOdometer)) return <Navigate to={executePath} replace />
 
-  const crew = crewByVessel[activeVessel.id]
   const total = checklist.tasks.length
   const problems = checklist.tasks.filter((task) => task.condition === 'issue')
 
@@ -56,29 +61,39 @@ export function ChiefEngineerPmsReviewPage() {
         vesselName: activeVessel.name, engineName: engineTab.label, intervalLabel: PMS_INTERVAL_LABELS[interval], odometer,
         // Status and time only: findings and photos are never put in the report.
         tasks: checklist.tasks.map((task) => ({ label: task.label, condition: task.condition === 'issue' ? 'issue' : 'done', loggedAt: task.loggedAt })),
-        preparedBy, verifiedBy: crew.chiefEngineer,
+        preparedBy, preparedRole: people.roleOf(preparedBy), verifiedBy: signer?.name || '', verifiedRole: people.roleOf(signer?.name || ''),
       })
       setDownloaded(true)
     } catch { setError(say(['The PDF could not be saved. Try again.', 'Hindi na-save ang PDF. Subukang muli.'])) }
     finally { setDownloading(false) }
   }
 
-  const sign = (event: FormEvent) => {
+  const sign = async (event: FormEvent) => {
     event.preventDefault()
-    if (saving) return
+    if (saving || checking) return
     if (!preparedBy) return setError(say(['First choose who did the work.', 'Piliin muna kung sino ang gumawa.']))
     if (!downloaded) return setError(say(['First save the PDF report.', 'I-save muna ang PDF report.']))
     if (pin.length !== 4) return setError(say(['Enter the 4-number PIN.', 'Ilagay ang 4 na numerong PIN.']))
-    if (pin !== crew.chiefPin) { setPin(''); return setError(say(['Wrong PIN. Try again.', 'Mali ang PIN. Subukang muli.'])) }
-    authorizeEngineer(pin, { preparedBy, verifiedBy: crew.chiefEngineer })
+    setChecking(true); setError('')
+    try {
+      const check = await checkPin(pin)
+      if (!check.ok) { setPin(''); setChecking(false); return setError(say(pinProblem(check))) }
+    } catch { setChecking(false); return setError(say(pinOffline)) }
+    authorizeEngineer(pin, { preparedBy })
     setSigned(true)
     signoffChecklist(checklist.id)
     const state: SignedState = { engineId: engineTab.id, hours, preparedBy, savesBefore: savedCount }
     navigate('/chief-engineer/pms/signed', { replace: true, state })
   }
 
+  if (!signer) return <p role={failed ? 'alert' : 'status'}>{failed ? say(['This page could not load. Check the connection and reload.', 'Hindi ma-load ang pahina. Tingnan ang koneksyon at i-reload.']) : say(['Loading…', 'Naglo-load…'])}</p>
+  if (!signer.hasPin || !signer.name) return <div className={styles.page}>
+    <div className={styles.title}><h1>{say(['Before you sign', 'Bago ka pumirma'])}</h1><p>{say(['You only do this once. Use the same PIN every time you sign.', 'Isang beses lang ito. Gamitin ang parehong PIN tuwing pipirma.'])}</p></div>
+    <PinForm signer={signer} onSaved={setSigner} />
+  </div>
+
   return (
-    <form className={styles.page} onSubmit={sign} noValidate>
+    <form className={styles.page} onSubmit={(event) => void sign(event)} noValidate>
       <div className={styles.title}>
         <h1>{say(['Sign the checklist', 'Pirmahan ang checklist'])}</h1>
         <p>{say(engineName(engineTab.id))}, {say([`${hours.toLocaleString()}-hour service`, `serbisyo kada ${hours.toLocaleString()} oras`])}</p>
@@ -101,7 +116,7 @@ export function ChiefEngineerPmsReviewPage() {
           <label htmlFor="signoff-person">{say(['Who did the work?', 'Sino ang gumawa?'])}</label>
           <select id="signoff-person" value={preparedBy} onChange={(event) => choosePerson(event.target.value)}>
             <option value="" disabled>{say(['Choose a name', 'Pumili ng pangalan'])}</option>
-            {[crew.chiefEngineer, ...crew.dutyEngineers].map((name) => <option key={name} value={name}>{name}</option>)}
+            {people.names.map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
         </li>
         <li>
@@ -111,14 +126,14 @@ export function ChiefEngineerPmsReviewPage() {
           </button>
         </li>
         <li>
-          <label htmlFor="signoff-pin">{say(['Chief Engineer’s 4-number PIN', '4 na numerong PIN ng Chief Engineer'])}</label>
+          <label htmlFor="signoff-pin">{say([`Your 4-number PIN (${signer.name})`, `Ang 4 na numerong PIN mo (${signer.name})`])}</label>
           <input id="signoff-pin" className={styles.pin} type="text" inputMode="numeric" autoComplete="off" maxLength={4} value={pin}
             onChange={(event) => { setPin(event.target.value.replace(/\D/g, '').slice(0, 4)); setError('') }} />
         </li>
       </ol>
 
       {error && <p role="alert" className={styles.error}>{error}</p>}
-      <button type="submit" className={styles.primary} disabled={saving}>{say(['Sign and save', 'Pirmahan at i-save'])}</button>
+      <button type="submit" className={styles.primary} disabled={saving || checking}>{checking ? say(['Checking the PIN…', 'Sinusuri ang PIN…']) : say(['Sign and save', 'Pirmahan at i-save'])}</button>
     </form>
   )
 }

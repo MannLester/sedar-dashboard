@@ -4,8 +4,13 @@ import { nextSignature, officeSignatures, type OfficeSignature } from "./materia
 /** Office roles cover every boat. Boat roles are held for one boat at a time. */
 export type SigningRole = { id: string; name: string; scope: "office" | "boat" };
 /** `holders[role][place]` lists account ids, where the place is "all" for office roles and the boat number for boat roles. */
-export type SigningSetup = { roles: SigningRole[]; holders: Record<string, Record<string, string[]>>; boxes: Record<string, Record<string, string>> };
-export type SigningPerson = { id: string; email: string; name: string };
+export type SigningSetup = { roles: SigningRole[]; holders: Record<string, Record<string, string[]>>; boxes: Record<string, Record<string, string>>;
+  /** Documents where each box must be signed by a different person. Off unless the administrator turns it on. */
+  onePerBox?: Record<string, boolean>; version?: number };
+/** `office` marks accounts that count for a box set to "Any office account". */
+export type SigningPerson = { id: string; email: string; name: string; office?: boolean };
+/** In place of a role: any office account that may edit Inventory. */
+export const anyOffice = "*office", anyOfficeName = "Any office account";
 export type People = Record<string, SigningPerson>;
 export const boatNumbers = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
@@ -22,27 +27,36 @@ export const defaultSetup = (inventoryManagers: string[] = []): SigningSetup => 
     { id: "operations-manager", name: "Operations Manager", scope: "office" },
   ],
   holders: { "inventory-manager": { all: inventoryManagers } },
-  boxes: { supply: { materialReceipt: "inventory-manager", materialVerification: "technical-superintendent", materialApproval: "operations-manager" } },
+  boxes: { supply: { materialReceipt: anyOffice, materialVerification: anyOffice, materialApproval: anyOffice } },
+  version: 2,
 });
+const firstBoxes: Record<string, string> = { materialReceipt: "inventory-manager", materialVerification: "technical-superintendent", materialApproval: "operations-manager" };
+/** A setup saved before boxes became flexible: boxes still on their sample role open up, and deliberate choices stay. */
+export const upgradeSetup = (setup: SigningSetup): SigningSetup => setup.version ? setup : { ...setup, version: 2,
+  boxes: { ...setup.boxes, supply: Object.fromEntries(Object.entries(setup.boxes.supply || {}).map(([box, role]) => [box, role === firstBoxes[box] ? anyOffice : role])) } };
 
 const place = (role: SigningRole, boat: number) => role.scope === "office" ? "all" : String(boat);
 export const roleHolders = (setup: SigningSetup, role: SigningRole | undefined, boat: number, people: People) =>
   role ? (setup.holders[role.id]?.[place(role, boat)] || []).flatMap((id) => people[id] || []) : [];
+const anyBox = (setup: SigningSetup, document: string, box: string) => setup.boxes[document]?.[box] === anyOffice;
+/** Everyone who may sign one box for one boat. */
+const boxPeople = (setup: SigningSetup, document: string, box: string, boat: number, people: People) =>
+  anyBox(setup, document, box) ? Object.values(people).filter((person) => person.office) : roleHolders(setup, boxRole(setup, document, box), boat, people);
 export const boxRole = (setup: SigningSetup, document: string, box: string) => setup.roles.find((role) => role.id === setup.boxes[document]?.[box]);
 
-/** Whose turn it is to sign. `people` leaves out anyone who already signed this document: one person, one box. */
-export type SignTurn = { key: OfficeSignature; label: string; role: string; people: SigningPerson[]; mine: boolean };
+/** Whose turn it is to sign. `people` leaves out the sender and, when the document asks for it, anyone who already signed. */
+export type SignTurn = { key: OfficeSignature; label: string; role: string; any: boolean; people: SigningPerson[]; mine: boolean };
 export function signTurn(row: Requisition, setup: SigningSetup, people: People, email: string): SignTurn | undefined {
   const step = nextSignature(row);
   if (!step) return undefined;
-  const role = boxRole(setup, "supply", step.key);
-  const signed = new Set([row.requested_by, ...officeSignatures.map((box) => row.data[box.key]?.actor)]);
-  const able = roleHolders(setup, role, row.boat, people).filter((person) => !signed.has(person.email));
-  return { key: step.key, label: step.label, role: role?.name || "No role chosen", people: able, mine: able.some((person) => person.email === email) };
+  const any = anyBox(setup, "supply", step.key), role = boxRole(setup, "supply", step.key);
+  const signed = new Set([row.requested_by, ...(setup.onePerBox?.supply ? officeSignatures.map((box) => row.data[box.key]?.actor) : [])]);
+  const able = boxPeople(setup, "supply", step.key, row.boat, people).filter((person) => !signed.has(person.email));
+  return { key: step.key, label: step.label, role: any ? anyOfficeName : role?.name || "No role chosen", any, people: able, mine: able.some((person) => person.email === email) };
 }
 export const personName = (person: SigningPerson) => person.name || person.email;
 /** "Ben Reyes or Dino Flores, Operations Manager", or a plain warning when nobody can sign. */
-export const turnNames = (turn: SignTurn) => turn.people.length ? `${turn.people.map(personName).join(" or ")}, ${turn.role}` : `${turn.role} (nobody can sign yet)`;
+export const turnNames = (turn: SignTurn) => turn.people.length ? turn.any ? "any office account" : `${turn.people.map(personName).join(" or ")}, ${turn.role}` : `${turn.role} (nobody can sign yet)`;
 
 export type SigningChange =
   | { type: "add-role"; name: string; scope: SigningRole["scope"] }
@@ -50,6 +64,7 @@ export type SigningChange =
   | { type: "remove-role"; role: string }
   | { type: "add-holder"; role: string; place: string; account: string }
   | { type: "remove-holder"; role: string; place: string; account: string }
+  | { type: "set-one-per-box"; document: string; on: boolean }
   | { type: "set-box"; document: string; box: string; role: string };
 
 const usedBy = (setup: SigningSetup, role: string) => signingDocuments.some((document) => document.boxes.some((box) => setup.boxes[document.id]?.[box.key] === role));
@@ -57,7 +72,7 @@ export const roleInUse = usedBy;
 /** Applies one change, or throws a message the administrator can act on. */
 export function applySigningChange(setup: SigningSetup, change: SigningChange): SigningSetup {
   const role = "role" in change ? setup.roles.find((item) => item.id === change.role) : undefined;
-  if ("role" in change && !role) throw new Error("This role no longer exists.");
+  if ("role" in change && !role && !(change.type === "set-box" && change.role === anyOffice)) throw new Error("This role no longer exists.");
   const name = "name" in change ? typeof change.name === "string" ? change.name.trim().replace(/\s+/g, " ") : "" : "";
   if ("name" in change) {
     if (!name || name.length > 60) throw new Error("Enter a role name of up to 60 letters.");
@@ -75,6 +90,10 @@ export function applySigningChange(setup: SigningSetup, change: SigningChange): 
     case "remove-role": {
       if (usedBy(setup, change.role)) throw new Error("A document still uses this role. Choose another role for it first.");
       return { ...setup, roles: setup.roles.filter((item) => item !== role), holders: Object.fromEntries(Object.entries(setup.holders).filter(([id]) => id !== change.role)) };
+    }
+    case "set-one-per-box": {
+      if (!signingDocuments.some((document) => document.id === change.document)) throw new Error("This document no longer exists.");
+      return { ...setup, onePerBox: { ...setup.onePerBox, [change.document]: change.on === true } };
     }
     case "set-box": {
       if (!signingDocuments.some((document) => document.id === change.document && document.boxes.some((box) => box.key === change.box))) throw new Error("This signature box no longer exists.");
@@ -100,15 +119,15 @@ export function signingWarnings(setup: SigningSetup, people: People): string[] {
     const roles = document.boxes.map((box) => boxRole(setup, document.id, box.key)), boats = roles.some((role) => role?.scope === "boat") ? boatNumbers : [1];
     const empty = new Map<string, number[]>(), short: number[] = [];
     for (const boat of boats) {
-      const held = roles.map((role) => roleHolders(setup, role, boat, people).map((person) => person.id));
+      const held = document.boxes.map((box) => boxPeople(setup, document.id, box.key, boat, people).map((person) => person.id));
       const missing = roles.filter((_, index) => !held[index].length);
-      for (const role of missing) { const name = role?.name || "a role", list = empty.get(name) || []; if (!list.includes(boat)) empty.set(name, [...list, boat]); }
-      if (!missing.length && !enoughPeople(held)) short.push(boat);
+      for (const role of missing) { const name = role?.name || "an office account that can edit Inventory", list = empty.get(name) || []; if (!list.includes(boat)) empty.set(name, [...list, boat]); }
+      if (setup.onePerBox?.[document.id] && !missing.length && !enoughPeople(held)) short.push(boat);
     }
     const where = (list: number[]) => boats.length > 1 && list.length < boats.length ? ` for Sedar ${list.join(", ")}` : "";
     return [
-      ...[...empty].map(([name, list]) => `${document.name}: nobody holds ${name}${where(list)}. It will wait there until you add someone.`),
-      ...(short.length ? [`${document.name}: one person cannot sign two boxes${where(short)}. Add another person to one of its roles.`] : []),
+      ...[...empty].map(([name, list]) => `${document.name}: ${name.startsWith("an ") ? `there is no ${name.slice(3)}` : `nobody holds ${name}`}${where(list)}. It will wait there until you add someone.`),
+      ...(short.length ? [`${document.name}: there are not enough people to sign every box${where(short)}. Add another person, or let one person sign more than one box.`] : []),
     ];
   });
 }

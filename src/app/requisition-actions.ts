@@ -5,7 +5,7 @@ import { getAccess } from "@/lib/access";
 import { dataset, supabase } from "@/lib/fleet-store";
 import { mayAccess, mayEdit, vesselPath } from "@/lib/permissions";
 import { personName, signTurn, type SignTurn } from "@/lib/signing";
-import { loadSigning, withTurns } from "@/lib/signing-store";
+import { loadSigning, signsForOffice, withTurns } from "@/lib/signing-store";
 
 export type RequisitionItem = {
   sku: string; name: string; quantity: number; unit: string; unitCost?: number; category?: string;
@@ -126,16 +126,17 @@ export async function loadMaterialInbox(): Promise<Requisition[]> {
 async function readInbox(): Promise<Requisition[]> {
   return (await supabase(`/rest/v1/vessel_requisitions?dataset=eq.${encodeURIComponent(dataset())}&kind=eq.SR&status=neq.Draft&select=*&order=id.desc`)).json();
 }
-export type ToSign = { roles: string[]; rows: Requisition[] };
+export type ToSign = { signer: boolean; roles: string[]; rows: Requisition[] };
 /** What is waiting for this account's signature, with the roles it holds. Any signed-in account may ask. */
 export async function loadToSign(): Promise<ToSign> {
   const access = await getAccess();
-  if (!access || access.id === "local-demo") return { roles: [], rows: [] };
+  if (!access || access.id === "local-demo") return { signer: false, roles: [], rows: [] };
   const { setup, people } = await loadSigning();
   const roles = setup.roles.filter((role) => people[access.id] && Object.values(setup.holders[role.id] || {}).some((ids) => ids.includes(access.id))).map((role) => role.name);
-  if (!roles.length) return { roles, rows: [] };
+  const signer = roles.length > 0 || signsForOffice(setup, people[access.id]);
+  if (!signer) return { signer, roles, rows: [] };
   const rows = await (await supabase(`/rest/v1/vessel_requisitions?dataset=eq.${encodeURIComponent(dataset())}&kind=eq.SR&status=eq.Pending%20Approval&select=*&order=id.asc`)).json() as Requisition[];
-  return { roles, rows: rows.map((row) => ({ ...row, turn: signTurn(row, setup, people, access.email) })).filter((row) => row.turn?.mine) };
+  return { signer, roles, rows: rows.map((row) => ({ ...row, turn: signTurn(row, setup, people, access.email) })).filter((row) => row.turn?.mine) };
 }
 /** The request, if it is this account's turn to sign exactly the version it was shown. */
 async function requireTurn(id: number, box: OfficeSignature, round: number) {
@@ -152,14 +153,14 @@ async function requireTurn(id: number, box: OfficeSignature, round: number) {
 export async function signMaterialRequest(id: number, box: OfficeSignature, round: number, signature: RequestSignature): Promise<void> {
   if (!signatureComplete(signature)) throw new Error("Sign before saving.");
   const { row, turn, query, email, name } = await requireTurn(id, box, round);
-  const signed: Signed = { actor: email, name, role: turn.role, at: new Date().toISOString(), signature };
+  const signed: Signed = { actor: email, name, role: turn.any ? undefined : turn.role, at: new Date().toISOString(), signature };
   await patchOne(query, { data: { ...row.data, [box]: signed }, ...(box === "materialApproval" ? { status: "Approved", approved_by: email, approved_at: signed.at } : {}) });
 }
 /** Returns the request to the boat with a reason. Nobody can sign it until the boat sends it again. */
 export async function sendBackMaterialRequest(id: number, box: OfficeSignature, round: number, note: string): Promise<void> {
   if (!validString(note, 500)) throw new Error("Write what needs to change.");
   const { row, turn, query, email, name } = await requireTurn(id, box, round);
-  const returned: SentBack = { note: note.trim(), by: email, name, role: turn.role, box: turn.label, at: new Date().toISOString() };
+  const returned: SentBack = { note: note.trim(), by: email, name, role: turn.any ? "" : turn.role, box: turn.label, at: new Date().toISOString() };
   await patchOne(query, { data: { ...row.data, returned } });
 }
 /** The corrected request. Every signature starts over, because the request is no longer the one that was signed. */

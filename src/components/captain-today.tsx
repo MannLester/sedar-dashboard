@@ -8,6 +8,7 @@ import { requestsChanged } from "@/lib/inventory-alerts";
 import { vesselPath } from "@/lib/permissions";
 import { engineRows } from "@/lib/vessel-activity";
 import { useAccess } from "./access-provider";
+import { MyPin } from "./pin-form";
 import { FoldList } from "./fold-list";
 import { ShellIcon } from "./shell-icon";
 import { activityLink, activityTime, useVesselActivity } from "./vessel-activity";
@@ -79,6 +80,7 @@ export function CaptainPages({ pages, lang, setLang, aboutHref, children }: Lang
     <nav aria-label={say(["All pages", "Lahat ng pahina"])}>{pages.map((page) => <Link key={page.href} href={page.href}><ShellIcon name={page.icon} /><span>{page.name}</span></Link>)}<Link href={aboutHref}><ShellIcon name="fleet" /><span>{say(["About this boat", "Tungkol sa bangkang ito"])}</span></Link></nav>
     <h2>{say(["Language", "Wika"])}</h2>
     <LanguageChoice lang={lang} setLang={setLang} />
+    <MyPin />
     {children}
   </div>;
 }

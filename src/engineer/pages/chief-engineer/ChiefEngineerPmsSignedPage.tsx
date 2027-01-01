@@ -25,7 +25,7 @@ export function ChiefEngineerPmsSignedPage() {
         <span className={styles.tick}><Check size={64} strokeWidth={3} aria-hidden="true" /></span>
         <h1>{say(['Saved', 'Na-save na'])}</h1>
         <p>{say([`The ${signed.hours.toLocaleString()}-hour service of ${/^Gen/.test(en) ? en : `the ${en.toLowerCase()}`} is signed. The office can see it now.`, `Napirmahan na ang serbisyo kada ${signed.hours.toLocaleString()} oras ng ${fil}. Makikita na ito ng opisina.`])}</p>
-        <small>{say([`Signed by ${signed.preparedBy}`, `Pinirmahan ni ${signed.preparedBy}`])}{signedAt && <><br />{new Date(signedAt).toLocaleString(say(['en-GB', 'fil-PH']), { timeZone: 'Asia/Manila', dateStyle: 'long', timeStyle: 'short' })}</>}</small>
+        <small>{say([`Work done by ${signed.preparedBy}`, `Ginawa ni ${signed.preparedBy}`])}{signedAt && <><br />{new Date(signedAt).toLocaleString(say(['en-GB', 'fil-PH']), { timeZone: 'Asia/Manila', dateStyle: 'long', timeStyle: 'short' })}</>}</small>
       </div>
       {access.assignedVessel && <NextLink className={styles.primary} href={vesselPath(access, 1)}>{say(['Back to Today', 'Bumalik sa Ngayon'])}</NextLink>}
       <Link className={access.assignedVessel ? styles.secondary : styles.primary} to={`/chief-engineer/pms?engine=${signed.engineId}`}>{say(['See other checklists', 'Tingnan ang ibang checklist'])}</Link>
