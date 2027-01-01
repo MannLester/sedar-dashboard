@@ -8,7 +8,9 @@ import { StatusBadge } from "./status-badge";
 import { canEditMaintenance } from "./vessel-pms-console";
 import { vesselPath } from "@/lib/permissions";
 import { saveAttachment } from "@/lib/attachments";
+import { DrillAttendance } from "./drill-attendance";
 import {
+  attendance,
   DRILL_CADENCES,
   SAFETY_DRILLS,
   buildDrillBook,
@@ -31,6 +33,7 @@ function localDateTimeValue(date: Date): string {
 function LogDrillDialog({
   boat,
   book,
+  crew,
   initialId,
   onClose,
   onSaved,
@@ -38,6 +41,7 @@ function LogDrillDialog({
 }: {
   boat: number;
   book: DrillBookEntry[];
+  crew: RecordItem[];
   initialId: string;
   onClose: () => void;
   onSaved: (name: string, nextDue: string) => void;
@@ -47,7 +51,7 @@ function LogDrillDialog({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [conducted, setConducted] = useState(localDateTimeValue(new Date()));
-  const [crewOn, setCrewOn] = useState(true);
+  const [absent, setAbsent] = useState<string[]>([]);
 
   const entry = book.find((item) => item.def.id === drillId) || book[0];
   const datePart = conducted.slice(0, 10);
@@ -74,6 +78,10 @@ function LogDrillDialog({
       setError("Enter the conducting officer for this drill.");
       return;
     }
+    if (crew.length && absent.length >= crew.length) {
+      setError("Tick at least one person who joined.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -84,7 +92,7 @@ function LogDrillDialog({
       }
       const due = drillNextDue(conductedDate, entry.def.months);
       const duration = Number(data.get("duration") || "");
-      const crewCount = crewOn ? Number(data.get("crewCount") || "") : NaN;
+      const crewCount = Number(data.get("crewCount") || "");
       const record: RecordItem = {
         id: crypto.randomUUID(),
         boat,
@@ -99,6 +107,7 @@ function LogDrillDialog({
           durationMinutes: Number.isFinite(duration) && duration > 0 ? duration : undefined,
           crewCount: Number.isFinite(crewCount) && crewCount > 0 ? crewCount : undefined,
           remarks: String(data.get("remarks") || "").trim() || undefined,
+          ...attendance(crew, absent),
         },
         ...(attachments.length ? { attachments } : {}),
       };
@@ -159,7 +168,7 @@ function LogDrillDialog({
             </select>
             <small className={styles.helper}>
               Mandated frequency: {entry.def.cadence} · Last conducted:{" "}
-              {formatDrillDate(entry.lastConducted)}
+              {entry.logged ? formatDrillDate(entry.lastConducted) : "Not recorded yet"}
             </small>
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -188,28 +197,14 @@ function LogDrillDialog({
               <input type="number" name="duration" min="1" max="480" placeholder="45" />
             </label>
           </div>
-          <div className={styles.participation}>
-            <label className={styles.toggle}>
-              <input
-                type="checkbox"
-                name="crewOn"
-                checked={crewOn}
-                onChange={(event) => setCrewOn(event.target.checked)}
-              />
-              Crew participation recorded
-            </label>
+          {crew.length > 0 ? (
+            <DrillAttendance crew={crew} absent={absent} onChange={setAbsent} say={([en]) => en} disabled={busy} />
+          ) : (
             <label>
               Crew participating
-              <input
-                type="number"
-                name="crewCount"
-                min="1"
-                max="60"
-                defaultValue="12"
-                disabled={!crewOn}
-              />
+              <input type="number" name="crewCount" min="1" max="60" />
             </label>
-          </div>
+          )}
           <label>
             Observations &amp; Remarks
             <textarea
@@ -237,7 +232,7 @@ function LogDrillDialog({
 }
 
 /**
- * Safety Drills record book for M/TUG Sedar 1: the 11 mandated drills grouped
+ * Safety Drills record book for one boat: the 11 mandated drills grouped
  * by SMS cadence with last-conducted / next-due dates, shared status badges and
  * the Allow Edits-gated Log Drill action.
  */
@@ -253,7 +248,7 @@ export function VesselSafetyDrills({
   const access = useAccess();
   const pathname = usePathname();
   // "Back to Maintenance" returns to the hub this page was opened from.
-  const base = pathname.startsWith("/boats/")
+  const base = boat === 1 && pathname.startsWith("/boats/")
     ? pathname.replace(/\/(pms|drills)$/, "")
     : vesselPath(access, boat, "parts");
   const editable = canEditMaintenance(access);
@@ -277,7 +272,7 @@ export function VesselSafetyDrills({
           <h1>Safety Drills</h1>
           <p className={styles.subtitle}>
             {summary.total} mandated drills · M/TUG Sedar {boat} · {summary.overdue} overdue ·{" "}
-            {summary.dueSoon} due soon
+            {summary.dueSoon} due soon{summary.unrecorded > 0 && ` · ${summary.unrecorded} not recorded yet`}
           </p>
         </div>
         <Link href={base} className={pmsStyles.secondary}>
@@ -347,6 +342,7 @@ export function VesselSafetyDrills({
         <LogDrillDialog
           boat={boat}
           book={book}
+          crew={records.filter((record) => record.boat === boat && record.section === "crew")}
           initialId={loggingId}
           onClose={() => {
             setLoggingId(null);

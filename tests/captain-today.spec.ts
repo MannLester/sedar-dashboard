@@ -13,7 +13,7 @@ const row = (id: string, section: string, extra: Partial<RecordItem>) => ({ id, 
 const records = [
   row("soon", "documents", { days: expiryDays("2027-01-03") }), row("fine", "documents", { days: expiryDays("2027-12-30") }),
   row("1-p0", "parts", { hours: 1150, next: 1000 }), row("radio", "documents", { days: expiryDays("2026-12-19") }),
-  row("jose", "crew", { days: expiryDays("2026-12-02") }), row("drill-due:abandon-ship", "drills", { days: expiryDays("2026-12-20") }),
+  row("jose", "crew", { days: expiryDays("2026-12-02") }), row("drill-due:1:abandon-ship", "drills", { days: expiryDays("2026-12-20") }),
   row("other-boat", "documents", { boat: 2, days: expiryDays("2026-12-01") }),
 ];
 
@@ -21,7 +21,7 @@ test("late work comes first, longest overdue papers on top, one plain line each"
   const tasks = captainTasks(records, 1, crew, [], day);
   expect(tasks.map((task) => [task.id, task.late, task.why[0], task.action[0]])).toEqual([
     ["jose", true, "Expired 28 days ago", "Look"], ["radio", true, "Expired 11 days ago", "Renew"],
-    ["drill-due:abandon-ship", true, "10 days late", "Record drill"], ["1-p0", true, "Service is 150 hours late", "Do checklist"],
+    ["drill-due:1:abandon-ship", true, "10 days late", "Record drill"], ["1-p0", true, "Service is 150 hours late", "Do checklist"],
     ["soon", false, "Expires in 4 days", "Renew"],
   ]);
   expect(tasks.length).toBe(records.filter((record) => record.boat === 1 && status(record, day) !== "green").length);

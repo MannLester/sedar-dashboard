@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { loadFleet, saveFleet, type FleetRow } from "@/app/fleet-actions";
 import { useAccess } from "./access-provider";
-import { mayAccess, mayEdit } from "@/lib/permissions";
+import { mayAccess, mayEdit, vesselPath } from "@/lib/permissions";
 import { ShellIcon } from "./shell-icon";
 import type { RecordItem } from "@/lib/mock";
 import styles from "./vessel-pms.module.css";
@@ -129,10 +129,11 @@ export function VesselPms({ boat }: { boat: number }) {
   return <section className={styles.pms} aria-label="Planned maintenance system">
     <div className={styles.heading}>
       <div><p className={styles.eyebrow}>FLEET OPERATIONS · PLANNED MAINTENANCE</p><h2>Maintenance (PMS)</h2><p>Work orders, equipment meters, and sign-off history for M/TUG Sedar {boat}</p></div>
-      {editable && <div className={styles.headingActions}>
-        {mayAccess(access, "/chief-engineer/monitoring") && <Link className={styles.secondary} href={`/chief-engineer/monitoring?vessel=sedar-${boat}`}>Daily Engine Log</Link>}
-        <button className={styles.primary} disabled={loading || busy} onClick={() => { setError(""); setDialog("new"); }}>+ New Work Order</button>
-      </div>}
+      <div className={styles.headingActions}>
+        <Link className={styles.secondary} href={`${vesselPath(access, boat, "parts")}/drills`}>Safety Drills</Link>
+        {editable && mayAccess(access, "/chief-engineer/monitoring") && <Link className={styles.secondary} href={`/chief-engineer/monitoring?vessel=sedar-${boat}`}>Daily Engine Log</Link>}
+        {editable && <button className={styles.primary} disabled={loading || busy} onClick={() => { setError(""); setDialog("new"); }}>+ New Work Order</button>}
+      </div>
     </div>
     {loading && <p role="status">Loading saved PMS records…</p>}
     {error && <p role="alert" className={styles.error}>{error}</p>}

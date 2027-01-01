@@ -163,29 +163,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.participation {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 150px;
-  gap: 14px;
-  align-items: end;
-}
-
-.participation .toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  color: #0e233a;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.participation .toggle input {
-  width: 16px;
-  min-height: 16px;
-  accent-color: #f59e0b;
-}
-
 @media (max-width: 1200px) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -194,10 +171,6 @@
 
 @media (max-width: 700px) {
   .grid {
-    grid-template-columns: 1fr;
-  }
-
-  .participation {
     grid-template-columns: 1fr;
   }
 }

@@ -3,6 +3,7 @@ import { stockRecordItem } from "./inventory-alerts";
 import { stockItems } from "./inventory-review";
 import { boatItemUrl, openRequestFor, requestItemsUrl, requestUrl } from "./linked-pages";
 import { checkedCount, deliveryNeedsBoat } from "./material-request";
+import { alertDrill, buildDrillBook } from "./safety-drills";
 import { daysLeft, engineForMeterRow, label, manilaDay, serviceHoursLeft, status, type RecordItem } from "./mock";
 import { mayAccess, mayEdit, vesselPath, type Access } from "./permissions";
 
@@ -32,6 +33,11 @@ export function recordReason(record: RecordItem, day = manilaDay()): Words {
   return same(label(record, day));
 }
 
+/** One quiet reminder while some drills have never been recorded, instead of a line for each. */
+export function drillsToStart(records: RecordItem[], boat: number, access: Access): CaptainTask[] {
+  const left = mayEdit(access, "vessel-maintenance") ? buildDrillBook(records.filter((record) => record.boat === boat)).filter((entry) => !entry.logged).length : 0;
+  return left ? [{ id: "drills-to-start", kind: "drills", late: false, name: ["Safety drills", "Mga safety drill"], why: [`${left} ${left === 1 ? "drill has" : "drills have"} no date recorded yet`, `${left} drill ang wala pang nakatalang petsa`], action: ["Record drills", "Itala ang mga drill"], href: `${vesselPath(access, boat, "parts")}/drills` }] : [];
+}
 /** Requests the captain has to act on: sent back by the office, or approved and waiting to be checked, for the Today page and the bell. */
 export function captainDeliveries(requests: Requisition[], boat: number, access: Access): CaptainTask[] {
   if (!mayEdit(access, "vessel-requisitions")) return [];
@@ -61,7 +67,7 @@ export function captainTasks(records: RecordItem[], boat: number, access: Access
       return { ...task, name, why, action: !edits ? look : record.renewal ? ["Upload new copy", "I-upload ang bago"] as Words : ["Renew", "I-renew"] as Words, href: `${page(kind)}?record=${encodeURIComponent(record.id)}` };
     }
     const works = mayEdit(access, "vessel-maintenance");
-    if (kind === "drills") return { ...task, action: works ? ["Record drill", "Itala ang drill"] as Words : look, href: `${page("parts")}/drills${works ? `?log=${encodeURIComponent(record.id.replace("drill-due:", ""))}` : ""}` };
+    if (kind === "drills") return { ...task, action: works ? ["Record drill", "Itala ang drill"] as Words : look, href: `${page("parts")}/drills${works ? `?log=${encodeURIComponent(alertDrill(record.id))}` : ""}` };
     if (kind === "parts") {
       // A checklist opens only once its service is due; before that there is nothing to fill in.
       const engine = engineForMeterRow(record.id), due = works && (serviceHoursLeft(record) ?? 1) <= 0;

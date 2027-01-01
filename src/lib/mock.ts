@@ -34,6 +34,9 @@ export type RecordItem = {
     officer: string;
     durationMinutes?: number;
     crewCount?: number;
+    /** Who was ticked as joining, and who was not. Older records only have the count. */
+    present?: { id: string; name: string }[];
+    absent?: { id: string; name: string }[];
     remarks?: string;
   };
 };

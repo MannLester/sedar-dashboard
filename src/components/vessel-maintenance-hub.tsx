@@ -88,7 +88,7 @@ export function VesselMaintenanceHub({
           </div>
           <div className={styles.cardFooter}>
             <span className={styles.summary}>
-              {summary.overdue} overdue · {summary.dueSoon} due soon
+              {summary.overdue} overdue · {summary.dueSoon} due soon{summary.unrecorded > 0 && ` · ${summary.unrecorded} not recorded yet`}
             </span>
             <span className={styles.cta}>
               Open Safety Drills <b aria-hidden="true">→</b>

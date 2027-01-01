@@ -9,6 +9,7 @@ import { documentExpiry, documentGroup } from "@/lib/documents";
 import type { RecordItem } from "@/lib/mock";
 import { mayEdit, vesselPath } from "@/lib/permissions";
 import { useAccess } from "./access-provider";
+import { CrewDrills } from "./drill-attendance";
 import { FoldList } from "./fold-list";
 import { ShellIcon } from "./shell-icon";
 import today from "./captain-today.module.css";
@@ -69,6 +70,8 @@ export function CaptainRecords({ mode, boat, records, lang, saving, onAdd, onUpl
           : <p className={styles.empty}>{say(["No copy saved yet.", "Wala pang naka-save na kopya."])}</p>}
         {canEdit && group(record) === "fine" && !record.renewal && <button type="button" onClick={() => onUpload(record)}>{say(["Upload new copy", "I-upload ang bagong kopya"])}</button>}
       </section>
+
+      {crew && <CrewDrills person={record} records={records} say={say} />}
 
       {record.history.length > 0 && <details className={styles.history}><summary>{say(["History", "Kasaysayan"])}</summary><ul>{record.history.map((entry, index) => <li key={`${index}-${entry}`}>{entry}</li>)}</ul></details>}
     </>}

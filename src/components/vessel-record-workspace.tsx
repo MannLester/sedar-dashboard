@@ -1,4 +1,5 @@
 "use client";
+import { CrewDrills } from "./drill-attendance";
 import { StatusBadge } from "./status-badge";
 
 import { usePathname } from "next/navigation";
@@ -284,6 +285,7 @@ export function VesselRecordWorkspace({
                   </button>
                 ))
               : <p className={styles.noFile}>{msg("No file uploaded yet. Upload a copy to keep it with this record.", "Wala pang na-upload na file. Mag-upload ng kopya para sa talang ito.")}</p>}
+            {crew && <CrewDrills heading="h3" person={selected} records={records} say={([en, fil]) => msg(en, fil)} />}
             <h3>{t("History")}</h3>
             {selected.history.map((entry, index) => (
               <div className={`history ${styles.historyItem}`} key={`${entry}-${index}`}><span className="history-dot" aria-hidden="true" /><strong>{entry}</strong></div>

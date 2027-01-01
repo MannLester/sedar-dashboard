@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { Requisition } from "@/app/requisition-actions";
-import { activityFilipino, captainJobs, captainTasks, engineName, type CaptainTask, type Words } from "@/lib/captain-today";
+import { activityFilipino, captainJobs, captainTasks, drillsToStart, engineName, type CaptainTask, type Words } from "@/lib/captain-today";
 import { engineForMeterRow, type RecordItem } from "@/lib/mock";
 import { requestsChanged } from "@/lib/inventory-alerts";
 import { vesselPath } from "@/lib/permissions";
@@ -30,7 +30,7 @@ export function CaptainToday({ boat, records, requests, date, lang, setLang }: L
   const say = ([en, fil]: Words) => lang === "fil" ? fil : en;
   // Coming back to this page should show a request that was just sent.
   useEffect(() => { requestsChanged(); }, []);
-  const tasks = useMemo(() => captainTasks(records, boat, access, requests), [records, boat, access, requests]);
+  const tasks = useMemo(() => [...captainTasks(records, boat, access, requests), ...drillsToStart(records, boat, access)], [records, boat, access, requests]);
   const late = tasks.filter((task) => task.late), deliveries = tasks.filter((task) => task.kind === "requests"), soon = tasks.filter((task) => !task.late && task.kind !== "requests");
   const jobs = captainJobs(access, boat);
   const engines = engineRows(records, boat);

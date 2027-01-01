@@ -146,7 +146,8 @@ export default function Dashboard({ email }: { email: string }) {
   // 2-card hub, `…/pms` opens the Engine Room PMS Console and `…/drills` opens
   // the Safety Drills record book (aliases land on the hub). The section reads
   // `parts` for the assigned crew's mapped URLs and `maintenance` elsewhere.
-  const maintenanceRoute = boat === 1 && (section === "parts" || section === "maintenance");
+  // The other boats have no hub yet, only their own drills page beside Maintenance.
+  const maintenanceRoute = (section === "parts" || section === "maintenance") && (boat === 1 || boat > 1 && segments[3] === "drills");
   const maintenanceView: "" | "hub" | "pms" | "drills" = maintenanceRoute
     ? segments[3] === "pms"
       ? "pms"
@@ -285,7 +286,7 @@ export default function Dashboard({ email }: { email: string }) {
   const open = (r: RecordItem) => {
     const engine = r.section==="parts" ? engineForMeterRow(r.id) : null;
     const stockItem = stockRecordItem(r.id);
-    if (isDrillAlert(r.id)) { router.push(`${vesselPath(access, 1, "parts")}/drills`); return; }
+    if (isDrillAlert(r.id)) { router.push(`${vesselPath(access, r.boat, "parts")}/drills`); return; }
     if (vesselAccount) {
       const home = vesselUrl(r.section);
       if (!allowed(home)) { setNotice("You do not have access to that workspace."); return; }
