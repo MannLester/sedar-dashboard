@@ -1,8 +1,11 @@
 "use server";
 
-import { deliveryComplete, itemState, officeSignatures, problemValid, readyToReport, signatureComplete, type DeliveredItem, type Delivery, type DeliveryAnswer, type ItemProblem, type MaterialForm, type OfficeSignature, type PastSentBack, type RequestSignature, type SentBack, type Signed } from "@/lib/material-request";
+import { deliveryComplete, itemState, officeSignatures, problemValid, readyToReport, stillToCome, signatureComplete, type DeliveredItem, type Delivery, type DeliveryAnswer, type ItemProblem, type MaterialForm, type OfficeSignature, type PastSentBack, type RequestSignature, type SentBack, type Signed } from "@/lib/material-request";
 import { getAccess } from "@/lib/access";
 import { dataset, supabase } from "@/lib/fleet-store";
+import { applyDelivery, type DeliveryStock, type StockLine } from "@/lib/delivery-stock";
+import { openingInventory, type InventoryReview } from "@/lib/inventory-review";
+import { change as changeInventory } from "@/lib/inventory-store";
 import { mayAccess, mayEdit, vesselPath } from "@/lib/permissions";
 import { personName, signTurn, type SignTurn } from "@/lib/signing";
 import { loadSigning, signsForOffice, withTurns } from "@/lib/signing-store";
@@ -13,7 +16,7 @@ export type RequisitionItem = {
 };
 export type RequisitionLine = { description: string; hours: number; cost?: number; system?: string; serviceType?: string; vendor?: string };
 export type RequisitionData = {
-  materialReceipt?: Signed; materialVerification?: Signed; materialApproval?: Signed; delivery?: Delivery; returned?: SentBack; returns?: PastSentBack[]; round?: number; materialForm?: MaterialForm; title: string; system?: string; priority?: string; vendor?: string; justification?: string;
+  materialReceipt?: Signed; materialVerification?: Signed; materialApproval?: Signed; delivery?: Delivery; returned?: SentBack; returns?: PastSentBack[]; round?: number; stock?: DeliveryStock; materialForm?: MaterialForm; title: string; system?: string; priority?: string; vendor?: string; justification?: string;
   pmsReference?: string; serviceType?: string; targetDate?: string; category?: string;
   deliveryPort?: string; items?: RequisitionItem[]; scope?: RequisitionLine[];
   requestingOfficer?: string; attachments?: { id: string; name: string }[];
@@ -73,7 +76,7 @@ async function checkedData(access: { email: string }, boat: number, kind: "SJR" 
     throw new Error("Invalid supporting files.");
   if (data.materialForm) data = { ...data, materialForm: { ...data.materialForm, requestedBy: access.email } };
   // Signatures and deliveries are only ever added by their own actions.
-  data = { ...data, materialReceipt: undefined, materialVerification: undefined, materialApproval: undefined, delivery: undefined, returned: undefined, returns: undefined, round: undefined };
+  data = { ...data, materialReceipt: undefined, materialVerification: undefined, materialApproval: undefined, delivery: undefined, returned: undefined, returns: undefined, round: undefined, stock: undefined };
   if (!draft) validateSubmission(kind, data);
   if (kind === "SR" && !draft) {
     const stockIds = (data.items ?? []).map((item) => item.stockRecordId).filter(Boolean);
@@ -197,7 +200,7 @@ export async function saveDeliveredItem(boat: number, id: number, index: number,
   if (row.status !== 'Approved') throw new Error('Every signatory must sign before the delivery can be checked.');
   if (!Number.isInteger(index) || index < 0 || index >= (row.data.items?.length || 0)) throw new Error('Item unavailable.');
   if (['reported', 'closed'].includes(itemState(row, index))) throw new Error('The office already has this item.');
-  if (change.problem && !problemValid(change.problem, row.data.items![index].quantity)) throw new Error('Describe the problem before saving.');
+  if (change.problem && !problemValid(change.problem, stillToCome(row, index))) throw new Error('Describe the problem before saving.');
   if (change.photo !== undefined && !(typeof change.photo === 'string' && /^[\w-]+$/.test(change.photo.slice(change.photo.lastIndexOf('/') + 1)) && change.photo.startsWith(`${dataset()}/${boat}/requisitions/delivery-`))) throw new Error('Invalid photo.');
   const before = row.data.delivery?.items[index];
   // An item either arrived in order or has a problem, never both.
@@ -229,6 +232,33 @@ export async function answerDeliveryProblem(id: number, index: number, action: D
 export async function completeMaterialRequest(boat: number, id: number): Promise<Requisition[]> {
   const { access, row, query } = await requireDelivery(boat, id);
   if (!deliveryComplete(row)) throw new Error('Every item must arrive with a photo, or be closed by the office, before completing this request.');
-  await patchOne(query, { status: 'Completed', completed_by: access.email, completed_at: new Date().toISOString() });
+  // The request is finished first, so a problem with the stock never holds up the boat.
+  const at = new Date().toISOString(), stock: DeliveryStock = { state: 'pending', at, by: access.email };
+  const finished = { ...row, status: 'Completed' as const, data: { ...row.data, stock } };
+  await patchOne(query, { status: 'Completed', completed_by: access.email, completed_at: at, data: finished.data });
+  try { await moveDeliveryStock(finished, access.email, false); } catch { /* Stays pending, and the office is told. */ }
   return loadRequisitions(boat);
+}
+/** Counts a finished delivery into the stock. Safe to repeat: what was already counted is not counted again. */
+async function moveDeliveryStock(row: Requisition, actor: string, asked: boolean) {
+  let lines: StockLine[] = [], off = false;
+  const result = await changeInventory<InventoryReview>('stock', openingInventory, actor, { type: 'delivery', request: row.id, boat: row.boat }, (state) => {
+    off = !asked && state.deliveriesMoveStock === false;
+    if (off) return state;
+    const moved = applyDelivery(state, row, actor);
+    lines = moved.lines;
+    return moved.state;
+  });
+  if (!result.ok) throw new Error(result.error);
+  const stock: DeliveryStock = { state: off ? 'off' : 'done', at: new Date().toISOString(), by: actor, ...(off ? {} : { lines }) };
+  const query = new URLSearchParams({ dataset: `eq.${dataset()}`, id: `eq.${row.id}`, kind: 'eq.SR', status: 'eq.Completed', 'data->stock->>state': `eq.${row.data.stock!.state}` });
+  await patchOne(query, { data: { ...row.data, stock } });
+}
+/** The office updates the stock for a finished request that was not counted yet. */
+export async function updateDeliveryStock(id: number): Promise<Requisition[]> {
+  const access = await requireInventoryInbox(true);
+  const row = (await readInbox()).find((item) => item.id === id);
+  if (!row || row.status !== 'Completed' || !row.data.stock || row.data.stock.state === 'done') throw new Error('This request has changed. Reload and try again.');
+  await moveDeliveryStock(row, access.email, true);
+  return loadMaterialInbox();
 }

@@ -49,6 +49,16 @@ export const readyToReport = (row: Requisition) => row.status === 'Approved' && 
 export const problemReported = (row: Requisition) => row.status === 'Approved' && states(row).includes('reported');
 /** False while there is nothing left for the boat to do until the office answers. */
 export const deliveryNeedsBoat = (row: Requisition) => row.status === 'Approved' && !!row.data.materialForm && (!problemReported(row) || states(row).some(state => state === 'unchecked' || state === 'problem'));
+/** How many are still expected: what was asked for, less what came in earlier rounds with a wrong count. */
+export const stillToCome = (row: Requisition, index: number) => Math.max(0, (row.data.items?.[index]?.quantity || 0) - (row.data.delivery?.items[index]?.past || []).reduce((total, round) => total + (round.problem.type === 'count' ? round.problem.count || 0 : 0), 0));
+/** How many usable ones reached the boat in all. Broken and wrong items are not counted. */
+export function deliveredAmount(row: Requisition, index: number) {
+  const item = row.data.delivery?.items[index], state = itemState(row, index);
+  const earlier = (item?.past || []).reduce((total, round) => total + (round.problem.type === 'count' ? round.problem.count || 0 : 0), 0);
+  return earlier + (state === 'arrived' ? stillToCome(row, index) : state === 'closed' && item?.problem?.type === 'count' ? item.problem.count || 0 : 0);
+}
+/** A finished request whose stock could not be updated. The office can run it again safely. */
+export const stockWaiting = (row: Requisition) => row.status === 'Completed' && row.data.stock?.state === 'pending';
 export const itemDelivered = (row: Requisition, index: number) => itemState(row, index) === 'arrived';
 export const deliveredCount = (row: Requisition) => (row.data.items || []).filter((_, index) => itemDelivered(row, index)).length;
 /** A request can only be completed when it is approved and every item has arrived with a photo or was closed by the office. */

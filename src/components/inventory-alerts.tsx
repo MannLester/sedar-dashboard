@@ -3,7 +3,7 @@ import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { loadMaterialInbox, type Requisition } from "@/app/requisition-actions";
 import { requestsChangeEvent, stockAlerts } from "@/lib/inventory-alerts";
-import { materialRequestStatus, nextSignature, problemReported } from "@/lib/material-request";
+import { materialRequestStatus, nextSignature, problemReported, stockWaiting } from "@/lib/material-request";
 import { useStock } from "./shared-inventory";
 import { ShellIcon } from "./shell-icon";
 import { StatusBadge } from "./status-badge";
@@ -20,7 +20,7 @@ export function useNewRequests(enabled: boolean): NewRequests {
     let active = true;
     const check = () => {
       if (document.visibilityState !== "visible") return;
-      loadMaterialInbox().then((rows) => { if (active) { setRequests(rows.filter((row) => problemReported(row) || (nextSignature(row) ? !row.turn || row.turn.mine : materialRequestStatus(row) === "Submitted"))); setFailed(false); } }).catch(() => { if (active) setFailed(true); });
+      loadMaterialInbox().then((rows) => { if (active) { setRequests(rows.filter((row) => problemReported(row) || stockWaiting(row) || (nextSignature(row) ? !row.turn || row.turn.mine : materialRequestStatus(row) === "Submitted"))); setFailed(false); } }).catch(() => { if (active) setFailed(true); });
     };
     check();
     const timer = setInterval(check, 30000);
@@ -49,7 +49,7 @@ export function InventoryAlerts({ msg, requests, failed }: { msg: (en: string, f
         {failed && count > 0 && <p role="status" style={{ padding: "12px 18px", fontSize: 13 }}>{msg("Requests could not be checked. Trying again shortly.", "Hindi masuri ang mga kahilingan. Susubukan muli.")}</p>}
         {requests.map((row) => <button type="button" className="alert-item" key={`request-${row.id}`} onClick={() => go("/inventory?tab=requests")}>
           <span className="alert-indicator amber" aria-hidden="true">!</span>
-          <div><strong>{row.data.materialForm?.purpose || row.data.title}</strong><p>Sedar {row.boat} · SR-{row.id}</p><StatusBadge status="Submitted">{problemReported(row) ? msg("Delivery problem", "Problema sa dumating") : row.data.materialReceipt ? msg(`Needs: ${nextSignature(row)?.label}`, `Kulang: ${nextSignature(row)?.label}`) : msg("New request", "Bagong kahilingan")}</StatusBadge></div><span aria-hidden="true">&#8250;</span>
+          <div><strong>{row.data.materialForm?.purpose || row.data.title}</strong><p>Sedar {row.boat} · SR-{row.id}</p><StatusBadge status="Submitted">{stockWaiting(row) ? msg("Stock not updated", "Hindi pa na-update ang stock") : problemReported(row) ? msg("Delivery problem", "Problema sa dumating") : row.data.materialReceipt ? msg(`Needs: ${nextSignature(row)?.label}`, `Kulang: ${nextSignature(row)?.label}`) : msg("New request", "Bagong kahilingan")}</StatusBadge></div><span aria-hidden="true">&#8250;</span>
         </button>)}
         {stock.map((alert) => <button type="button" className="alert-item" key={alert.id} onClick={() => go(`/inventory/items/${encodeURIComponent(alert.item)}`)}>
           <span className={`alert-indicator ${alert.status === "Out of stock" ? "red" : "amber"}`} aria-hidden="true">!</span>

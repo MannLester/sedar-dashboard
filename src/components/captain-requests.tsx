@@ -95,6 +95,7 @@ function RequestPage({ row, boat, canEdit, say, date, sent, onChange }: { row: R
     ] : []),
     { words: ["The office approved it", "Inaprubahan ng opisina"], at: row.approved_at, done: !!row.approved_at },
     { words: repair ? ["The repair is finished", "Tapos na ang pagkumpuni"] : ["The items arrived", "Dumating na ang mga hiniling"], at: row.completed_at, done: step === "done" },
+    ...(row.data.stock?.lines?.some((line) => line.supply || line.direct) ? [{ words: ["Added to your boat’s inventory", "Naidagdag sa imbentaryo ng bangka"] as Words, at: row.data.stock.at, done: true }] : []),
   ];
   return <>
     {sent && step === "waiting" && <p role="status" className={styles.saved}>{say(["Sent", "Naipadala na"])}<small>{say(["The office can see your request now.", "Makikita na ng opisina ang hiling mo."])}</small></p>}

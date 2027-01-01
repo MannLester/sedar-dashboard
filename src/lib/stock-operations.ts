@@ -7,6 +7,8 @@ export type StockOperation =
   | ({ type: "entry" } & Entry)
   /** `version` is how many edits the person saw, so two people cannot overwrite each other's correction. */
   | ({ type: "edit"; id: string; version: number; reason: string } & Entry)
+  /** Whether finished supply requests update the stock by themselves. */
+  | { type: "deliveries"; on: boolean }
   /** `seen` is the balance on screen, so a stale count never undoes a movement made meanwhile. */
   | { type: "location"; item: string; location: string; seen: number; count: number; minimum?: number; reason: string };
 
@@ -16,6 +18,10 @@ const text = (value: unknown, max: number) => {
 };
 
 export function applyStockOperation(state: InventoryReview, operation: StockOperation, actor: string, capabilities: InventoryCapabilities): InventoryReview {
+  if (operation.type === "deliveries") {
+    if (!capabilities.manage) throw Error("You have read-only access.");
+    return { ...state, deliveriesMoveStock: operation.on === true };
+  }
   if (operation.type === "location") {
     if (!capabilities.manage) throw Error("You have read-only access.");
     const balance = stockBalance(state, text(operation.item, 80), text(operation.location, 40));

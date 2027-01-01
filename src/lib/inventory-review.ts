@@ -5,7 +5,9 @@ export type StockMovement = { id: string; item: string; type: 'Opening' | 'Recei
 export type StockRequest = { id: string; item: string; location: string; quantity: number; status: 'Pending' | 'Approved' | 'Completed' };
 /** One change to the reorder minimum of an item at one location. Undefined means no minimum. */
 export type MinimumEdit = { id: string; item: string; location: string; from?: number; to?: number; actor: string; at: string };
-export type InventoryReview = { movements: StockMovement[]; requests: StockRequest[]; allocations?: Record<string, string[]>; minimums?: Record<string, number>; minimumEdits?: MinimumEdit[] };
+export type InventoryReview = { movements: StockMovement[]; requests: StockRequest[]; allocations?: Record<string, string[]>; minimums?: Record<string, number>; minimumEdits?: MinimumEdit[];
+  /** Finished supply requests move stock by themselves unless this is false. */
+  deliveriesMoveStock?: boolean };
 export const locations = ['Supply room', ...Array.from({ length: 9 }, (_, i) => `Sedar ${i + 1}`)];
 export const stockItems: StockItem[] = catalogue;
 const date = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });

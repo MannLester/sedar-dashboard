@@ -3,7 +3,7 @@ import { useState } from "react";
 import { completeMaterialRequest, reportDeliveryProblems, saveDeliveredItem, type DeliveryChange, type Requisition } from "@/app/requisition-actions";
 import { shrinkPhoto } from "@/lib/attachments";
 import type { Words } from "@/lib/captain-today";
-import { checkedCount, deliveryComplete, itemState, problemTypes, problemValid, readyToReport, type ProblemType } from "@/lib/material-request";
+import { checkedCount, deliveryComplete, itemState, problemTypes, problemValid, readyToReport, stillToCome, type ProblemType } from "@/lib/material-request";
 import { Amount, Choices, Problem, type Say } from "./captain-parts";
 import styles from "./captain-forms.module.css";
 
@@ -38,11 +38,11 @@ export function CaptainDelivery({ row, boat, canEdit, say, onChange }: { row: Re
   }, say(["The photo was not saved. Use a clear photo and try again.", "Hindi na-save ang larawan. Gumamit ng malinaw na larawan at subukang muli."]));
   const saveProblem = async (index: number) => {
     if (!draft) return;
-    const quantity = items[index].quantity;
+    const quantity = stillToCome(row, index);
     const fail = (words: Words) => setProblem({ index, text: say(words) });
     if (!draft.type) return fail(["Choose what is wrong.", "Piliin kung ano ang problema."]);
     if (draft.type === "count" && (!draft.count.trim() || !(Number(draft.count) > 0))) return fail(["Enter how many came. If none came, choose Missing.", "Ilagay kung ilan ang dumating. Kung wala, piliin ang Hindi dumating."]);
-    if (draft.type === "count" && Number(draft.count) === quantity) return fail(["That is the number you asked for. Check the count again.", "Iyan ang bilang na hiniling. Bilangin muli."]);
+    if (draft.type === "count" && Number(draft.count) === quantity) return fail(["That is the right number. Check the count again.", "Iyan ang tamang bilang. Bilangin muli."]);
     if (!draft.note.trim()) return fail(["Write a short note for the office.", "Sumulat ng maikling paliwanag para sa opisina."]);
     const value = { type: draft.type, note: draft.note.trim(), ...(draft.type === "count" ? { count: Number(draft.count) } : {}) };
     if (problemValid(value, quantity) && await run({ index }, () => save(index, { problem: value }))) setDraft(null);
@@ -52,18 +52,18 @@ export function CaptainDelivery({ row, boat, canEdit, say, onChange }: { row: Re
     <div><h2>{say(["Check the delivery", "Suriin ang dumating"])}</h2><p className={styles.lead}>{say(["Tick each item when it is onboard, and add a photo of it. If something is wrong, tell the office.", "Lagyan ng tsek at larawan ang bawat item na nasa bangka na. Kung may mali, sabihin sa opisina."])}</p></div>
     <p role="status" className={styles.after}>{say([`${checked} of ${items.length} checked`, `${checked} sa ${items.length} ang nasuri`])}</p>
     {items.map((item, index) => {
-      const saved = row.data.delivery?.items[index], state = states[index], mine = busy?.index === index, photo = saved?.photo;
+      const due = stillToCome(row, index), saved = row.data.delivery?.items[index], state = states[index], mine = busy?.index === index, photo = saved?.photo;
       const ticked = mine && busy.received !== undefined ? busy.received : !!saved?.received, writing = draft?.index === index, issue = saved?.problem;
       const last = saved?.past?.at(-1), locked = state === "reported" || state === "closed", needsPhoto = !(writing ? draft.type === "missing" : issue?.type === "missing");
       const photoWords: Words = photo ? ["Change the photo", "Palitan ang larawan"] : ["Add a photo", "Maglagay ng larawan"];
       return <div key={index} className={styles.item} role="group" aria-label={item.name} data-done={state === "arrived" || state === "closed" || undefined} data-problem={state === "problem" || state === "reported" || undefined}>
-        <div><h3>{item.name}</h3><p>{item.quantity.toLocaleString()} {item.unit}</p></div>
+        <div><h3>{item.name}</h3><p>{due !== item.quantity && !locked ? say([`${due.toLocaleString()} more ${item.unit} to come, of ${item.quantity.toLocaleString()}`, `${due.toLocaleString()} ${item.unit} pa ang darating, sa ${item.quantity.toLocaleString()}`]) : `${item.quantity.toLocaleString()} ${item.unit}`}</p></div>
         {last && !locked && <p className={styles.office}><strong>{say(["The office will send this again.", "Ipapadala itong muli ng opisina."])}</strong> {last.reply.note} {say(["Check it again when it arrives.", "Suriin muli pagdating."])}</p>}
         {!locked && !writing && !issue && <label className={styles.tick}><input type="checkbox" checked={ticked} disabled={!canEdit || !!busy} onChange={(event) => { const received = event.target.checked; void run({ index, received }, () => save(index, { received })); }} /><span>{say(["This item has arrived", "Dumating na ang item na ito"])}</span></label>}
-        {issue && !writing && <div className={styles.issue}><strong>{say(problemWords[issue.type])}{issue.type === "count" && ` (${say([`${issue.count} of ${item.quantity} came`, `${issue.count} sa ${item.quantity} ang dumating`])})`}</strong><p>{issue.note}</p></div>}
+        {issue && !writing && <div className={styles.issue}><strong>{say(problemWords[issue.type])}{issue.type === "count" && ` (${say([`${issue.count} of ${due} came`, `${issue.count} sa ${due} ang dumating`])})`}</strong><p>{issue.note}</p></div>}
         {writing && <div className={styles.report}>
           <Choices label={say(["What is wrong?", "Ano ang problema?"])} options={problemTypes.map((value) => ({ value, label: say(problemWords[value]) }))} value={draft.type} onChange={(type) => { setDraft({ ...draft, type: type as ProblemType }); setProblem(null); }} />
-          {draft.type === "count" && <Amount id={`came-${index}`} label={say([`How many came? You asked for ${item.quantity}.`, `Ilan ang dumating? ${item.quantity} ang hiniling.`])} value={draft.count} say={say} onChange={(count) => { setDraft({ ...draft, count }); setProblem(null); }} />}
+          {draft.type === "count" && <Amount id={`came-${index}`} label={say([`How many came? There should be ${due}.`, `Ilan ang dumating? Dapat ay ${due}.`])} value={draft.count} say={say} onChange={(count) => { setDraft({ ...draft, count }); setProblem(null); }} />}
           <div className={styles.field}><label htmlFor={`note-${index}`}>{say(["Note for the office", "Paliwanag para sa opisina"])}</label><textarea id={`note-${index}`} rows={3} maxLength={300} value={draft.note} onChange={(event) => { setDraft({ ...draft, note: event.target.value }); setProblem(null); }} /></div>
         </div>}
         {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -10,6 +10,7 @@ import { useAccess } from "./access-provider";
 import { mayEdit, vesselPath } from "@/lib/permissions";
 import { ShellIcon } from "./shell-icon";
 import { materialRequestStatuses, materialRequestStatus, matchesMaterialRequest } from "@/lib/material-request";
+import { DeliveryStockNote } from "./delivery-stock-note";
 import { DeliveryEvidence } from "./delivery-evidence";
 import { MaterialRequestTimeline } from "./material-request-timeline";
 import { SentBackNotes } from "./sign-panel";
@@ -140,7 +141,7 @@ export function VesselRequisitions({ boat }: { boat: number }) {
         <div className={styles.modalHeading}><div><p className={styles.eyebrow}>{number(selected)}</p><h2 id="requisition-detail-title">{selected.data.title}</h2></div><button className={styles.secondary} disabled={busy} onClick={() => setSelected(null)} aria-label="Close">×</button></div>
         {error && <p role="alert" className={styles.error}>{error}</p>}
         {selected.data.materialForm && <MaterialRequestTimeline row={selected}/>}
-        {selected.data.materialForm && <DeliveryEvidence row={selected}/>}
+        {selected.data.materialForm && <><DeliveryEvidence row={selected}/><DeliveryStockNote row={selected}/></>}
         {selected.data.materialForm && <SentBackNotes row={selected}/>}
         {selected.data.materialForm && selected.data.returned && !fixing && selected.requested_by === access.email && canEdit("SR") && <button type="button" className={styles.primary} onClick={() => setFixing(true)}>Correct and send again</button>}
         {selected.data.materialForm && <MaterialRequisitionForm key={`${selected.id}-${fixing}-${selected.data.round || 0}`} boat={boat} saved={selected.data} revise={fixing ? { id: selected.id, onCancel: () => setFixing(false), onDone: (fresh) => { setRows(fresh); setSelected(fresh.find((row) => row.id === selected.id) || null); setFixing(false); setNotice("The corrected request was sent. All signatures start over."); } } : undefined} />}
