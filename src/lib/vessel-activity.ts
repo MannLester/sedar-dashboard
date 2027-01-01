@@ -3,12 +3,13 @@ import { describeStockEvent, stockHistory, stockItems, type InventoryReview } fr
 import { givenSignatures } from "./material-request";
 import { engineForMeterRow, type RecordItem } from "./mock";
 
-export type VesselActivity = { id: string; at: string; text: string; subject: string; by: string; section: "documents" | "crew" | "parts" | "drills" | "consumables" | "requisitions" };
+export type VesselActivity = { id: string; at: string; text: string; subject: string; by: string; section: "documents" | "crew" | "parts" | "drills" | "oil" | "consumables" | "requisitions" };
 type EngineEvent = { id: string; kind: string; at: string; actor?: string; record: { interval?: string; engineId?: string; preparedBy?: string; verifiedBy?: string; signoff?: { verifiedBy?: string } } };
 
 /** What a save did to a document, crew or drill record, worked out on the server from the before and after. */
 export function describeRecordChange(old: RecordItem | undefined, next: RecordItem): string | null {
-  if (!["documents", "crew", "drills"].includes(next.section)) return null;
+  if (!["documents", "crew", "drills", "oil"].includes(next.section)) return null;
+  if (next.section === "oil") return !old ? "Oil sample recorded" : old.oil?.result === "waiting" && next.oil?.result !== "waiting" ? "Oil result recorded" : "Oil test updated";
   if (!old) return next.section === "drills" ? "Safety drill recorded" : next.section === "crew" ? "Crew member added" : "Document added";
   if (old.boat !== next.boat) return `Moved to Sedar ${next.boat}`;
   if ((next.attachments?.length || 0) > (old.attachments?.length || 0)) return "New copy uploaded";
@@ -23,8 +24,8 @@ export function vesselActivity(boat: number, source: { records?: RecordItem[]; e
   const location = `Sedar ${boat}`;
   const list: VesselActivity[] = [];
   for (const record of source.records || []) {
-    if (record.boat !== boat || !["documents", "crew", "drills"].includes(record.section)) continue;
-    const section = record.section as "documents" | "crew" | "drills";
+    if (record.sample || record.boat !== boat || !["documents", "crew", "drills", "oil"].includes(record.section)) continue;
+    const section = record.section as "documents" | "crew" | "drills" | "oil";
     if (record.lastChange) list.push({ id: `record-${record.id}`, ...record.lastChange, subject: record.name, section });
     else if (record.drill) list.push({ id: `record-${record.id}`, at: record.drill.conductedAt, text: "Safety drill recorded", subject: record.name, by: record.drill.officer, section });
   }

@@ -8,7 +8,8 @@ import { mayAccess } from "@/lib/permissions";
 import Image from "next/image";
 import { ShellIcon } from "@/components/shell-icon";
 import { VesselNavigation } from "@/components/vessel-navigation";
-import { daysLeft, getVesselOperation, label, sampleVesselParticulars as particulars, status, type RecordItem } from "@/lib/mock";
+import { daysLeft, getVesselOperation, label, status, type RecordItem } from "@/lib/mock";
+import { boatDetails } from "@/lib/boats";
 import styles from "./vessel-overview.module.css";
 
 type VesselOverviewProps = {
@@ -23,7 +24,7 @@ export function VesselOverview({ boat, section = "", records, lang, t }: VesselO
   const access = useAccess();
   const titleId = useId();
   const msg = (en: string, fil: string) => lang === "fil" ? fil : en;
-  const operation = getVesselOperation(boat);
+  const operation = getVesselOperation(boat), particulars = boatDetails(boat);
   const vesselRecords = records.filter((record) => record.boat === boat);
   const fuel = vesselRecords.find((record) => record.section === "consumables" && record.name === "Diesel fuel")?.quantity;
   const engineHours = vesselRecords.find((record) => record.section === "parts" && record.name === "Port main engine")?.hours;

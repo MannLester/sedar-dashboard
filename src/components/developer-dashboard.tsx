@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { registerVesselAccount, saveUserPermissions } from "@/app/access-actions";
 import { mayEdit, permissionGroups, tugboatCrewPreset, type AssignedVessel, type TabKey, type Permission, type DeveloperUser } from "@/lib/permissions";
+import { asVessel, boats, vesselId, vesselNumber } from "@/lib/boats";
 import { resetPin } from "@/app/pin-actions";
 import { saveFullName } from "@/app/signing-actions";
 import { DeveloperShell } from "./developer-shell";
@@ -15,7 +16,7 @@ export function DeveloperDashboard({ initialUsers }: { initialUsers: DeveloperUs
   const [newEmail, setNewEmail] = useState("");
   const [newName, setNewName] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const [newAssignment, setNewAssignment] = useState<AssignedVessel>("sedar-1");
+  const [newAssignment, setNewAssignment] = useState<AssignedVessel>(null);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -110,7 +111,7 @@ export function DeveloperDashboard({ initialUsers }: { initialUsers: DeveloperUs
           <div className={styles.listHeading}><h2 id="users-title">Registered users <span>{users.length}</span></h2><label className="sr-only" htmlFor="user-search">Search users</label><input id="user-search" type="search" placeholder="Search by name or email" value={query} onChange={event => setQuery(event.target.value)} /></div>
           <div className={styles.userList}>
             {visible.length ? visible.map(user => <button key={user.id} className={styles.user} aria-pressed={selectedId === user.id} disabled={pending} onClick={() => { setSelectedId(user.id); setNotice(""); setError(""); }}>
-              <span className={styles.avatar}>{user.email.slice(0, 1).toUpperCase()}</span><span><strong>{user.name || user.email}</strong><small>{user.name && `${user.email} · `}{user.developer ? "Developer" : user.assignedVessel ? "Vessel Account · M/TUG Sedar 1" : "Shore / Fleet-Wide"} · Joined {user.joined}</small></span>
+              <span className={styles.avatar}>{user.email.slice(0, 1).toUpperCase()}</span><span><strong>{user.name || user.email}</strong><small>{user.name && `${user.email} · `}{user.developer ? "Developer" : user.assignedVessel ? `Vessel Account · M/TUG Sedar ${vesselNumber(user.assignedVessel)}` : "Shore / Fleet-Wide"} · Joined {user.joined}</small></span>
             </button>) : <div className={styles.empty}><strong>No users found</strong><p>Try a different name or email address.</p><button onClick={() => setQuery("")}>Clear search</button></div>}
           </div>
            <p className={styles.listFooter}>New members start with read-only access.</p>
@@ -119,7 +120,7 @@ export function DeveloperDashboard({ initialUsers }: { initialUsers: DeveloperUs
              <label>Full name<input value={newName} onChange={(event) => setNewName(event.target.value)} required maxLength={120} autoComplete="off" /></label>
              <label>Email<input type="email" value={newEmail} onChange={(event) => setNewEmail(event.target.value)} required maxLength={254} placeholder="crew@sedar.com" /></label>
              <label>Initial password<input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required minLength={8} maxLength={128} autoComplete="new-password" /></label>
-             <label>Account Type / Assigned Vessel<select value={newAssignment ?? "shore"} onChange={(event) => setNewAssignment(event.target.value === "sedar-1" ? "sedar-1" : null)}><option value="shore">Shore / Fleet-Wide</option><option value="sedar-1">Vessel Account — M/TUG Sedar 1</option></select></label>
+             <label>Account Type / Assigned Vessel<select value={newAssignment ?? "shore"} onChange={(event) => setNewAssignment(asVessel(event.target.value))}><option value="shore">Shore / Fleet-Wide</option>{boats.map((boat) => <option key={boat} value={vesselId(boat)}>Vessel Account — M/TUG Sedar {boat}</option>)}</select></label>
              <button type="submit" disabled={pending}>Register Account</button>
            </form>
         </section>
@@ -129,7 +130,7 @@ export function DeveloperDashboard({ initialUsers }: { initialUsers: DeveloperUs
           <form key={selected.id} className={styles.scopeControls} onSubmit={(event) => void saveName(event)}><label>Full name, printed on signed documents<input name="name" defaultValue={selected.name || ""} maxLength={120} autoComplete="off" required /></label><button type="submit" disabled={pending}>Save name</button></form>
           <form key={`pin-${selected.id}-${selected.hasPin}`} className={styles.scopeControls} onSubmit={(event) => void savePin(event)}><label>Signing PIN, 4 numbers {selected.hasPin ? "(already set, type a new one to replace it)" : "(not set yet)"}<input name="pin" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} title="4 numbers" autoComplete="off" required /></label><button type="submit" disabled={pending}>Save PIN</button></form>
            {!selected.developer && <div className={styles.scopeControls}>
-             <label>Account Type / Assigned Vessel<select value={selected.assignedVessel ?? "shore"} disabled={pending} onChange={(event) => void saveAssignment(event.target.value === "sedar-1" ? "sedar-1" : null)}><option value="shore">Shore / Fleet-Wide</option><option value="sedar-1">Vessel Account — M/TUG Sedar 1</option></select></label>
+             <label>Account Type / Assigned Vessel<select value={selected.assignedVessel ?? "shore"} disabled={pending} onChange={(event) => void saveAssignment(asVessel(event.target.value))}><option value="shore">Shore / Fleet-Wide</option>{boats.map((boat) => <option key={boat} value={vesselId(boat)}>Vessel Account — M/TUG Sedar {boat}</option>)}</select></label>
              {selected.assignedVessel && <button className={styles.preset} disabled={pending} onClick={() => void applyPreset()}>Apply Tugboat Crew Preset</button>}
            </div>}
            <p className={styles.explanation}>{selected.developer ? "Developer permissions are always enabled." : selected.assignedVessel ? "Vessel accounts can only access their assigned vessel. Each vessel module's edit switch is saved independently; turning access off also turns edits off." : "Allow Access makes a tab visible. Vessel edit access is inherited from matching fleet-wide permissions. Turning access off also turns edits off."}</p>
@@ -141,7 +142,7 @@ export function DeveloperDashboard({ initialUsers }: { initialUsers: DeveloperUs
                {(["allowAccess", "allowEdits"] as const).map(field => <button key={field} type="button" role="switch" aria-checked={field === "allowEdits" ? effectiveEdits(key) : selected.developer || selected.permissions[key].allowAccess} aria-label={`${group.name}: ${label} — ${field === "allowAccess" ? "Allow Access" : "Allow Edits"}`} title={field === "allowEdits" && key.startsWith("vessel-") && !selected.assignedVessel ? "Inherited from matching fleet-wide edit permission" : selected.developer ? "Developer permissions are always enabled" : undefined} disabled={selected.developer || pending || (field === "allowEdits" && key.startsWith("vessel-") && !selected.assignedVessel) || (field === "allowEdits" && !selected.permissions[key].allowAccess)} className={styles.toggle} onClick={() => toggle(key, field)}><span /></button>)}
             </div>)}
           </section>)}
-           <p className={styles.note}>Assigned vessel accounts are limited to M/TUG Sedar 1, regardless of fleet-wide toggles. Fleet-wide members retain the existing inherited vessel edit controls.</p>
+           <p className={styles.note}>Assigned vessel accounts are limited to their own boat, regardless of fleet-wide toggles. Fleet-wide members retain the existing inherited vessel edit controls.</p>
         </section>
       </div>
   </DeveloperShell>;

@@ -9,7 +9,7 @@ import { mayAccess, mayEdit, vesselPath, type Access } from "./permissions";
 
 /** English first, Filipino second. */
 export type Words = [string, string];
-export type CaptainTask = { id: string; kind: "documents" | "crew" | "drills" | "parts" | "consumables" | "requests"; name: Words; why: Words; action: Words; href: string; late: boolean };
+export type CaptainTask = { id: string; kind: "documents" | "crew" | "drills" | "oil" | "parts" | "consumables" | "requests"; name: Words; why: Words; action: Words; href: string; late: boolean };
 
 const engineWords: Record<string, Words> = {
   "ME-PORT": ["Port main engine", "Makina sa kaliwa (port)"], "ME-STBD": ["Starboard main engine", "Makina sa kanan (starboard)"],
@@ -21,9 +21,10 @@ const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
 /** Why a record needs attention, in one plain line. */
 export function recordReason(record: RecordItem, day = manilaDay()): Words {
+  if (record.issues?.length && record.section === "oil") return ["The result needs action", "May kailangang gawin sa resulta"];
   if (record.issues?.length) return [`${record.issues.length} ${record.issues.length === 1 ? "problem" : "problems"} to fix`, `${record.issues.length} problemang aayusin`];
   const left = daysLeft(record, day);
-  if (left !== undefined && record.section === "drills")
+  if (left !== undefined && (record.section === "drills" || record.section === "oil"))
     return left < 0 ? [`${days(-left)} late`, `${-left} araw nang huli`] : left === 0 ? ["Due today", "Gagawin ngayon"] : [`Due in ${days(left)}`, `Gagawin sa loob ng ${left} araw`];
   if (left !== undefined)
     return left < 0 ? [`Expired ${days(-left)} ago`, `${-left} araw nang paso`] : left === 0 ? ["Expires today", "Mapapaso ngayon"] : [`Expires in ${days(left)}`, `Mapapaso sa loob ng ${left} araw`];
@@ -56,7 +57,7 @@ export function captainDeliveries(requests: Requisition[], boat: number, access:
 export function captainTasks(records: RecordItem[], boat: number, access: Access, requests: Requisition[] = [], day = manilaDay()): CaptainTask[] {
   const look: Words = ["Look", "Tingnan"], page = (section: string) => vesselPath(access, boat, section);
   const deliveries = captainDeliveries(requests, boat, access);
-  const order = { documents: 0, crew: 0, drills: 1, parts: 2, consumables: 3, requests: 4 };
+  const order = { documents: 0, crew: 0, drills: 1, oil: 1, parts: 2, consumables: 3, requests: 4 };
   const tasks = records.filter((record) => record.boat === boat && record.section in order && status(record, day) !== "green").map((record) => {
     const kind = record.section as CaptainTask["kind"], late = status(record, day) === "red";
     const task = { id: record.id, kind, name: same(record.name), why: recordReason(record, day), late };
@@ -68,6 +69,7 @@ export function captainTasks(records: RecordItem[], boat: number, access: Access
     }
     const works = mayEdit(access, "vessel-maintenance");
     if (kind === "drills") return { ...task, action: works ? ["Record drill", "Itala ang drill"] as Words : look, href: `${page("parts")}/drills${works ? `?log=${encodeURIComponent(alertDrill(record.id))}` : ""}` };
+    if (kind === "oil") return { ...task, action: works ? record.issues ? look : ["Record sample", "Itala ang sample"] as Words : look, href: `${page("parts")}/oil${works && !record.issues ? "?test=new" : ""}` };
     if (kind === "parts") {
       // A checklist opens only once its service is due; before that there is nothing to fill in.
       const engine = engineForMeterRow(record.id), due = works && (serviceHoursLeft(record) ?? 1) <= 0;
@@ -101,6 +103,7 @@ export function captainJobs(access: Access, boat: number): { id: string; icon: s
 
 const activityWords: Record<string, string> = {
   "Maintenance checklist signed": "Napirmahan ang checklist", "Daily engine log signed": "Napirmahan ang araw-araw na engine log", "Safety drill recorded": "Naitala ang safety drill",
+  "Oil sample recorded": "Naitala ang sample ng langis", "Oil result recorded": "Naitala ang resulta ng langis", "Oil test updated": "Binago ang pagsusuri ng langis",
   "Document added": "Nagdagdag ng dokumento", "Crew member added": "Nagdagdag ng tauhan", "New copy uploaded": "Na-upload ang bagong kopya", "Renewal started": "Sinimulan ang renewal",
   "Material request sent": "Naipadala ang hiling na suplay", "Repair request sent": "Naipadala ang hiling na pagkumpuni", "Office received the request": "Natanggap ng opisina ang hiling",
   "Request sent back": "Ibinalik ang hiling", "Request corrected and sent again": "Itinama at ipinadala muli ang hiling", "Request verified": "Na-verify ang hiling", "Delivery problem reported": "Iniulat ang problema sa dumating", "Office answered a delivery problem": "Sumagot ang opisina sa problema", "Request approved": "Naaprubahan ang hiling", "Repair completed": "Tapos na ang pagkumpuni", "Items arrived onboard": "Dumating na ang mga suplay", "Count corrected": "Itinama ang bilang",

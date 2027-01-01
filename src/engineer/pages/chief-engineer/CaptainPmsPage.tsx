@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAccess } from '@/components/access-provider'
 import { useWords } from '@/components/use-language'
 import { engineName, type Words } from '@/lib/captain-today'
-import { vesselPath } from '@/lib/permissions'
+import { ownBoat, vesselPath } from '@/lib/permissions'
 import { MACHINERY_TABS, PMS_INTERVALS, PMS_INTERVAL_HOURS } from '../../data/chiefEngineerMockData'
 import { isRoutineDue, nextDueHours, pmsOdometer, remainingToDue } from '../../utils/engineLog'
 import { useChiefEngineer } from './chiefEngineerOutlet'
@@ -32,7 +32,7 @@ export function CaptainPmsPage({ canEdit }: { canEdit: boolean }) {
 
   return (
     <div className={styles.page}>
-      <NextLink className={styles.back} href={vesselPath(access, 1, 'parts')}><span aria-hidden="true">←</span> {say(['Back to Maintenance', 'Bumalik sa Pagpapanatili'])}</NextLink>
+      <NextLink className={styles.back} href={vesselPath(access, ownBoat(access), 'parts')}><span aria-hidden="true">←</span> {say(['Back to Maintenance', 'Bumalik sa Pagpapanatili'])}</NextLink>
       <h1>{say(['Engine checklists', 'Mga checklist ng makina'])}</h1>
       <div className={styles.engines} role="group" aria-label={say(['Choose an engine', 'Pumili ng makina'])}>
         {MACHINERY_TABS.map((tab) => <Link key={tab.id} to={`/chief-engineer/pms?engine=${tab.id}`} aria-current={tab.id === engineId ? 'true' : undefined}>{say(engineName(tab.id))}</Link>)}

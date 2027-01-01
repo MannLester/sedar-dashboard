@@ -248,7 +248,7 @@ export function VesselSafetyDrills({
   const access = useAccess();
   const pathname = usePathname();
   // "Back to Maintenance" returns to the hub this page was opened from.
-  const base = boat === 1 && pathname.startsWith("/boats/")
+  const base = pathname.startsWith("/boats/")
     ? pathname.replace(/\/(pms|drills)$/, "")
     : vesselPath(access, boat, "parts");
   const editable = canEditMaintenance(access);

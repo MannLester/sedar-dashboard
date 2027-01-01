@@ -4,7 +4,7 @@ import { ChevronDown, CircleCheckBig, Download, LockKeyhole, ShieldCheck, X } fr
 import { checkPin } from '@/app/pin-actions'
 import { PinForm, pinOffline, pinProblem, useSigner } from '@/components/pin-form'
 import { usePeople } from '../../utils/people'
-import { masterRobByVessel } from '../../data/chiefEngineerMockData'
+import { masterRobStart } from '../../data/chiefEngineerMockData'
 import { useEngineRoom } from '../../context/engineRoomStore'
 import { generateDailyEngineLogPdf } from '../../utils/generateDailyEngineLogPdf'
 
@@ -81,7 +81,7 @@ export function WatchLogSignoffModal({ onClose, onSubmit }: WatchLogSignoffModal
       vesselName: activeVessel.name,
       logDate: dateLabel,
       logs,
-      masterRob: masterRobByVessel[activeVessel.id],
+      masterRob: masterRobStart,
       robReceived,
       hydraulicOilAdded,
       preparedBy,

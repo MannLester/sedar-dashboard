@@ -1,14 +1,15 @@
 import { useRouter } from "next/navigation";
 import { engineerRequest } from "../persistence";
+import { boats, vesselId } from "@/lib/boats";
 import { useWords } from "@/components/use-language";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import {
-  assignedVessels,
+  fleetVessels,
+  vesselOf,
   createInitialEngineLogs,
   createInitialPmsChecklists,
-  defaultVesselId,
   PMS_INTERVAL_HOURS,
-  robReceivedByVessel as robReceivedSeed,
+  robReceivedStart,
 } from "../data/chiefEngineerMockData";
 import type { EngineLog, WatchLogReviewStatus } from "../types/engineLog";
 import type { MasterRob } from "../data/chiefEngineerMockData";
@@ -22,11 +23,10 @@ import {
 } from "./engineRoomStore";
 
 function buildByVessel<T>(
+  vesselId: string,
   create: (vessel: Vessel) => T[],
 ): Record<string, T[]> {
-  return Object.fromEntries(
-    assignedVessels.map((vessel) => [vessel.id, create(vessel)]),
-  );
+  return { [vesselId]: create(vesselOf(vesselId)) };
 }
 
 // Start a fresh execution cycle for a routine: tasks back to pending, sign-off cleared.
@@ -64,24 +64,24 @@ export function EngineRoomProvider({
   const [activeVesselId] = useState(
     initialVesselId || (typeof window !== "undefined"
       ? new URLSearchParams(window.location.search).get("vessel") ||
-          defaultVesselId
-      : defaultVesselId),
+          vesselId(boats[0])
+      : vesselId(boats[0])),
   );
   const [logsByVessel, setLogsByVessel] = useState<Record<string, EngineLog[]>>(
-    () => buildByVessel(createInitialEngineLogs),
+    () => buildByVessel(activeVesselId, createInitialEngineLogs),
   );
   const [checklistsByVessel, setChecklistsByVessel] = useState<
     Record<string, PMSChecklist[]>
-  >(() => buildByVessel(createInitialPmsChecklists));
+  >(() => buildByVessel(activeVesselId, createInitialPmsChecklists));
   const [reviewStatus, setReviewStatus] =
     useState<WatchLogReviewStatus>("draft");
   // Vessel-level hydraulic oil (steering gear & winch), tracked per vessel like the engine logs.
   const [hydraulicOilByVessel, setHydraulicOilByVessel] = useState<
     Record<string, number>
-  >(() => Object.fromEntries(assignedVessels.map((vessel) => [vessel.id, 0])));
+  >(() => ({ [activeVesselId]: 0 }));
   // Received during the watch (bunkering / drum deliveries) — feeds the R.O.B. received column.
   const [robReceivedByVessel, setRobReceivedByVessel] =
-    useState<Record<string, MasterRob>>(robReceivedSeed);
+    useState<Record<string, MasterRob>>(() => ({ [activeVesselId]: robReceivedStart }));
   // Per-vessel sign-off record written by the kiosk two-step flow (details → Security Check PIN).
   const [signoffByVessel, setSignoffByVessel] = useState<
     Record<string, WatchLogSignoff>
@@ -266,9 +266,7 @@ export function EngineRoomProvider({
     robReceivedByVessel,
     signoffByVessel,
   ]);
-  const activeVessel =
-    assignedVessels.find((vessel) => vessel.id === activeVesselId) ??
-    assignedVessels[0];
+  const activeVessel = useMemo(() => vesselOf(activeVesselId), [activeVesselId]);
 
   const selectVessel = useCallback(
     (vesselId: string) => {
@@ -300,7 +298,7 @@ export function EngineRoomProvider({
       setRobReceivedByVessel((current) => ({
         ...current,
         [activeVesselId]: {
-          ...(current[activeVesselId] ?? robReceivedSeed[activeVesselId]),
+          ...(current[activeVesselId] ?? robReceivedStart),
           [field]: value,
         },
       })),
@@ -514,9 +512,9 @@ export function EngineRoomProvider({
       hydraulicOilAdded: hydraulicOilByVessel[activeVesselId] ?? 0,
       setHydraulicOilAdded,
       robReceived:
-        robReceivedByVessel[activeVesselId] ?? robReceivedSeed[activeVesselId],
+        robReceivedByVessel[activeVesselId] ?? robReceivedStart,
       setRobReceived,
-      vessels: assignedVessels,
+      vessels: fleetVessels(),
       activeVesselId,
       activeVessel,
       selectVessel,

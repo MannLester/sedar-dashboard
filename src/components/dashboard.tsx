@@ -8,11 +8,14 @@ import { LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { setSidebarCollapsed, useSidebarCollapsed } from "./sidebar-state";
 import { signOut } from "@/app/auth-actions";
 import { useAccess } from "./access-provider";
-import { mayAccess, mayEdit, sectionKey, vesselLanding, landing, vesselPath } from "@/lib/permissions";
+import { mayAccess, mayEdit, ownBoat, sectionKey, vesselLanding, landing, vesselPath } from "@/lib/permissions";
 import { authorizeEdits } from "@/app/access-actions";
 import { ShellIcon } from "@/components/shell-icon";
 import { useStock } from "./shared-inventory";
 import { drillAlerts, isDrillAlert } from "@/lib/safety-drills";
+import { isOilAlert, oilAlerts } from "@/lib/oil-analysis";
+import { boatDetails, boatStatus, isBoat, vesselNumber } from "@/lib/boats";
+import { FleetOilTable, OilAnalysis } from "@/components/oil-analysis";
 import { boatStockRecords, stockRecordItem } from "@/lib/inventory-alerts";
 import { captainDeliveries } from "@/lib/captain-today";
 import { MyPin } from "./pin-form";
@@ -139,25 +142,23 @@ export default function Dashboard({ email }: { email: string }) {
   const page = segments[0] || "home";
   const workSection = ({documents:"documents",crew:"crew",inventory:"consumables",maintenance:"parts"} as Record<string,string>)[page];
   const workspace = Boolean(workSection && query.get("boat"));
-  const vesselAccount = access.assignedVessel === "sedar-1";
-  const boat = segments[0] === "boats" ? segments[1] === "sedar-1" ? 1 : Number(segments[1]) : workspace ? Number(query.get("boat")) : 0;
+  const own = ownBoat(access), vesselAccount = own > 0;
+  const boat = segments[0] === "boats" ? vesselNumber(segments[1]) || Number(segments[1]) : workspace ? Number(query.get("boat")) : 0;
   const section = workspace ? workSection : vesselAccount ? ({ maintenance: "parts", inventory: "consumables" } as Record<string, string>)[segments[2]] || segments[2] || "" : segments[2] || "";
-  // M/TUG Sedar 1's Maintenance section is a launchpad: the bare route opens the
-  // 2-card hub, `…/pms` opens the Engine Room PMS Console and `…/drills` opens
+  // Every boat's Maintenance section is a launchpad: the bare route opens the hub, `…/pms` opens the Engine Room PMS Console and `…/drills` opens
   // the Safety Drills record book (aliases land on the hub). The section reads
   // `parts` for the assigned crew's mapped URLs and `maintenance` elsewhere.
-  // The other boats have no hub yet, only their own drills page beside Maintenance.
-  const maintenanceRoute = (section === "parts" || section === "maintenance") && (boat === 1 || boat > 1 && segments[3] === "drills");
-  const maintenanceView: "" | "hub" | "pms" | "drills" = maintenanceRoute
+  const maintenanceRoute = (section === "parts" || section === "maintenance") && isBoat(boat);
+  const maintenanceView: "" | "hub" | "pms" | "drills" | "oil" = maintenanceRoute
     ? segments[3] === "pms"
       ? "pms"
-      : segments[3] === "drills"
-        ? "drills"
+      : segments[3] === "drills" || segments[3] === "oil"
+        ? segments[3]
         : "hub"
     : "";
   // The tugboat account's own first page: Today, or one of its two side pages.
-  const captainView = vesselAccount && page === "boats" && boat === 1 && !section ? ["about", "pages"].includes(query.get("view") || "") ? query.get("view")! : "today" : "";
-  const vesselUrl = (part = "") => vesselPath(access, 1, part);
+  const captainView = vesselAccount && page === "boats" && boat === own && !section ? ["about", "pages"].includes(query.get("view") || "") ? query.get("view")! : "today" : "";
+  const vesselUrl = (part = "") => vesselPath(access, own, part);
   // Documents and Crew inside a vessel show the saved fleet records. The vessel's own
   // account works on them right there; fleet staff edit them in the fleet workspaces.
   const vesselRecords = page === "boats" && !segments[3] && (section === "documents" || section === "crew");
@@ -269,7 +270,7 @@ export default function Dashboard({ email }: { email: string }) {
   }, [path]);
   const { data: stock } = useStock(!access.documentsManager);
   const stockRecords = useMemo(() => stock ? boatStockRecords(stock) : [], [stock]);
-  const visibleRecords = [...records, ...stockRecords, ...(ready ? drillAlerts(records) : [])].filter(r => allowed(vesselPath(access, r.boat, r.section)));
+  const visibleRecords = [...records, ...stockRecords, ...(ready ? [...drillAlerts(records), ...oilAlerts(records)] : [])].filter(r => allowed(vesselPath(access, r.boat, r.section)));
   const issues = visibleRecords
     .filter((r) => status(r) !== "green")
     .sort(
@@ -286,6 +287,7 @@ export default function Dashboard({ email }: { email: string }) {
   const open = (r: RecordItem) => {
     const engine = r.section==="parts" ? engineForMeterRow(r.id) : null;
     const stockItem = stockRecordItem(r.id);
+    if (isOilAlert(r.id)) { router.push(`${vesselPath(access, r.boat, "parts")}/oil`); return; }
     if (isDrillAlert(r.id)) { router.push(`${vesselPath(access, r.boat, "parts")}/drills`); return; }
     if (vesselAccount) {
       const home = vesselUrl(r.section);
@@ -603,8 +605,8 @@ export default function Dashboard({ email }: { email: string }) {
   );
   const inventoryManager = !vesselAccount && access.inventoryProfile === "inventory-manager";
   const newRequests = useNewRequests(inventoryManager);
-  const boatRequests = useBoatRequests(1, vesselAccount && mayAccess(access, vesselPath(access, 1, "requisitions")));
-  const deliveries = vesselAccount ? captainDeliveries(boatRequests, 1, access) : [];
+  const boatRequests = useBoatRequests(own, vesselAccount && mayAccess(access, vesselPath(access, own, "requisitions")));
+  const deliveries = vesselAccount ? captainDeliveries(boatRequests, own, access) : [];
   const toSign = useToSign(true);
   // The Inventory Manager signs from the Requests page, so a second list would only repeat it.
   const repairsOnly = toSign.rows.filter((row) => row.kind === "SJR");
@@ -773,7 +775,7 @@ export default function Dashboard({ email }: { email: string }) {
               </Link>}
               {!inventoryManager && !vesselAccount && i === 1 && (
                 <div className="fleet-nav" aria-label={msg("Vessel shortcuts", "Mga shortcut ng bangka")}>
-                  {boats.map((b) => {
+                  {boats.filter((b, index) => index < 12 || b === boat).map((b) => {
                     const tasks = boatIssues(b);
                     const vesselStatus = tasks.some((r) => status(r) === "red")
                       ? "red"
@@ -825,9 +827,9 @@ export default function Dashboard({ email }: { email: string }) {
             aria-label={msg("Workspace options", "Mga opsyon ng workspace")}
             title={sidebarCollapsed ? msg("Workspace options", "Mga opsyon ng workspace") : undefined}
           >
-            <span className="sidebar-footer-avatar" aria-hidden="true">{vesselAccount ? "S1" : email.slice(0, 2).toUpperCase()}</span>
+            <span className="sidebar-footer-avatar" aria-hidden="true">{vesselAccount ? `S${own}` : email.slice(0, 2).toUpperCase()}</span>
             <span className="sidebar-footer-copy">
-              <strong>{vesselAccount ? "M/TUG Sedar 1" : access.developer ? "Developer" : access.inventoryProfile === "inventory-manager" ? "Inventory Manager" : "Fleet Operations"}</strong>
+              <strong>{vesselAccount ? `M/TUG Sedar ${own}` : access.developer ? "Developer" : access.inventoryProfile === "inventory-manager" ? "Inventory Manager" : "Fleet Operations"}</strong>
               <small>{email}</small>
             </span>
           </button>
@@ -863,7 +865,7 @@ export default function Dashboard({ email }: { email: string }) {
                    </li>
                     {section && <li>{section === "requisitions" && segments[3] === "new" ? <Link href={vesselPath(access, boat, "requisitions")}>{vesselAccount ? t("Requests") : "Requisitions"}</Link> : maintenanceRoute && segments[3] ? <Link href={vesselPath(access, boat, "parts")}>{t(sectionLabel(section))}</Link> : <span aria-current="page">{vesselAccount && section === "requisitions" ? t("Requests") : t(sectionLabel(section))}</span>}</li>}
                    {section === "requisitions" && segments[3] === "new" && <li><span aria-current="page">{msg("New Request", "Bagong hiling")}</span></li>}
-                   {maintenanceRoute && segments[3] && <li><span aria-current="page">{vesselAccount ? segments[3] === "drills" ? msg("Safety drills", "Mga safety drill") : msg("Checklists", "Mga checklist") : segments[3] === "drills" ? "Safety Drills" : "PMS Console"}</span></li>}
+                   {maintenanceRoute && segments[3] && <li><span aria-current="page">{vesselAccount ? segments[3] === "drills" ? msg("Safety drills", "Mga safety drill") : segments[3] === "oil" ? msg("Oil analysis", "Pagsusuri ng langis") : msg("Checklists", "Mga checklist") : segments[3] === "drills" ? "Safety Drills" : segments[3] === "oil" ? "Oil Analysis" : "PMS Console"}</span></li>}
                 </> : <li><span aria-current="page">{t("Fleet")}</span></li>}
             </ol>
           </nav>}
@@ -998,7 +1000,8 @@ export default function Dashboard({ email }: { email: string }) {
             <>
               {page === "chief-engineer" && <EngineerWorkspace />}
               {page === "inventory" && <UnifiedInventory />}
-              {!workspace && ["documents","crew","maintenance","reports","help"].includes(page) && <FleetPages page={page} records={visibleRecords} lang={lang} t={t} onOpen={open} />}
+              {path === "/maintenance/oil" && <FleetOilTable records={records} />}
+              {!workspace && path !== "/maintenance/oil" && ["documents","crew","maintenance","reports","help"].includes(page) && <FleetPages page={page} records={visibleRecords} lang={lang} t={t} onOpen={open} />}
               {!isKnown ? (
                 <div className="coming panel">
                   <span className="coming-icon">&#8250;</span>
@@ -1067,23 +1070,17 @@ export default function Dashboard({ email }: { email: string }) {
                                 <i
                                   className={
                                     "dot " +
-                                    (b === 6
+                                    (boatStatus(b) === "In dry dock"
                                       ? "gray"
-                                      : b % 2 === 0
+                                      : boatStatus(b) === "On a job"
                                         ? "blue"
                                         : "")
                                   }
                                 />
-                                {t(
-                                  b === 6
-                                    ? "In dry dock"
-                                    : b % 2 === 0
-                                      ? "On a job"
-                                      : "Available",
-                                )}
+                                {t(boatStatus(b))}
                                 <span className="location">
                                   {" "}
-                                  · {b === 6 ? "until 15 Dec" : "Batangas Port"}
+                                  · {boatDetails(b).location}
                                 </span>
                               </p>
                             </div>
@@ -1144,6 +1141,8 @@ export default function Dashboard({ email }: { email: string }) {
               {page !== "inventory" && boat > 0 && boats.includes(boat) && maintenanceRoute && (
                 maintenanceView === "pms" ? (
                   <VesselMaintenanceConsole key={`${boat}-pms`} boat={boat} />
+                ) : maintenanceView === "oil" ? (
+                  <OilAnalysis key={`${boat}-oil`} boat={boat} records={records} onPersist={persist} />
                 ) : maintenanceView === "drills" ? (
                   vesselAccount ? <CaptainDrills boat={boat} records={records} onPersist={persist} /> : <VesselSafetyDrills
                     key={`${boat}-drills`}

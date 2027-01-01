@@ -17,6 +17,7 @@ import { ChiefEngineerPmsExecutePage } from "@/engineer/pages/chief-engineer/Chi
 import { ChiefEngineerPmsSignedPage } from "@/engineer/pages/chief-engineer/ChiefEngineerPmsSignedPage";
 import { ChiefEngineerPmsReviewPage } from "@/engineer/pages/chief-engineer/ChiefEngineerPmsReviewPage";
 import { useEngineRoom } from "@/engineer/context/engineRoomStore";
+import { boats, vesselId } from "@/lib/boats";
 import { useAccess } from "./access-provider";
 import { DashboardLoader } from "./dashboard-loader";
 import { mayEdit } from "@/lib/permissions";
@@ -189,7 +190,7 @@ export default function EngineerWorkspace() {
   const [mounted, setMounted] = useState(false);
   const query = useSearchParams();
   const router = useRouter();
-  const [vessel,setVessel]=useState(access.assignedVessel || query.get("vessel") || "sedar-1");
+  const [vessel,setVessel]=useState(access.assignedVessel || query.get("vessel") || vesselId(boats[0]));
   useEffect(()=>{const id=query.get("vessel");if(id && !access.assignedVessel)queueMicrotask(()=>setVessel(id));},[query, access.assignedVessel]);
   useEffect(() => {
     queueMicrotask(() => setMounted(true));
@@ -205,9 +206,9 @@ export default function EngineerWorkspace() {
             router.push("/chief-engineer?vessel=" + e.target.value)
           }
         >
-          {Array.from({ length: 9 }, (_, i) => (
-            <option key={i} value={`sedar-${i + 1}`}>
-              Sedar {i + 1}
+          {boats.map((boat) => (
+            <option key={boat} value={vesselId(boat)}>
+              Sedar {boat}
             </option>
           ))}
         </select>

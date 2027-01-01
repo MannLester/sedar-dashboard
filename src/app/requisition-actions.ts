@@ -2,6 +2,7 @@
 
 import { deliveryComplete, givenSignatures, itemState, onForm, problemValid, signaturesFor, readyToReport, stillToCome, signatureComplete, type DeliveredItem, type Delivery, type DeliveryAnswer, type ItemProblem, type JobForm, type JobPlan, type MaterialForm, type OfficeSignature, type PastSentBack, type RequestSignature, type SentBack, type Signed } from "@/lib/material-request";
 import { getAccess } from "@/lib/access";
+import { isBoat } from "@/lib/boats";
 import { dataset, supabase } from "@/lib/fleet-store";
 import { applyDelivery, type DeliveryStock, type StockLine } from "@/lib/delivery-stock";
 import { openingInventory, type InventoryReview } from "@/lib/inventory-review";
@@ -59,7 +60,7 @@ function validateSubmission(kind: "SJR" | "SR", data: RequisitionData) {
 }
 async function requireAccess(boat: number, kind: "SJR" | "SR", write: boolean) {
   const access = await getAccess();
-  if (!access || !Number.isInteger(boat) || boat < 1 || boat > 9 || !mayAccess(access, vesselPath(access, boat, "requisitions")) ||
+  if (!access || !isBoat(boat) || !mayAccess(access, vesselPath(access, boat, "requisitions")) ||
       (write && (access.id === "local-demo" || !mayEdit(access, key(kind, access.assignedVessel)))))
     throw new Error("You do not have permission to change this vessel's requisitions.");
   return access;

@@ -1,0 +1,15 @@
+.page { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; max-width:1000px; color:#0e233a; font-size:15px; }
+.card { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; padding:22px 24px; border:1px solid #cbd5e1; border-radius:12px; background:#fff; }
+.card h2 { margin:0; font-size:19px; } .card > p, .confirm p { margin:0; color:#475569; line-height:1.5; }
+.top, .row { display:flex; flex-wrap:wrap; align-items:center; gap:10px 18px; } .top { justify-content:space-between; }
+.list { margin:0; padding:0; list-style:none; } .list li { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; padding:12px 0; border-top:1px solid #e2e8f0; }
+.row > a { min-width:90px; color:#0e233a; font-size:16px; font-weight:700; text-decoration:underline; text-underline-offset:3px; } .row > span:last-of-type { color:#475569; } .row > .buttons { margin-left:auto; }
+.buttons { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.page button, .form button { min-height:44px; padding:0 16px; border:1px solid #94a3b8; border-radius:9px; background:#fff; color:#0e233a; font:inherit; font-weight:700; cursor:pointer; }
+.page .primary, .form .primary { border-color:#f59e0b; background:#f59e0b; } .page .danger { border-color:#b91c1c; color:#b91c1c; } .page button:disabled, .form button:disabled { opacity:.55; cursor:default; }
+.form { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px; padding:16px; border:1px solid #cbd5e1; border-radius:10px; background:#f8fafc; color:#0e233a; font-size:15px; }
+.form label { display:grid; gap:6px; font-weight:700; } .form :is(input,select) { box-sizing:border-box; width:100%; min-height:44px; padding:8px 12px; border:1px solid #64748b; border-radius:9px; background:#fff; color:#0e233a; font:inherit; font-weight:500; }
+.form > .buttons, .form > .problem, .form > .check { grid-column:1/-1; } .form .check { display:flex; align-items:center; gap:10px; min-height:44px; } .form .check input { width:24px; min-height:24px; accent-color:#0f766e; }
+.confirm { display:grid; gap:12px; padding:16px; border:1px solid #cbd5e1; border-radius:10px; background:#f8fafc; }
+.problem.problem { margin:0; padding:12px 16px; border-radius:9px; background:#fee2e2; color:#b91c1c; font-weight:700; } .saved.saved { margin:0; padding:12px 16px; border:2px solid #0f766e; border-radius:10px; background:#fff; color:#0f766e; font-weight:700; }
+.page :is(button,input,select,a):focus-visible, .form :is(button,input,select):focus-visible { outline:3px solid #f59e0b; outline-offset:2px; }

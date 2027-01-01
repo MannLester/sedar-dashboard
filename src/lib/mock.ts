@@ -1,3 +1,6 @@
+import { boats, boatStatus } from "./boats";
+/** One lube oil sample sent to the laboratory. `engine` is "ALL" when one sample covers the boat. */
+export type OilTest = { engine: string; reference?: string; taken: string; resultDate?: string; result: "waiting" | "ok" | "action"; months: number; nextDue: string; by: string };
 export type RecordItem = {
   id: string;
   boat: number;
@@ -26,6 +29,9 @@ export type RecordItem = {
     completed?: { by: string; date: string; hours?: number; notes: string; task: string }[];
     updatedAt?: string;
   };
+  /** Filled in by "sample data"; gone as soon as someone saves the record. */
+  sample?: boolean;
+  oil?: OilTest;
   /** Set by the server on each save. */
   lastChange?: { text: string; at: string; by: string };
   drill?: {
@@ -40,30 +46,16 @@ export type RecordItem = {
     remarks?: string;
   };
 };
-export const boats = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-// Shared demo particulars already shown on the vessel pages; not verified fleet data.
-export const sampleVesselParticulars = {
-  type: "Harbor tug",
-  yearBuilt: "2008",
-  mainEngines: "2 × 1,600 HP",
-  officialNumber: "PH-000451",
-  callSign: "DUA-451",
-  homePort: "Batangas",
-  grossTonnage: "198 GT",
-  lengthOverall: "30.5 m",
-  bollardPull: "30 t",
-};
-export function getVesselOperation(boat: number) {
-  return boat === 6 ? "In dry dock" : boat % 2 === 0 ? "On a job" : "Available";
-}
+export { boats };
+export const getVesselOperation = boatStatus;
 // Fleet rows that mirror a console engine's running-hour summary. The four original
 // engines occupy the positional seed rows `${boat}-p0..p3`; Aux Generator #3 was added
 // later and keeps its own id so it can never collide with the Z-drive rows that follow
 // the original engine rows in the seed list.
 const METER_ENGINES = ["ME-PORT", "ME-STBD", "AUX-1", "AUX-2"];
 export function engineForMeterRow(id: string): string | null {
-  if (/^[1-9]-gen3$/.test(id)) return "AUX-3";
-  const match = /^([1-9])-p([0-3])$/.exec(id);
+  if (/^[1-9]\d*-gen3$/.test(id)) return "AUX-3";
+  const match = /^([1-9]\d*)-p([0-3])$/.exec(id);
   return match ? METER_ENGINES[Number(match[2])] : null;
 }
 export function meterRowIdForEngine(boat: number, engineId: string): string | null {
@@ -101,7 +93,7 @@ export function label(r: RecordItem, day = manilaDay()) {
   if(r.issues?.length)return `${r.issues.length} outstanding finding${r.issues.length===1?"":"s"}`;
   if (r.section === "documents" && r.days === undefined) return "No expiry";
   const left = daysLeft(r, day);
-  if (left !== undefined && r.section === "drills")
+  if (left !== undefined && (r.section === "drills" || r.section === "oil"))
     return left < 0 ? `Overdue by ${-left} ${left === -1 ? "day" : "days"}` : left === 0 ? "Due today" : `Due in ${left} ${left === 1 ? "day" : "days"}`;
   if (left !== undefined)
     return left < 0 ? `Expired ${-left} ${left === -1 ? "day" : "days"} ago` : left === 0 ? "Expires today" : `${left} ${left === 1 ? "day" : "days"} left`;
@@ -127,9 +119,9 @@ const names = [
   "Radio survey certificate",
   "Class certificate",
 ];
-export function seed(): RecordItem[] {
+export function seed(list: number[] = boats): RecordItem[] {
   const result: RecordItem[] = [];
-  for (const boat of boats) {
+  for (const boat of list) {
     names.forEach((name, i) =>
       result.push({
         id: `${boat}-d${i}`,
@@ -201,7 +193,7 @@ export function seed(): RecordItem[] {
               ][i] +
               " " +
               ["Cruz", "Santiago", "Navarro", "Garcia", "Ramos"][
-                (boats.indexOf(boat) - 1) % 5
+                Math.max(0, boat - 2) % 5
               ],
         detail: "On board since March 2024",
         role: [

@@ -1,3 +1,4 @@
+import { boats, boats as allBoats } from "./boats";
 import type { Requisition } from "@/app/requisition-actions";
 import { jobSignatures, nextSignature, officeSignatures, signaturesFor, type OfficeSignature } from "./material-request";
 
@@ -12,7 +13,7 @@ export type SigningPerson = { id: string; email: string; name: string; office?: 
 /** In place of a role: any office account that may edit Inventory or, for repairs, Maintenance. */
 export const anyOffice = "*office", anyOfficeName = "Any office account";
 export type People = Record<string, SigningPerson>;
-export const boatNumbers = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+export { boats as boatNumbers };
 
 /** Every document whose signature boxes are assigned to roles. */
 export const signingDocuments = [
@@ -105,7 +106,7 @@ export function applySigningChange(setup: SigningSetup, change: SigningChange): 
       return { ...setup, boxes: { ...setup.boxes, [change.document]: { ...setup.boxes[change.document], [change.box]: change.role } } };
     }
     default: {
-      if (!(role!.scope === "office" ? change.place === "all" : boatNumbers.some((boat) => String(boat) === change.place))) throw new Error("Choose a boat for this role.");
+      if (!(role!.scope === "office" ? change.place === "all" : allBoats.some((boat) => String(boat) === change.place))) throw new Error("Choose a boat for this role.");
       const held = setup.holders[change.role]?.[change.place] || [];
       const next = change.type === "add-holder" ? [...held.filter((id) => id !== change.account), change.account] : held.filter((id) => id !== change.account);
       return { ...setup, holders: { ...setup.holders, [change.role]: { ...setup.holders[change.role], [change.place]: next } } };
@@ -121,7 +122,7 @@ function enoughPeople(boxes: string[][], taken: string[] = []): boolean {
 /** What would leave a document waiting for ever, in plain words. */
 export function signingWarnings(setup: SigningSetup, people: People): string[] {
   return signingDocuments.flatMap((document) => {
-    const roles = document.boxes.map((box) => boxRole(setup, document.id, box.key)), boats = roles.some((role) => role?.scope === "boat") ? boatNumbers : [1];
+    const roles = document.boxes.map((box) => boxRole(setup, document.id, box.key)), boats = roles.some((role) => role?.scope === "boat") ? allBoats : [1];
     const empty = new Map<string, number[]>(), short: number[] = [];
     for (const boat of boats) {
       const held = document.boxes.map((box) => boxPeople(setup, document.id, box.key, boat, people).map((person) => person.id));

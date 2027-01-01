@@ -1,5 +1,6 @@
 import { getAccess } from "@/lib/access";
 import { loadToSign } from "@/app/requisition-actions";
+import { isBoat } from "@/lib/boats";
 import { dataset, supabase } from "@/lib/fleet-store";
 import { mayAccess, mayEdit, vesselPath, type Access } from "@/lib/permissions";
 
@@ -12,7 +13,7 @@ export async function POST(request: Request) {
     const form = await request.formData();
     const boat = Number(form.get("boat")), kind = String(form.get("kind"));
     const file = form.get("file");
-    if (!access || access.id === "local-demo" || !Number.isInteger(boat) || boat < 1 || boat > 9 ||
+    if (!access || access.id === "local-demo" || !isBoat(boat) ||
         !mayAccess(access, vesselPath(access, boat, "requisitions")) ||
         !["SR", "SJR"].includes(kind) ||
         !mayEdit(access, access.assignedVessel ? "vessel-requisitions" : kind === "SR" ? "vessel-inventory" : "vessel-maintenance"))

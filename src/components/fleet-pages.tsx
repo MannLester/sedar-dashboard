@@ -148,6 +148,7 @@ export function FleetPages({
             {msg("Your fleet, in one place", "Ang mga bangka sa iisang lugar")}
           </p>
         </div>
+        {page === "maintenance" && <Link className="button" href="/maintenance/oil">{msg("Oil analysis, all boats", "Pagsusuri ng langis, lahat ng bangka")}</Link>}
       </div>
       {page === "help" ? (
         <div className="panel" style={{ padding: 24 }}>

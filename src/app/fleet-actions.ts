@@ -1,8 +1,10 @@
 "use server";
 import { getAccess } from "@/lib/access";
 import { describeRecordChange } from "@/lib/vessel-activity";
+import { isBoat } from "@/lib/boats";
+import { oilProblem } from "@/lib/oil-analysis";
 import { dataset, supabase } from "@/lib/fleet-store";
-import { mayAccess, mayEdit, sectionKey, vesselPath } from "@/lib/permissions";
+import { mayAccess, mayEdit, ownBoat, sectionKey, vesselPath } from "@/lib/permissions";
 import { seed, engineForMeterRow, type RecordItem } from "@/lib/mock";
 export type FleetRow = { id: string; data: RecordItem; revision: number };
 async function rows(): Promise<FleetRow[]> {
@@ -20,7 +22,7 @@ export async function loadFleet() {
     return seed().map((data) => ({ id: data.id, data, revision: 0 }));
   }
   return (await rows()).filter((r) =>
-    mayAccess(access, vesselPath(access, r.data.boat, r.data.section)) || (!access.assignedVessel && mayAccess(access, `/${({consumables:"inventory",parts:"maintenance",drills:"maintenance"} as Record<string,string>)[r.data.section] || r.data.section}`)),
+    mayAccess(access, vesselPath(access, r.data.boat, r.data.section)) || (!access.assignedVessel && mayAccess(access, `/${({consumables:"inventory",parts:"maintenance",drills:"maintenance",oil:"maintenance"} as Record<string,string>)[r.data.section] || r.data.section}`)),
   );
 }
 export async function saveFleet(changes: FleetRow[]) {
@@ -36,14 +38,12 @@ export async function saveFleet(changes: FleetRow[]) {
       old = existing.find((x) => x.id === change.id)?.data;
     if (
       !r ||
-      (access.assignedVessel && (r.boat !== 1 || (old && old.boat !== 1))) ||
+      (access.assignedVessel && (r.boat !== ownBoat(access) || (old && old.boat !== ownBoat(access)))) ||
       !Number.isInteger(change.revision) ||
       change.revision < 0 ||
       r.id !== change.id ||
-      !Number.isInteger(r.boat) ||
-      r.boat < 1 ||
-      r.boat > 9 ||
-      !["documents", "crew", "consumables", "parts", "drills"].includes(r.section) ||
+      !isBoat(r.boat) ||
+      !["documents", "crew", "consumables", "parts", "drills", "oil"].includes(r.section) ||
       !r.name?.trim() ||
       !Array.isArray(r.history)
     )
@@ -67,6 +67,7 @@ export async function saveFleet(changes: FleetRow[]) {
       (!Number.isFinite(r.hours) || r.hours < (old?.hours || 0))
     )
       throw new Error("Running hours cannot decrease.");
+    if (r.section === "oil" && oilProblem(r.oil)) throw new Error("Invalid oil analysis.");
     if (r.days !== undefined && !Number.isFinite(r.days))
       throw new Error("Invalid expiry.");
     if (
@@ -83,7 +84,7 @@ export async function saveFleet(changes: FleetRow[]) {
   const stamped = changes.map((change) => {
     const old = existing.find((row) => row.id === change.id)?.data;
     const text = describeRecordChange(old, change.data);
-    return { ...change, data: { ...change.data, lastChange: text ? { text, at, by: access.email } : old?.lastChange } };
+    return { ...change, data: { ...change.data, sample: undefined, lastChange: text ? { text, at, by: access.email } : old?.lastChange } };
   });
   await supabase("/rest/v1/rpc/save_fleet_batch", {
     method: "POST",

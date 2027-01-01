@@ -4,6 +4,8 @@ import { ShellSkeleton } from "@/components/shell-skeleton";
 import { redirect } from "next/navigation";
 import { getAccess } from "@/lib/access";
 import { legacyMaintenanceLanding, landing, mayAccess } from "@/lib/permissions";
+import { boatList } from "@/lib/boats";
+import { FleetBoats } from "@/components/fleet-boats";
 import { AccessProvider } from "@/components/access-provider";
 
 async function AuthenticatedDashboard({ params, searchParams }: PageProps<"/[[...path]]">) {
@@ -20,7 +22,7 @@ async function AuthenticatedDashboard({ params, searchParams }: PageProps<"/[[..
     ).toString();
     redirect(legacyMaintenanceLanding(session, path, query) ?? landing(session));
   }
-  return <AccessProvider initial={session}><Dashboard email={session.email} /></AccessProvider>;
+  return <FleetBoats boats={boatList()}><AccessProvider initial={session}><Dashboard email={session.email} /></AccessProvider></FleetBoats>;
 }
 
 export default function Page(props: PageProps<"/[[...path]]">) {

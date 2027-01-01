@@ -1,4 +1,5 @@
 "use server";
+import { isBoat } from "@/lib/boats";
 import { getAccess } from "@/lib/access";
 import { dataset, supabase } from "@/lib/fleet-store";
 import { mayAccess, vesselPath } from "@/lib/permissions";
@@ -11,7 +12,7 @@ import { loadRequisitions } from "./requisition-actions";
 /** Recent events on one boat, from every part of the app this account may open. */
 export async function loadVesselActivity(boat: number): Promise<{ events: VesselActivity[]; partial: boolean }> {
   const access = await getAccess();
-  if (!access || !Number.isInteger(boat) || boat < 1 || boat > 9 || !mayAccess(access, vesselPath(access, boat))) throw new Error("Vessel unavailable.");
+  if (!access || !isBoat(boat) || !mayAccess(access, vesselPath(access, boat))) throw new Error("Vessel unavailable.");
   let partial = false;
   // One unavailable part should not hide the rest.
   const part = async <T,>(section: string, load: () => Promise<T>): Promise<T | undefined> => {

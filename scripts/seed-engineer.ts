@@ -7,10 +7,10 @@ import {
 } from "../src/engineer/utils/engineLog";
 import {
   PMS_INTERVAL_HOURS,
-  assignedVessels,
+  fleetVessels,
   createInitialEngineLogs,
   createInitialPmsChecklists,
-  robReceivedByVessel,
+  robReceivedStart,
 } from "../src/engineer/data/chiefEngineerMockData";
 loadEnvConfig(process.cwd());
 async function main() {
@@ -30,7 +30,7 @@ async function main() {
         { headers },
       )
     ).json();
-    const rows = assignedVessels.map((v) => {
+    const rows = fleetVessels().map((v) => {
       const boat = Number(v.id.replace("sedar-", ""));
       const logs = createInitialEngineLogs(v).map((log) => {
         const meterRow = meterRowIdForEngine(boat, log.engineId);
@@ -52,7 +52,7 @@ async function main() {
           checklists: createInitialPmsChecklists(v),
           reviewStatus: "draft",
           hydraulicOilAdded: 0,
-          robReceived: robReceivedByVessel[v.id],
+          robReceived: robReceivedStart,
           signoff: null,
           history: [],
         },

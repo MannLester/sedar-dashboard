@@ -1,3 +1,4 @@
+import { locations } from "./boats";
 import catalogue from "@/data/inventory-catalogue.json";
 export type StockItem = { id: string; name: string; category: string; unit: string; sourceFile?: string; sourceSheet?: string; sourceCell?: string; unitNeedsReview?: boolean };
 export type StockRowSnapshot = { date: string; details: string; incoming: number; outgoing: number; balance?: number; remarks: string; reference: string };
@@ -8,11 +9,18 @@ export type MinimumEdit = { id: string; item: string; location: string; from?: n
 export type InventoryReview = { movements: StockMovement[]; requests: StockRequest[]; allocations?: Record<string, string[]>; minimums?: Record<string, number>; minimumEdits?: MinimumEdit[];
   /** Finished supply requests move stock by themselves unless this is false. */
   deliveriesMoveStock?: boolean };
-export const locations = ['Supply room', ...Array.from({ length: 9 }, (_, i) => `Sedar ${i + 1}`)];
+export { locations };
 export const stockItems: StockItem[] = catalogue;
 const date = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
 /** Placeholder opening balances, dated the day they are first saved. */
 export const openingInventory = (): InventoryReview => ({ allocations: Object.fromEntries(locations.map((l,j) => [l, stockItems.filter((_,i) => j === 0 || i < 6).map(i => i.id)])), requests: [], movements: stockItems.flatMap((item, i) => locations.map((location, j) => ({ id: `opening-${i}-${j}`, item: item.id, type: 'Opening' as const, quantity: j > 0 && i >= 6 ? 0 : i === 0 ? (j === 0 ? 20 : j === 1 ? 5 : 0) : j === 0 ? 10 + i * 3 : (i + j) % 7, to: location, date: date(), actor: 'Stock controller', remarks: 'Opening balance', reference: '' }))) });
+/** Gives a boat that joined the fleet the same starting items as the others. Does nothing for a boat that already has stock. */
+export function openBoatStock(state: InventoryReview, boat: number, actor: string): InventoryReview {
+  const location = `Sedar ${boat}`;
+  if (state.allocations?.[location] || state.movements.some(m => m.from === location || m.to === location)) return state;
+  const items = stockItems.slice(0, 6);
+  return { ...state, allocations: { ...state.allocations, [location]: items.map(item => item.id) }, movements: [...state.movements, ...items.map((item, i) => ({ id: `opening-${i}-${location}`, item: item.id, type: 'Opening' as const, quantity: 2 + (i + boat) % 7, to: location, date: date(), actor, remarks: 'Opening balance', reference: '' }))] };
+}
 export const initialInventory = openingInventory();
 // Quantities are kept separately so a row never loses its gross IN/OUT values.
 export function movementAmounts(movement: Omit<StockMovement, 'id'>, location: string) {

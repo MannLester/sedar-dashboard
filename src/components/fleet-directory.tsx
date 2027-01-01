@@ -8,6 +8,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ShellIcon } from "@/components/shell-icon";
 import { boats, status, getVesselOperation, type RecordItem } from "@/lib/mock";
+import { boatDetails } from "@/lib/boats";
 import styles from "./fleet-directory.module.css";
 import { compareFleetVessels, type FleetSort } from "@/lib/fleet-sort";
 
@@ -99,9 +100,7 @@ export function FleetDirectory({
   type Vessel = (typeof vessels)[number];
   const vesselImage = (vessel: Vessel) => vessel.id % 3 === 0
     ? "/images/tug-dawn.png" : vessel.id % 2 === 0 ? "/images/tug-sunset.png" : "/images/tug.png";
-  const vesselLocation = (vessel: Vessel) => vessel.id === 6
-    ? msg("In dry dock until 15 Dec", "Nasa dry dock hanggang 15 Dis")
-    : msg("Batangas Port", "Daungan ng Batangas");
+  const vesselLocation = (vessel: Vessel) => boatDetails(vessel.id).location;
   const operationTag = (vessel: Vessel) => (
     <StatusBadge status={vessel.operation}>{t(vessel.operation)}</StatusBadge>
   );
@@ -121,6 +120,7 @@ export function FleetDirectory({
           <p className={styles.eyebrow}>{msg("FLEET OPERATIONS · VESSEL DIRECTORY", "OPERASYON NG MGA BANGKA · DIREKTORYO")}</p>
           <h1 id="fleet-directory-title">{t("Fleet")}</h1>
         </div>
+        {access.developer && <Link className="button" href="/dev/boats">{msg("Add or edit boats", "Magdagdag o magbago ng bangka")}</Link>}
       </div>
 
       <div className={styles.metrics} role="group" aria-label={msg("Filter by fleet summary", "Salain ayon sa buod ng mga bangka")}>

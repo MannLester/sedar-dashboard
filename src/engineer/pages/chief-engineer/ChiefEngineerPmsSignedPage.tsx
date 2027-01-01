@@ -4,7 +4,7 @@ import { Check } from 'lucide-react'
 import { useAccess } from '@/components/access-provider'
 import { useWords } from '@/components/use-language'
 import { engineName } from '@/lib/captain-today'
-import { vesselPath } from '@/lib/permissions'
+import { ownBoat, vesselPath } from '@/lib/permissions'
 import { useEngineRoom } from '../../context/engineRoomStore'
 import type { SignedState } from './ChiefEngineerPmsReviewPage'
 import styles from './signoff.module.css'
@@ -27,7 +27,7 @@ export function ChiefEngineerPmsSignedPage() {
         <p>{say([`The ${signed.hours.toLocaleString()}-hour service of ${/^Gen/.test(en) ? en : `the ${en.toLowerCase()}`} is signed. The office can see it now.`, `Napirmahan na ang serbisyo kada ${signed.hours.toLocaleString()} oras ng ${fil}. Makikita na ito ng opisina.`])}</p>
         <small>{say([`Work done by ${signed.preparedBy}`, `Ginawa ni ${signed.preparedBy}`])}{signedAt && <><br />{new Date(signedAt).toLocaleString(say(['en-GB', 'fil-PH']), { timeZone: 'Asia/Manila', dateStyle: 'long', timeStyle: 'short' })}</>}</small>
       </div>
-      {access.assignedVessel && <NextLink className={styles.primary} href={vesselPath(access, 1)}>{say(['Back to Today', 'Bumalik sa Ngayon'])}</NextLink>}
+      {access.assignedVessel && <NextLink className={styles.primary} href={vesselPath(access, ownBoat(access))}>{say(['Back to Today', 'Bumalik sa Ngayon'])}</NextLink>}
       <Link className={access.assignedVessel ? styles.secondary : styles.primary} to={`/chief-engineer/pms?engine=${signed.engineId}`}>{say(['See other checklists', 'Tingnan ang ibang checklist'])}</Link>
     </div>
   )

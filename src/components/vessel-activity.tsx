@@ -37,7 +37,7 @@ export function activityLink(access: Access, boat: number, event: Activity) {
   const request = event.section === "requisitions" && /^(SR|SJR)-(\d+)-/.exec(event.id);
   if (request) return requestUrl(access, boat, request[1], request[2]);
   const maintenance = vesselPath(access, boat, "parts");
-  return event.section === "drills" ? `${maintenance}/drills` : event.section === "parts" ? `${maintenance}${boat === 1 ? "/pms" : ""}` : vesselPath(access, boat, event.section);
+  return event.section === "drills" || event.section === "oil" ? `${maintenance}/${event.section}` : event.section === "parts" ? `${maintenance}/pms` : vesselPath(access, boat, event.section);
 }
 
 export function VesselActivity({ boat }: { boat: number }) {

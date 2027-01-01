@@ -8,6 +8,8 @@ import { engineForMeterRow, serviceHoursLeft, status, type RecordItem } from "@/
 import { vesselPath } from "@/lib/permissions";
 import { DrillAttendance } from "./drill-attendance";
 import { alertDrill, attendance, buildDrillBook, drillAlerts, drillNextDue, drillTitle, toYmd, type DrillBookEntry, type DrillCadence } from "@/lib/safety-drills";
+import { currentOil, oilAlerts } from "@/lib/oil-analysis";
+import { oilWords } from "./oil-analysis";
 import { engineRows } from "@/lib/vessel-activity";
 import { useAccess } from "./access-provider";
 import { Amount, BackLink, Problem, reveal, type Say } from "./captain-parts";
@@ -31,7 +33,7 @@ export function CaptainMaintenance({ boat, records }: { boat: number; records: R
   const say: Say = useWords();
   const base = vesselPath(access, boat, "parts");
   const engines = engineRows(records, boat).slice().sort((a, b) => (serviceHoursLeft(a) ?? Infinity) - (serviceHoursLeft(b) ?? Infinity));
-  const mine = records.filter((record) => record.boat === boat), drills = drillAlerts(mine), unrecorded = buildDrillBook(mine).filter((entry) => !entry.logged).length;
+  const mine = records.filter((record) => record.boat === boat), drills = drillAlerts(mine).filter((alert) => status(alert) !== "green"), oil = oilAlerts(mine).filter((alert) => status(alert) !== "green"), unrecorded = buildDrillBook(mine).filter((entry) => !entry.logged).length;
   return <div className={today.page}>
     <h1>{say(["Maintenance", "Pagpapanatili"])}</h1>
     <section className={today.tasks} data-fine><h2>{say(["Engines", "Mga makina"])}</h2>
@@ -46,6 +48,11 @@ export function CaptainMaintenance({ boat, records }: { boat: number; records: R
         <Link data-main={editable && status(drill) === "red" || undefined} href={`${base}/drills${editable ? `?log=${encodeURIComponent(alertDrill(drill.id))}` : ""}`} aria-label={`${say(editable ? ["Record drill", "Itala ang drill"] : ["Look", "Tingnan"])}: ${drill.name}`}>{say(editable ? ["Record drill", "Itala ang drill"] : ["Look", "Tingnan"])}</Link></li>)}</ul>}
       {unrecorded > 0 ? <p className={styles.lead}>{say([`${unrecorded} ${unrecorded === 1 ? "drill has" : "drills have"} no date recorded yet.`, `${unrecorded} drill ang wala pang nakatalang petsa.`])}</p> : !drills.length && <p className={styles.lead}>{say(["No drills are due.", "Walang drill na kailangang gawin."])}</p>}
       <Link className={`${styles.secondary} ${styles.spaced}`} href={`${base}/drills`}>{say(["See all drills", "Tingnan ang lahat ng drill"])}</Link>
+    </section>
+    <section className={today.tasks} data-fine><h2>{say(["Oil analysis", "Pagsusuri ng langis"])}</h2>
+      {oil.length > 0 ? <ul>{oil.map((alert) => <li key={alert.id} data-state={status(alert)}><ShellIcon name="maintenance" /><div><strong>{say(oilWords(alert.id.split(":")[2]))}</strong><span>{say(recordReason(alert))}</span></div><Link href={`${base}/oil`} aria-label={`${say(["Look", "Tingnan"])}: ${alert.name}`}>{say(["Look", "Tingnan"])}</Link></li>)}</ul>
+        : <p className={styles.lead}>{say(currentOil(mine, boat).length ? ["No oil sample is due.", "Walang sample ng langis na kailangang kunin."] : ["No oil sample recorded yet.", "Wala pang naitalang sample ng langis."])}</p>}
+      <Link className={`${styles.secondary} ${styles.spaced}`} href={`${base}/oil`}>{say(["See oil analysis", "Tingnan ang pagsusuri ng langis"])}</Link>
     </section>
   </div>;
 }

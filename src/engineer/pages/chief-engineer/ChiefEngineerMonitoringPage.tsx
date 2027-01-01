@@ -3,7 +3,7 @@ import { ArrowLeft, CircleCheckBig, Eye, FileSignature, Loader2, Undo2 } from 'l
 import { DailyEngineMonitorCard } from '../../components/chief-engineer/DailyEngineMonitorCard'
 import { DailyLogSummary } from '../../components/chief-engineer/DailyLogSummary'
 import { WatchLogSignoffModal } from '../../components/chief-engineer/WatchLogSignoffModal'
-import { consoleTitle, masterRobByVessel, type MonitorTabId } from '../../data/chiefEngineerMockData'
+import { consoleTitle, masterRobStart, type MonitorTabId } from '../../data/chiefEngineerMockData'
 import { useEngineRoom } from '../../context/engineRoomStore'
 import type { WatchLogReviewStatus } from '../../types/engineLog'
 import { useChiefEngineer } from './chiefEngineerOutlet'
@@ -195,7 +195,7 @@ export function ChiefEngineerMonitoringPage({ reviewStatus, onReviewStatusChange
         <DailyLogSummary
           logs={logs}
           hydraulicOilAdded={hydraulicOilAdded}
-          masterRob={masterRobByVessel[activeVessel.id]}
+          masterRob={masterRobStart}
           robReceived={robReceived}
           signoff={signoff}
         />

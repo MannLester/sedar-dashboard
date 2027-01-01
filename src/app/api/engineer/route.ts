@@ -1,5 +1,6 @@
 import { getAccess } from "@/lib/access";
-import { mayAccess, mayEdit } from "@/lib/permissions";
+import { isBoat } from "@/lib/boats";
+import { mayAccess, mayEdit, ownBoat } from "@/lib/permissions";
 import { dataset, supabase } from "@/lib/fleet-store";
 import { verifyPin } from "@/lib/pin-store";
 import {
@@ -32,8 +33,8 @@ export async function GET(req: Request) {
     )
       return new Response("Forbidden", { status: 403 });
     const boat = Number(new URL(req.url).searchParams.get("boat"));
-    if (!Number.isInteger(boat) || boat < 1 || boat > 9 ||
-        (actor.assignedVessel && (boat !== 1 || !mayAccess(actor, "/chief-engineer/monitoring"))))
+    if (!isBoat(boat) ||
+        (actor.assignedVessel && (boat !== ownBoat(actor) || !mayAccess(actor, "/chief-engineer/monitoring"))))
       return new Response("Forbidden", { status: 403 });
     const [row] = await (await supabase(query(boat))).json();
     return Response.json(row || null, {
@@ -50,10 +51,8 @@ export async function PUT(req: Request) {
     const boat = Number(new URL(req.url).searchParams.get("boat"));
     const { data, revision, pin, approval } = await req.json();
     if (
-      !Number.isInteger(boat) ||
-      boat < 1 ||
-      boat > 9 ||
-      (actor.assignedVessel && boat !== 1) ||
+      !isBoat(boat) ||
+      (actor.assignedVessel && boat !== ownBoat(actor)) ||
       !Array.isArray(data.logs) ||
       data.logs.length !== MACHINERY_TABS.length ||
       !Array.isArray(data.checklists) ||

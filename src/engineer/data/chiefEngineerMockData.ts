@@ -1,9 +1,10 @@
+import { boats } from '../../lib/boats'
 import type { EngineId, EngineLog, EngineStatus, WatchLogHistoryEntry, WatchLogSummary } from '../types/engineLog'
 import type { PMSInterval, PMSChecklist } from '../types/pmsChecklist'
 import type { Vessel } from '../types/vessel'
 
-export const assignedVessels: Vessel[] = Array.from({length:9},(_,i)=>({id:`sedar-${i+1}`,name:`M/TUG SEDAR ${i+1}`,imo:""}));
-export const defaultVesselId = assignedVessels[0].id
+export const vesselOf = (id: string): Vessel => ({ id, name: `M/TUG SEDAR ${id.replace("sedar-", "")}`, imo: "" })
+export const fleetVessels = (): Vessel[] => boats.map((boat) => vesselOf(`sedar-${boat}`))
 
 export const consoleTitle = 'Engine Room Console'
 
@@ -106,7 +107,7 @@ interface LogSeed {
 // state, never an invented sample reading.
 // R.O.B. figures reflect the Service Tank (Day Tank) feeding each engine — the Daily Engine
 // Monitoring form tracks day-tank levels, not master/bunker storage (that lives in the
-// masterRobByVessel ledger below).
+// masterRobStart ledger below).
 const engineLogSeeds: LogSeed[] = [
   { engineId: 'ME-PORT', engineClass: 'main', label: 'M/E PORT', status: 'no-operation', timeStart: null, timeStop: null, rpm: 0, oilPressure: 4.2, waterTemp: 82, fuelRobStart: 850, fuelRobStop: 850, lubeOilAdded: 0, fwCoolantAdded: 0, meterPrevious: 14500.0, meterCurrent: 14500.0, lastDrydockMeter: 14100 },
   { engineId: 'ME-STBD', engineClass: 'main', label: 'M/E STBD', status: 'no-operation', timeStart: null, timeStop: null, rpm: 0, oilPressure: 4.1, waterTemp: 84, fuelRobStart: 850, fuelRobStop: 850, lubeOilAdded: 0, fwCoolantAdded: 0, meterPrevious: 14462.5, meterCurrent: 14462.5, lastDrydockMeter: 14200 },
@@ -124,14 +125,10 @@ export interface MasterRob {
   freshWater: number
 }
 
-export const masterRobByVessel: Record<string, MasterRob> = Object.fromEntries(
-  assignedVessels.map((vessel) => [vessel.id, { fuelOil: 5000, lubeOil: 1500, hydraulicOil: 400, freshWater: 2000 }]),
-)
+export const masterRobStart: MasterRob = { fuelOil: 5000, lubeOil: 1500, hydraulicOil: 400, freshWater: 2000 }
 
 // Received during the watch (bunkering / drum deliveries) — editable on the Vessel Fluids tab.
-export const robReceivedByVessel: Record<string, MasterRob> = Object.fromEntries(
-  assignedVessels.map((vessel) => [vessel.id, { fuelOil: 1200, lubeOil: 0, hydraulicOil: 0, freshWater: 500 }]),
-)
+export const robReceivedStart: MasterRob = { fuelOil: 1200, lubeOil: 0, hydraulicOil: 0, freshWater: 500 }
 
 export function createInitialEngineLogs(vessel: Vessel): EngineLog[] {
   const date = today()

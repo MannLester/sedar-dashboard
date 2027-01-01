@@ -1,5 +1,6 @@
 import { getAccess } from "@/lib/access";
-import { mayEdit, sectionKey } from "@/lib/permissions";
+import { isBoat } from "@/lib/boats";
+import { mayEdit, ownBoat, sectionKey } from "@/lib/permissions";
 import { dataset, supabase } from "@/lib/fleet-store";
 import { loadFleet } from "@/app/fleet-actions";
 export async function POST(request: Request) {
@@ -16,21 +17,19 @@ export async function POST(request: Request) {
       "image/webp",
       "image/gif",
       // Safety drill evidence may be a PDF report as well as a photo.
-      ...(section === "drills" ? ["application/pdf"] : []),
+      ...(section === "drills" || section === "oil" ? ["application/pdf"] : []),
     ];
     if (
-      !["documents", "crew", "engineer", "drills"].includes(section) ||
+      !["documents", "crew", "engineer", "drills", "oil"].includes(section) ||
       !mayEdit(access, section === "engineer" ? "engineer-pms" : sectionKey(section)) ||
-      (access.assignedVessel && boat !== 1)
+      (access.assignedVessel && boat !== ownBoat(access))
     )
       return new Response("Forbidden", { status: 403 });
     if (
       !(file instanceof File) ||
       file.size > 3000000 ||
       !allowedTypes.includes(file.type) ||
-      !Number.isInteger(boat) ||
-      boat < 1 ||
-      boat > 9
+      !isBoat(boat)
     )
       return new Response("Invalid image", { status: 400 });
     const id = `${dataset()}/${boat}/${crypto.randomUUID()}`;
@@ -65,4 +64,4 @@ export async function GET(request: Request) {
   }
 }
 
-async function engineeringPhoto(id:string){const access=await getAccess();if(!access||!["engineer-pms","engineer-history","vessel-maintenance"].some(key=>access.developer||access.permissions[key as keyof typeof access.permissions].allowAccess))return false;if(access.assignedVessel && !id.startsWith(`${dataset()}/1/`))return false;const rows=await(await supabase(`/rest/v1/engineer_state?dataset=eq.${encodeURIComponent(dataset())}${access.assignedVessel ? "&boat=eq.1" : ""}&select=data`)).json();return rows.some((row:{data:unknown})=>JSON.stringify(row.data).includes(encodeURIComponent(id)));}
+async function engineeringPhoto(id:string){const access=await getAccess();if(!access||!["engineer-pms","engineer-history","vessel-maintenance"].some(key=>access.developer||access.permissions[key as keyof typeof access.permissions].allowAccess))return false;if(access.assignedVessel && !id.startsWith(`${dataset()}/${ownBoat(access)}/`))return false;const rows=await(await supabase(`/rest/v1/engineer_state?dataset=eq.${encodeURIComponent(dataset())}${access.assignedVessel ? `&boat=eq.${ownBoat(access)}` : ""}&select=data`)).json();return rows.some((row:{data:unknown})=>JSON.stringify(row.data).includes(encodeURIComponent(id)));}

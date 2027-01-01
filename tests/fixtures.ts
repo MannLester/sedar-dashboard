@@ -1,4 +1,4 @@
-import {assignedVessels,createInitialEngineLogs,createInitialPmsChecklists,robReceivedByVessel} from "../src/engineer/data/chiefEngineerMockData";
+import {fleetVessels,createInitialEngineLogs,createInitialPmsChecklists,robReceivedStart} from "../src/engineer/data/chiefEngineerMockData";
 import { test as base, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { createSessionToken, hashPassword, SESSION_COOKIE } from "../src/lib/auth-crypto";
@@ -18,7 +18,7 @@ export const test = base.extend<object, { testAccount: { id: string; email: stri
  page: async ({page,context,baseURL,testAccount},runTest) => {
    await replaceTestFleet(seed());
    const headers={apikey:process.env.SUPABASE_SECRET_KEY!,Authorization:"Bearer "+process.env.SUPABASE_SECRET_KEY,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates"};
-   const reset=await fetch(process.env.SUPABASE_URL+"/rest/v1/engineer_state?on_conflict=dataset,boat",{method:"POST",headers,body:JSON.stringify(assignedVessels.map(v=>({dataset:"test",boat:Number(v.id.replace("sedar-","")),revision:1,data:{logs:createInitialEngineLogs(v),checklists:createInitialPmsChecklists(v),reviewStatus:"draft",hydraulicOilAdded:0,robReceived:robReceivedByVessel[v.id],signoff:null,history:[]}})))});
+   const reset=await fetch(process.env.SUPABASE_URL+"/rest/v1/engineer_state?on_conflict=dataset,boat",{method:"POST",headers,body:JSON.stringify(fleetVessels().map(v=>({dataset:"test",boat:Number(v.id.replace("sedar-","")),revision:1,data:{logs:createInitialEngineLogs(v),checklists:createInitialPmsChecklists(v),reviewStatus:"draft",hydraulicOilAdded:0,robReceived:robReceivedStart,signoff:null,history:[]}})))});
    if(!reset.ok)throw new Error("Unable to reset engineering test data");
    await context.addCookies([{ name: SESSION_COOKIE, value: createSessionToken(testAccount, process.env.SESSION_SECRET!), url: baseURL!, httpOnly:true, sameSite:"Lax" }]);
    await runTest(page);
