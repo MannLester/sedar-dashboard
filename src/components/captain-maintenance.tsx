@@ -10,6 +10,7 @@ import { buildDrillBook, drillAlerts, drillNextDue, toYmd, type DrillBookEntry, 
 import { engineRows } from "@/lib/vessel-activity";
 import { useAccess } from "./access-provider";
 import { Amount, BackLink, Problem, reveal, type Say } from "./captain-parts";
+import { FoldList } from "./fold-list";
 import { ShellIcon } from "./shell-icon";
 import { useClearWhenLeft } from "./use-clear-when-left";
 import { useWords } from "./use-language";
@@ -70,11 +71,13 @@ export function CaptainDrills({ boat, records, onPersist }: DrillProps) {
     {saved && <p role="status" ref={reveal} className={styles.saved}>{say([`Saved: ${drillName(saved)}`, `Na-save na: ${drillName(saved)}`])}<small>{say([`Next one is due on ${longDate(say, saved.nextDue)}.`, `Ang susunod ay sa ${longDate(say, saved.nextDue)}.`])}</small></p>}
     {groups.map(({ id, title }) => {
       const entries = book.filter((entry) => entry.status === id).sort((a, b) => a.nextDue.localeCompare(b.nextDue));
-      return entries.length > 0 && <section key={id} className={today.tasks} data-late={id === "Overdue" || undefined} data-fine={id === "Current" || undefined}><h2>{say(title)} ({entries.length})</h2><ul>{entries.map((entry) => { const alert = alerts.get(entry.def.id); return <li key={entry.def.id}>
+      const list = entries.map((entry) => { const alert = alerts.get(entry.def.id); return <li key={entry.def.id}>
         <ShellIcon name="shield" /><div><strong>{drillName(entry)}</strong><span>{alert ? say(recordReason(alert)) : say([`Next due ${longDate(say, entry.nextDue)}`, `Susunod: ${longDate(say, entry.nextDue)}`])}</span>
           <em className={styles.sub}>{say(cadence[entry.def.cadence])}. {say(["Last done", "Huling ginawa"])}: {longDate(say, entry.lastConducted)}{!entry.logged && ` (${say(["sample date", "halimbawang petsa"])})`}</em></div>
         {editable && <Link href={`${base}/drills?log=${encodeURIComponent(entry.def.id)}`} aria-label={`${say(["Record drill", "Itala ang drill"])}: ${drillName(entry)}`}>{say(["Record drill", "Itala ang drill"])}</Link>}
-      </li>; })}</ul></section>;
+      </li>; }), heading = `${say(title)} (${entries.length})`;
+      if (id === "Current") return entries.length > 0 && <FoldList key={id} title={heading} fold={entries.length < book.length}>{list}</FoldList>;
+      return entries.length > 0 && <section key={id} className={today.tasks} data-late={id === "Overdue" || undefined}><h2>{heading}</h2><ul>{list}</ul></section>;
     })}
     <section><h2>{say(["Recorded drills", "Mga naitalang drill"])}</h2>
       {logs.length ? <ul className={today.box}>{logs.map((record) => <li key={record.id} className={today.plain}><strong>{record.name}</strong><span>{longDate(say, record.drill!.conductedAt.slice(0, 10))} · {record.drill!.officer}</span>{record.drill!.remarks && <span>{record.drill!.remarks}</span>}{record.attachments?.map((id) => <a key={id} className={styles.link} href={attachmentUrl(id)} target="_blank" rel="noreferrer">{say(["Open the photo or file", "Buksan ang larawan o file"])}</a>)}</li>)}</ul>

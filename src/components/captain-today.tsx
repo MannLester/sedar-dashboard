@@ -1,12 +1,14 @@
 "use client";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { loadRequisitions, type Requisition } from "@/app/requisition-actions";
+import type { Requisition } from "@/app/requisition-actions";
 import { activityFilipino, captainJobs, captainTasks, engineName, type CaptainTask, type Words } from "@/lib/captain-today";
 import { engineForMeterRow, type RecordItem } from "@/lib/mock";
-import { mayAccess, vesselPath } from "@/lib/permissions";
+import { requestsChanged } from "@/lib/inventory-alerts";
+import { vesselPath } from "@/lib/permissions";
 import { engineRows } from "@/lib/vessel-activity";
 import { useAccess } from "./access-provider";
+import { FoldList } from "./fold-list";
 import { ShellIcon } from "./shell-icon";
 import { activityLink, activityTime, useVesselActivity } from "./vessel-activity";
 import styles from "./captain-today.module.css";
@@ -22,19 +24,13 @@ export function LanguageChoice({ lang, setLang }: Language) {
 }
 
 /** The first page a tugboat's own account sees: what is late, what is next, and the everyday jobs. */
-export function CaptainToday({ boat, records, date, lang, setLang }: Language & { boat: number; records: RecordItem[]; date: string }) {
+export function CaptainToday({ boat, records, requests, date, lang, setLang }: Language & { boat: number; records: RecordItem[]; requests: Requisition[]; date: string }) {
   const access = useAccess();
   const say = ([en, fil]: Words) => lang === "fil" ? fil : en;
-  const seesRequests = mayAccess(access, vesselPath(access, boat, "requisitions"));
-  const [requests, setRequests] = useState<Requisition[]>([]);
-  useEffect(() => {
-    if (!seesRequests) return;
-    let active = true;
-    loadRequisitions(boat).then((rows) => { if (active) setRequests(rows); }).catch(() => { /* Low items simply stay requestable. */ });
-    return () => { active = false; };
-  }, [boat, seesRequests]);
+  // Coming back to this page should show a request that was just sent.
+  useEffect(() => { requestsChanged(); }, []);
   const tasks = useMemo(() => captainTasks(records, boat, access, requests), [records, boat, access, requests]);
-  const late = tasks.filter((task) => task.late), soon = tasks.filter((task) => !task.late);
+  const late = tasks.filter((task) => task.late), deliveries = tasks.filter((task) => task.kind === "requests"), soon = tasks.filter((task) => !task.late && task.kind !== "requests");
   const jobs = captainJobs(access, boat);
   const engines = engineRows(records, boat);
   const { events, problem } = useVesselActivity(boat);
@@ -47,7 +43,8 @@ export function CaptainToday({ boat, records, date, lang, setLang }: Language & 
       <div className={styles.main}>
         {!tasks.length && <p className={styles.clear}><ShellIcon name="check" />{say(["Nothing to do right now. All records are up to date.", "Wala kang kailangang gawin ngayon. Maayos ang lahat ng tala."])}</p>}
         {late.length > 0 && <TaskList title={say(late.some((task) => task.kind === "consumables") ? [`Do these first (${late.length})`, `Unahin ang mga ito (${late.length})`] : [`Late: do these first (${late.length})`, `Huli na: unahin ang mga ito (${late.length})`])} tasks={late} say={say} late />}
-        {soon.length > 0 && <TaskList title={say([`Coming up (${soon.length})`, `Malapit na (${soon.length})`])} tasks={soon} say={say} />}
+        {deliveries.length > 0 && <TaskList title={say([`Supplies to check (${deliveries.length})`, `Mga suplay na susuriin (${deliveries.length})`])} tasks={deliveries} say={say} />}
+        {soon.length > 0 && <FoldList title={say([`Coming up (${soon.length})`, `Malapit na (${soon.length})`])} fold={late.length > 0}>{soon.map((task) => <TaskRow key={task.id} task={task} say={say} />)}</FoldList>}
       </div>
       <aside className={styles.side}>
         {jobs.length > 0 && <section><h2>{say(["I want to…", "Gusto kong…"])}</h2><div className={styles.jobs}>{jobs.map((job) => <Link key={job.id} href={job.href}><ShellIcon name={job.icon} /><span>{say(job.label)}</span></Link>)}</div></section>}
@@ -62,11 +59,16 @@ export function CaptainToday({ boat, records, date, lang, setLang }: Language & 
   </div>;
 }
 
+/** Phones show the first three late tasks and say how many more there are; a hidden late task must never look like none. */
 function TaskList({ title, tasks, say, late }: { title: string; tasks: CaptainTask[]; say: (words: Words) => string; late?: boolean }) {
-  return <section className={styles.tasks} data-late={late || undefined}><h2>{title}</h2><ul>{tasks.map((task) => <li key={task.id}>
-    <ShellIcon name={icons[task.kind]} /><div><strong>{say(task.name)}</strong><span>{say(task.why)}</span></div>
-    <Link href={task.href} aria-label={`${say(task.action)}: ${say(task.name)}`}>{say(task.action)}</Link>
-  </li>)}</ul></section>;
+  const [all, setAll] = useState(false), long = !!late && tasks.length > 4;
+  return <section className={styles.tasks} data-late={late || undefined} data-short={long && !all || undefined}><h2>{title}</h2><ul>{tasks.map((task) => <TaskRow key={task.id} task={task} say={say} />)}</ul>
+    {long && <button type="button" className={styles.more} aria-expanded={all} onClick={() => setAll(!all)}>{say(all ? ["Show fewer", "Bawasan ang nakikita"] : [`Show all ${tasks.length}`, `Ipakita ang lahat ng ${tasks.length}`])}</button>}
+  </section>;
+}
+function TaskRow({ task, say }: { task: CaptainTask; say: (words: Words) => string }) {
+  return <li><ShellIcon name={icons[task.kind]} /><div><strong>{say(task.name)}</strong><span>{say(task.why)}</span></div>
+    <Link href={task.href} aria-label={`${say(task.action)}: ${say(task.name)}`}>{say(task.action)}</Link></li>;
 }
 
 /** Phones show two large buttons instead of a crowded bar, so every page is listed here. */

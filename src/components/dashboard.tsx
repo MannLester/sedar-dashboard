@@ -14,6 +14,8 @@ import { ShellIcon } from "@/components/shell-icon";
 import { useStock } from "./shared-inventory";
 import { drillAlerts, isDrillAlert } from "@/lib/safety-drills";
 import { boatStockRecords, stockRecordItem } from "@/lib/inventory-alerts";
+import { captainDeliveries } from "@/lib/captain-today";
+import { useBoatRequests } from "./use-boat-requests";
 import { InventoryAlerts, useNewRequests } from "./inventory-alerts";
 import { ShellSkeleton } from "@/components/shell-skeleton";
 import { FleetDirectory } from "@/components/fleet-directory";
@@ -597,6 +599,8 @@ export default function Dashboard({ email }: { email: string }) {
   );
   const inventoryManager = !vesselAccount && access.inventoryProfile === "inventory-manager";
   const newRequests = useNewRequests(inventoryManager);
+  const boatRequests = useBoatRequests(1, vesselAccount && mayAccess(access, vesselPath(access, 1, "requisitions")));
+  const deliveries = vesselAccount ? captainDeliveries(boatRequests, 1, access) : [], alertCount = issues.length + deliveries.length;
   const linkCount = (url: string) => inventoryManager && url === "/inventory?tab=requests" ? newRequests.requests.length : 0;
   const linkName = (name: string, url: string) => linkCount(url) ? `${t(name)}, ${linkCount(url)} ${msg("new", "bago")}` : t(name);
   const nav = vesselAccount ? [
@@ -857,7 +861,7 @@ export default function Dashboard({ email }: { email: string }) {
             <button
               className="alert-link alert-icon"
               popoverTarget={alertsPopoverId}
-              aria-label={`${msg("Alerts", "Mga abiso")} ${issues.length}`}
+              aria-label={`${msg("Alerts", "Mga abiso")} ${alertCount}`}
               title={msg("Alerts", "Mga abiso")}
               type="button"
             >
@@ -875,7 +879,7 @@ export default function Dashboard({ email }: { email: string }) {
                 <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
                 <path d="M10 21h4" />
               </svg>
-              {issues.length > 0 && <b aria-hidden="true">{issues.length}</b>}
+              {alertCount > 0 && <b aria-hidden="true">{alertCount}</b>}
             </button>
             <section
               id={alertsPopoverId}
@@ -888,7 +892,7 @@ export default function Dashboard({ email }: { email: string }) {
                 <div>
                   <h2 id={alertsTitleId}>{msg("Alerts", "Mga abiso")}</h2>
                   <p>
-                    {issues.length
+                    {vesselAccount ? alertCount ? msg(`${alertCount} ${alertCount === 1 ? "thing" : "things"} to do`, `${alertCount} kailangang gawin`) : msg("Nothing to do right now.", "Wala kang kailangang gawin ngayon.") : issues.length
                       ? msg(
                           `${issues.length} outstanding tasks across your fleet`,
                           `${issues.length} natitirang gawain sa mga bangka`,
@@ -910,6 +914,10 @@ export default function Dashboard({ email }: { email: string }) {
                 </button>
               </div>
               <div className="alerts-list">
+                {deliveries.map((task) => <button className="alert-item" key={task.id} onClick={() => { document.getElementById(alertsPopoverId)?.hidePopover(); router.push(task.href); }}>
+                  <span className="alert-indicator amber" aria-hidden="true">!</span>
+                  <div><strong>{msg(...task.name)}</strong><p>{msg(...task.why)}</p><StatusBadge status="Approved">{msg(...task.action)}</StatusBadge></div><span aria-hidden="true">&#8250;</span>
+                </button>)}
                 {issues.length ? (
                   issues.map((r) => (
                     <button
@@ -936,7 +944,7 @@ export default function Dashboard({ email }: { email: string }) {
                       <span aria-hidden="true">&#8250;</span>
                     </button>
                   ))
-                ) : (
+                ) : !deliveries.length && (
                   <div className="alerts-empty">
                     <span aria-hidden="true">&#10003;</span>
                     <strong>{t("All good")}</strong>
@@ -1114,7 +1122,7 @@ export default function Dashboard({ email }: { email: string }) {
               )}
               {page === "boats" && boat > 0 && boats.includes(boat) && section === "requisitions" && segments[3] === "new" && <NewRequisitionScreen boat={boat} />}
               {page === "boats" && boat > 0 && boats.includes(boat) && !workspace && !segments[3] && !maintenanceRoute && ["", "parts", "consumables", "requisitions"].includes(section) && (
-                captainView === "today" ? <CaptainToday boat={boat} records={visibleRecords} date={fullDay(lang === "fil" ? "fil-PH" : "en-GB")} lang={lang} setLang={setLang} />
+                captainView === "today" ? <CaptainToday boat={boat} records={visibleRecords} requests={boatRequests} date={fullDay(lang === "fil" ? "fil-PH" : "en-GB")} lang={lang} setLang={setLang} />
                 : captainView === "pages" ? <CaptainPages lang={lang} setLang={setLang} aboutHref={`${vesselUrl()}?view=about`} pages={nav.slice(1).filter(([, , url]) => allowed(url)).map(([icon, name, href]) => ({ icon, name: t(name), href }))}><form action={signOut}><button type="submit">{t("Sign out")}</button></form></CaptainPages>
                 : <VesselOperationalWorkspace boat={boat} section={section} records={visibleRecords} about={captainView === "about"} />
               )}

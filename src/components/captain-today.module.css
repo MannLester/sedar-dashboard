@@ -50,8 +50,18 @@
 .pages nav svg { flex:none; width:28px; height:28px; }
 .pages h2 { margin-bottom:-14px; }
 .page.pages form button { width:100%; min-height:60px; border:2px solid #94a3b8; border-radius:12px; background:#fff; color:#0e233a; font-size:19px; font-weight:800; }
+.phone.phone, .more { display:none; }
+.page .fold { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:60px; box-sizing:border-box; padding:10px 18px; border:2px solid #94a3b8; border-radius:12px; background:#fff; color:#0e233a; font:inherit; text-align:left; cursor:pointer; }
+.fold svg { flex:none; width:26px; height:26px; }
+.fold[aria-expanded="true"] svg { transform:rotate(180deg); }
+.more { align-items:center; justify-content:center; width:100%; min-height:60px; margin-top:12px; border:2px solid #b91c1c; border-radius:12px; background:#fff; color:#b91c1c; font-size:19px; font-weight:800; cursor:pointer; }
 @media (max-width:1100px) { .columns { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:640px) {
+  .wide.wide { display:none; }
+  .phone.phone { display:block; }
+  .tasks[data-closed] ul, .tasks[data-short] li:nth-child(n+4) { display:none; }
+  .tasks[data-closed] .phone { margin-bottom:0; }
+  .more { display:flex; }
   .page { gap:24px; }
   .page h1 { font-size:31px; }
   .page h2 { font-size:22px; }

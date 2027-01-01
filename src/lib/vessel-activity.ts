@@ -40,6 +40,9 @@ export function vesselActivity(boat: number, source: { records?: RecordItem[]; e
     add("received", row.data.materialReceipt?.at, "Office received the request", row.data.materialReceipt?.actor || "");
     add("verified", row.data.materialVerification?.at, "Request verified", row.data.materialVerification?.actor || "");
     add("approved", row.approved_at, "Request approved", row.approved_by);
+    const checks = Object.values(row.data.delivery?.items || {}).flatMap((item) => [...(item.past || []), ...(item.reportedAt ? [{ reportedAt: item.reportedAt, reply: item.reply }] : [])]);
+    for (const at of new Set(checks.map((check) => check.reportedAt))) add(`problem-${at}`, at, "Delivery problem reported", row.requested_by);
+    for (const reply of checks.flatMap((check) => check.reply || [])) add(`reply-${reply.at}`, reply.at, "Office answered a delivery problem", reply.by);
     add("completed", row.completed_at, repair ? "Repair completed" : "Items arrived onboard", row.completed_by);
   }
   if (source.stock) for (const item of stockItems) for (const event of stockHistory(source.stock, item.id, location)) if (event.at) {

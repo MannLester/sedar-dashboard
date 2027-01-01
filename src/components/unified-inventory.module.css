@@ -137,3 +137,7 @@
 .delivery li img, .delivery li > span { flex:none; display:grid; place-items:center; width:88px; height:66px; border-radius:6px; background:#f1f5f9; color:#64748b; font-size:12px; object-fit:cover; }
 .delivery li p, .delivery li small { margin:2px 0 0; color:#64748b; font-size:12px; }
 .signName { display:grid; gap:6px; margin:12px 0; font-size:13px; font-weight:600; } .signName input { min-height:44px; box-sizing:border-box; width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font:inherit; }
+.delivery li { flex-wrap:wrap; align-items:flex-start; } .delivery li > div:not(.deliveryReply) { flex:1; min-width:0; overflow-wrap:anywhere; } .delivery li small { display:block; }
+.delivery li[data-problem] { grid-column:1/-1; border:2px solid #b45309; }
+.delivery li .deliveryNote { color:#0e233a; font-size:14px; font-weight:600; }
+.deliveryReply { flex:1 1 100%; } .deliveryReply label { display:grid; gap:6px; font-size:13px; font-weight:600; } .deliveryReply input { min-height:44px; box-sizing:border-box; width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font:inherit; } .deliveryReply .actions { margin-top:10px; }

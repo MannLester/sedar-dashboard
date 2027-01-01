@@ -1,6 +1,6 @@
 "use server";
 
-import { deliveryComplete, nextSignature, signatureComplete, type DeliveredItem, type Delivery, type MaterialForm, type OfficeSignature, type RequestSignature, type Signed } from "@/lib/material-request";
+import { deliveryComplete, itemState, nextSignature, problemValid, readyToReport, signatureComplete, type DeliveredItem, type Delivery, type DeliveryAnswer, type ItemProblem, type MaterialForm, type OfficeSignature, type RequestSignature, type Signed } from "@/lib/material-request";
 import { getAccess } from "@/lib/access";
 import { dataset, supabase } from "@/lib/fleet-store";
 import { mayAccess, mayEdit, vesselPath } from "@/lib/permissions";
@@ -137,20 +137,46 @@ async function requireDelivery(boat: number, id: number) {
   const query = new URLSearchParams({dataset:`eq.${dataset()}`,id:`eq.${id}`,boat:`eq.${boat}`,kind:'eq.SR',status:'eq.Approved','data->delivery->>version':deliveryVersion(row)});
   return { access, row, query };
 }
-/** The boat ticks one item or adds its photo. Each item is saved on its own, so a delivery can be checked in parts. */
-export async function saveDeliveredItem(boat: number, id: number, index: number, change: { received?: boolean; photo?: string }): Promise<Requisition[]> {
+export type DeliveryChange = { received?: boolean; photo?: string; problem?: ItemProblem | null };
+const withItems = (row: Requisition, items: Record<string, DeliveredItem>) => ({ data: { ...row.data, delivery: { version: (row.data.delivery?.version || 0) + 1, items: { ...row.data.delivery?.items, ...items } } } });
+/** The boat ticks one item, adds its photo or writes down a problem. Each item is saved on its own, so a delivery can be checked in parts. */
+export async function saveDeliveredItem(boat: number, id: number, index: number, change: DeliveryChange): Promise<Requisition[]> {
   const { access, row, query } = await requireDelivery(boat, id);
   if (row.status !== 'Approved') throw new Error('Every signatory must sign before the delivery can be checked.');
   if (!Number.isInteger(index) || index < 0 || index >= (row.data.items?.length || 0)) throw new Error('Item unavailable.');
+  if (['reported', 'closed'].includes(itemState(row, index))) throw new Error('The office already has this item.');
+  if (change.problem && !problemValid(change.problem, row.data.items![index].quantity)) throw new Error('Describe the problem before saving.');
   if (change.photo !== undefined && !(typeof change.photo === 'string' && /^[\w-]+$/.test(change.photo.slice(change.photo.lastIndexOf('/') + 1)) && change.photo.startsWith(`${dataset()}/${boat}/requisitions/delivery-`))) throw new Error('Invalid photo.');
   const before = row.data.delivery?.items[index];
-  const item: DeliveredItem = { received: typeof change.received === 'boolean' ? change.received : !!before?.received, photo: change.photo ?? before?.photo, at: new Date().toISOString(), by: access.email };
-  await patchOne(query, { data: { ...row.data, delivery: { version: (row.data.delivery?.version || 0) + 1, items: { ...row.data.delivery?.items, [index]: item } } } });
+  // An item either arrived in order or has a problem, never both.
+  const problem = change.received ? undefined : change.problem === undefined ? before?.problem : change.problem ? { type: change.problem.type, note: change.problem.note.trim(), count: change.problem.count } : undefined;
+  const item: DeliveredItem = { received: !problem && (typeof change.received === 'boolean' ? change.received : !!before?.received), photo: change.photo ?? before?.photo, at: new Date().toISOString(), by: access.email, problem, past: before?.past };
+  await patchOne(query, withItems(row, { [index]: item }));
   return loadRequisitions(boat);
+}
+/** Sends every problem the boat wrote down to the office, once the whole delivery has been checked. */
+export async function reportDeliveryProblems(boat: number, id: number): Promise<Requisition[]> {
+  const { row, query } = await requireDelivery(boat, id);
+  if (!readyToReport(row)) throw new Error('Check every item before sending the problems.');
+  const reportedAt = new Date().toISOString(), items = row.data.delivery!.items;
+  await patchOne(query, withItems(row, Object.fromEntries(Object.keys(items).filter(index => itemState(row, Number(index)) === 'problem').map(index => [index, { ...items[index], reportedAt }]))));
+  return loadRequisitions(boat);
+}
+/** The office answers one problem: send the item again, which the boat then checks afresh, or close it with a reason. */
+export async function answerDeliveryProblem(id: number, index: number, action: DeliveryAnswer, note: string): Promise<Requisition[]> {
+  const access = await requireInventoryInbox(true);
+  if (!Number.isSafeInteger(id) || id < 1 || !Number.isInteger(index) || !['resend', 'close'].includes(action) || typeof note !== 'string' || note.length > 300 || action === 'close' && !note.trim()) throw new Error('Write why this item will not be delivered.');
+  const row = (await loadMaterialInbox()).find(r=>r.id===id);
+  if (!row || row.status !== 'Approved' || itemState(row, index) !== 'reported') throw new Error('This request has changed. Reload and try again.');
+  const item = row.data.delivery!.items[index], reply = { action, note: note.trim(), at: new Date().toISOString(), by: access.email };
+  const next: DeliveredItem = action === 'close' ? { ...item, reply } : { received: false, at: item.at, by: item.by, past: [...item.past || [], { problem: item.problem!, photo: item.photo, reportedAt: item.reportedAt!, reply }] };
+  const query = new URLSearchParams({dataset:`eq.${dataset()}`,id:`eq.${id}`,kind:'eq.SR',status:'eq.Approved','data->delivery->>version':deliveryVersion(row)});
+  await patchOne(query, withItems(row, { [index]: next }));
+  return loadMaterialInbox();
 }
 export async function completeMaterialRequest(boat: number, id: number): Promise<Requisition[]> {
   const { access, row, query } = await requireDelivery(boat, id);
-  if (!deliveryComplete(row)) throw new Error('Tick every item and add a photo of each before completing this request.');
+  if (!deliveryComplete(row)) throw new Error('Every item must arrive with a photo, or be closed by the office, before completing this request.');
   await patchOne(query, { status: 'Completed', completed_by: access.email, completed_at: new Date().toISOString() });
   return loadRequisitions(boat);
 }

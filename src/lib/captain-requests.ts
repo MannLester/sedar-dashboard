@@ -1,5 +1,6 @@
 import type { Requisition } from "@/app/requisition-actions";
 import type { Words } from "./captain-today";
+import { deliveryNeedsBoat } from "./material-request";
 
 export type RequestStep = "draft" | "waiting" | "open" | "done";
 /** Where a request stands, in the captain's words, and the one thing the captain can do about it. */
@@ -9,6 +10,7 @@ export function requestStep(row: Requisition): { step: RequestStep; words: Words
   if (row.status === "Completed") return { step: "done", words: repair ? ["Repair finished", "Tapos na ang pagkumpuni"] : ["Items arrived", "Dumating na ang mga hiniling"] };
   // Supplies on the official form are checked item by item when they arrive; the rest is confirmed with one button.
   const material = !!row.data.materialForm;
+  if (material && row.status === "Approved" && !deliveryNeedsBoat(row)) return { step: "waiting", words: ["Problem sent. Waiting for the office to answer.", "Naipadala ang problema. Hinihintay ang sagot ng opisina."] };
   if (row.status === "Approved") return {
     step: "open", words: material ? ["Approved. Check the items when they arrive.", "Aprubado na. Suriin ang mga item pagdating."] : ["Approved by the office", "Inaprubahan na ng opisina"],
     confirm: material ? undefined : repair ? ["The repair is finished", "Tapos na ang pagkumpuni"] : ["All items have arrived", "Dumating na ang lahat"],

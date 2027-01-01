@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { advanceRequisition, loadRequisitions, type Requisition } from "@/app/requisition-actions";
 import { requestStep, requestTitle, type RequestStep } from "@/lib/captain-requests";
 import type { Words } from "@/lib/captain-today";
+import { requestsChanged } from "@/lib/inventory-alerts";
 import { requestUrl } from "@/lib/linked-pages";
 import { mayEdit, vesselPath } from "@/lib/permissions";
 import { useAccess } from "./access-provider";
@@ -50,7 +51,7 @@ export function CaptainRequests({ boat }: { boat: number }) {
       {rows && !row && <p className={styles.lead}>{say(["This request is no longer here.", "Wala na rito ang hiling na ito."])}</p>}
       {row && (params.has("form") && row.data.materialForm
         ? <><button type="button" className={`${styles.secondary} ${styles.noPrint}`} onClick={() => window.print()}>{say(["Print", "I-print"])}</button><div className={styles.paper}><MaterialRequisitionForm key={row.id} boat={boat} saved={row.data} /></div></>
-        : <RequestPage key={row.id} {...{ row, boat, canEdit, say, date }} sent={params.has("sent")} onChange={setRows} />)}
+        : <RequestPage key={row.id} {...{ row, boat, canEdit, say, date }} sent={params.has("sent")} onChange={(fresh) => { setRows(fresh); requestsChanged(); }} />)}
     </div>;
   }
   const groups: { id: RequestStep; title: Words }[] = [
@@ -73,7 +74,7 @@ export function CaptainRequests({ boat }: { boat: number }) {
 }
 
 function RequestPage({ row, boat, canEdit, say, date, sent, onChange }: { row: Requisition; boat: number; canEdit: boolean; say: Say; date: (value: string) => string; sent: boolean; onChange: (rows: Requisition[]) => void }) {
-  const access = useAccess();
+  const access = useAccess(), checking = !!row.data.materialForm && row.status === "Approved";
   const [asking, setAsking] = useState(false), [busy, setBusy] = useState(false), [problem, setProblem] = useState("");
   const { step, words, confirm } = requestStep(row), repair = row.kind === "SJR", material = !!row.data.materialForm;
   const run = async (action: () => Promise<Requisition[]>) => {
@@ -107,11 +108,11 @@ function RequestPage({ row, boat, canEdit, say, date, sent, onChange }: { row: R
         <button type="button" className={styles.secondary} disabled={busy} onClick={() => setAsking(false)}>{say(["Not yet", "Hindi pa"])}</button>
       </div>}
     </section>
-    {material && step === "open" && <CaptainDelivery {...{ row, boat, canEdit, say, onChange }} />}
-    {!(material && step === "open") && <section className={styles.card}>
+    {checking && <CaptainDelivery {...{ row, boat, canEdit, say, onChange }} />}
+    {!(checking) && <section className={styles.card}>
       <h2>{say(repair ? ["What needs repair", "Ano ang kukumpunihin"] : ["What was asked for", "Ano ang hiniling"])}</h2>
       <ul className={styles.lines}>{repair ? (row.data.scope || []).map((line, index) => <li key={index}>{line.description}</li>)
-        : (row.data.items || []).map((item, index) => <li key={index}><span>{item.name}{item.remarks && <small>{item.remarks}</small>}</span><strong>{item.quantity.toLocaleString()} {item.unit}{row.data.delivery?.items[index]?.photo && <a className={styles.sub} href={`/api/requisition-files?id=${encodeURIComponent(row.data.delivery.items[index].photo!)}`} target="_blank" rel="noreferrer">{say(["See photo", "Tingnan ang larawan"])}</a>}</strong></li>)}</ul>
+        : (row.data.items || []).map((item, index) => <li key={index}><span>{item.name}{item.remarks && <small>{item.remarks}</small>}{row.data.delivery?.items[index]?.reply && <small>{say(["Not delivered", "Hindi naihatid"])}: {row.data.delivery.items[index].reply!.note}</small>}</span><strong>{item.quantity.toLocaleString()} {item.unit}{row.data.delivery?.items[index]?.photo && <a className={styles.sub} href={`/api/requisition-files?id=${encodeURIComponent(row.data.delivery.items[index].photo!)}`} target="_blank" rel="noreferrer">{say(["See photo", "Tingnan ang larawan"])}</a>}</strong></li>)}</ul>
       {repair && row.data.justification && <p className={styles.lead}>{row.data.justification}</p>}
       {!!row.data.attachments?.length && <div>{row.data.attachments.map((file, index) => <a key={file.id} className={styles.back} href={`/api/requisition-files?id=${encodeURIComponent(file.id)}`} target="_blank" rel="noreferrer">{say([`Open photo ${index + 1}`, `Buksan ang larawan ${index + 1}`])}</a>)}</div>}
     </section>}

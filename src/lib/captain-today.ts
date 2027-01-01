@@ -2,7 +2,7 @@ import type { Requisition } from "@/app/requisition-actions";
 import { stockRecordItem } from "./inventory-alerts";
 import { stockItems } from "./inventory-review";
 import { boatItemUrl, openRequestFor, requestItemsUrl, requestUrl } from "./linked-pages";
-import { deliveredCount } from "./material-request";
+import { checkedCount, deliveryNeedsBoat } from "./material-request";
 import { daysLeft, engineForMeterRow, label, manilaDay, serviceHoursLeft, status, type RecordItem } from "./mock";
 import { mayAccess, mayEdit, vesselPath, type Access } from "./permissions";
 
@@ -32,14 +32,20 @@ export function recordReason(record: RecordItem, day = manilaDay()): Words {
   return same(label(record, day));
 }
 
+/** Approved supplies the captain still has to check, for the Today page and the bell. */
+export function captainDeliveries(requests: Requisition[], boat: number, access: Access): CaptainTask[] {
+  if (!mayEdit(access, "vessel-requisitions")) return [];
+  return requests.filter((row) => row.boat === boat && deliveryNeedsBoat(row)).map((row) => {
+    const total = row.data.items?.length || 0, checked = checkedCount(row), answered = Object.values(row.data.delivery?.items || {}).some((item) => item.past?.length || item.reply);
+    const why: Words = answered ? ["The office answered your problem.", "Sumagot na ang opisina sa problema."] : checked ? [`${checked} of ${total} items checked`, `${checked} sa ${total} item ang nasuri`] : ["Approved. Check the items when they arrive.", "Aprubado na. Suriin ang mga item pagdating."];
+    return { id: `request-${row.id}`, kind: "requests", late: false, name: same(row.data.materialForm!.purpose), why, href: requestUrl(access, boat, "SR", row.id), action: ["Check delivery", "Suriin ang dumating"] };
+  });
+}
+
 /** What the captain has to do, one plain line and one button each. A button only offers what this account may do. */
 export function captainTasks(records: RecordItem[], boat: number, access: Access, requests: Requisition[] = [], day = manilaDay()): CaptainTask[] {
   const look: Words = ["Look", "Tingnan"], page = (section: string) => vesselPath(access, boat, section);
-  const deliveries = mayEdit(access, "vessel-requisitions") ? requests.filter((row) => row.boat === boat && row.data.materialForm && row.status === "Approved").map((row): CaptainTask => {
-    const total = row.data.items?.length || 0, checked = deliveredCount(row);
-    return { id: `request-${row.id}`, kind: "requests", late: false, name: same(row.data.materialForm!.purpose), href: requestUrl(access, boat, "SR", row.id), action: ["Check delivery", "Suriin ang dumating"],
-      why: checked ? [`Delivery: ${checked} of ${total} items checked`, `Dumating: ${checked} sa ${total} item ang nasuri`] : ["Approved. Check the items when they arrive.", "Aprubado na. Suriin ang mga item pagdating."] };
-  }) : [];
+  const deliveries = captainDeliveries(requests, boat, access);
   const order = { documents: 0, crew: 0, drills: 1, parts: 2, consumables: 3, requests: 4 };
   const tasks = records.filter((record) => record.boat === boat && record.section in order && status(record, day) !== "green").map((record) => {
     const kind = record.section as CaptainTask["kind"], late = status(record, day) === "red";
@@ -87,6 +93,6 @@ const activityWords: Record<string, string> = {
   "Maintenance checklist signed": "Napirmahan ang checklist", "Daily engine log signed": "Napirmahan ang araw-araw na engine log", "Safety drill recorded": "Naitala ang safety drill",
   "Document added": "Nagdagdag ng dokumento", "Crew member added": "Nagdagdag ng tauhan", "New copy uploaded": "Na-upload ang bagong kopya", "Renewal started": "Sinimulan ang renewal",
   "Material request sent": "Naipadala ang hiling na suplay", "Repair request sent": "Naipadala ang hiling na pagkumpuni", "Office received the request": "Natanggap ng opisina ang hiling",
-  "Request verified": "Na-verify ang hiling", "Request approved": "Naaprubahan ang hiling", "Repair completed": "Tapos na ang pagkumpuni", "Items arrived onboard": "Dumating na ang mga suplay", "Count corrected": "Itinama ang bilang",
+  "Request verified": "Na-verify ang hiling", "Delivery problem reported": "Iniulat ang problema sa dumating", "Office answered a delivery problem": "Sumagot ang opisina sa problema", "Request approved": "Naaprubahan ang hiling", "Repair completed": "Tapos na ang pagkumpuni", "Items arrived onboard": "Dumating na ang mga suplay", "Count corrected": "Itinama ang bilang",
 };
 export const activityFilipino = (text: string) => activityWords[text] || text.replace(/^Used /, "Gumamit ng ").replace(/^Received /, "Natanggap ang ");

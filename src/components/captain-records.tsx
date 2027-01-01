@@ -9,6 +9,7 @@ import { documentExpiry, documentGroup } from "@/lib/documents";
 import type { RecordItem } from "@/lib/mock";
 import { mayEdit, vesselPath } from "@/lib/permissions";
 import { useAccess } from "./access-provider";
+import { FoldList } from "./fold-list";
 import { ShellIcon } from "./shell-icon";
 import today from "./captain-today.module.css";
 import styles from "./captain-records.module.css";
@@ -85,11 +86,14 @@ export function CaptainRecords({ mode, boat, records, lang, saving, onAdd, onUpl
     {!shown.length && <p role="status" className={styles.empty}>{words ? say(["Nothing found. Try another word.", "Walang nahanap. Subukan ang ibang salita."]) : say(["Nothing recorded yet.", "Wala pang nakatala."])}</p>}
     {groups.map(({ id, title }) => {
       const rows = shown.filter((item) => group(item) === id);
-      return rows.length > 0 && <section key={id} className={today.tasks} data-late={id === "expired" || undefined} data-fine={id === "fine" || undefined}><h2>{say(title)} ({rows.length})</h2><ul>{rows.map((item) => {
+      const list = rows.map((item) => {
         const action: Words = canEdit && id !== "fine" ? item.renewal ? ["Upload new copy", "I-upload ang bago"] : ["Renew", "I-renew"] : ["Look", "Tingnan"];
         return <li key={item.id}><ShellIcon name={mode} /><div><strong>{item.name}</strong>{crew && item.role && <em className={styles.position}>{item.role}</em>}<span>{reason(item)}{renewing(item)}</span></div>
           <Link href={`${home}?record=${encodeURIComponent(item.id)}`} aria-label={`${say(action)}: ${item.name}`}>{say(action)}</Link></li>;
-      })}</ul></section>;
+      }), heading = `${say(title)} (${rows.length})`;
+      // A search opens the closed list, so nothing that matches stays hidden.
+      if (id === "fine") return rows.length > 0 && <FoldList key={id} title={heading} forceOpen={!!words} fold={shown.length > rows.length || !!words}>{list}</FoldList>;
+      return rows.length > 0 && <section key={id} className={today.tasks} data-late={id === "expired" || undefined}><h2>{heading}</h2><ul>{list}</ul></section>;
     })}
   </div>;
 }

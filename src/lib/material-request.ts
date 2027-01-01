@@ -14,8 +14,13 @@ export const officeSignatures = [
 ] as const;
 export type OfficeSignature = typeof officeSignatures[number]['key'];
 export type Signed = { actor: string; name?: string; at: string; signature: RequestSignature };
-/** What the boat recorded for one requested item when the delivery came. */
-export type DeliveredItem = { received: boolean; photo?: string; at: string; by: string };
+export const problemTypes = ['missing','count','broken','wrong'] as const;
+export type ProblemType = typeof problemTypes[number];
+export type ItemProblem = { type: ProblemType; count?: number; note: string };
+export type DeliveryAnswer = 'resend' | 'close';
+export type OfficeReply = { action: DeliveryAnswer; note: string; at: string; by: string };
+/** What the boat recorded for one requested item when the delivery came. `past` keeps each problem that was sent again. */
+export type DeliveredItem = { received: boolean; photo?: string; at: string; by: string; problem?: ItemProblem; reportedAt?: string; reply?: OfficeReply; past?: { problem: ItemProblem; photo?: string; reportedAt: string; reply: OfficeReply }[] };
 export type Delivery = { version: number; items: Record<string, DeliveredItem> };
 
 /** The signature the office still has to give, or undefined once every signatory has signed. */
@@ -23,16 +28,34 @@ export function nextSignature(row: Requisition) {
   if (!row.data.materialForm || row.status !== 'Pending Approval') return undefined;
   return officeSignatures.find(step => !row.data[step.key]);
 }
-export const itemDelivered = (row: Requisition, index: number) => { const item = row.data.delivery?.items[index]; return !!item?.received && !!item.photo; };
+export function problemValid(problem: ItemProblem, quantity: number) {
+  return !!problem && problemTypes.includes(problem.type) && typeof problem.note === 'string' && !!problem.note.trim() && problem.note.length <= 300
+    && (problem.type === 'count' ? Number.isFinite(problem.count) && problem.count! > 0 && problem.count !== quantity : problem.count === undefined);
+}
+/** unchecked: still to do. problem: written down, not sent. reported: with the office. closed: the office will not deliver it. */
+export function itemState(row: Requisition, index: number): 'unchecked' | 'arrived' | 'problem' | 'reported' | 'closed' {
+  const item = row.data.delivery?.items[index];
+  if (item?.reply?.action === 'close') return 'closed';
+  if (item?.problem) return item.reportedAt ? 'reported' : item.photo || item.problem.type === 'missing' ? 'problem' : 'unchecked';
+  return item?.received && item.photo ? 'arrived' : 'unchecked';
+}
+const states = (row: Requisition) => (row.data.items || []).map((_, index) => itemState(row, index));
+export const checkedCount = (row: Requisition) => states(row).filter(state => state !== 'unchecked').length;
+/** Problems go to the office together, once the whole delivery has been checked. */
+export const readyToReport = (row: Requisition) => row.status === 'Approved' && states(row).includes('problem') && !states(row).includes('unchecked');
+export const problemReported = (row: Requisition) => row.status === 'Approved' && states(row).includes('reported');
+/** False while there is nothing left for the boat to do until the office answers. */
+export const deliveryNeedsBoat = (row: Requisition) => row.status === 'Approved' && !!row.data.materialForm && (!problemReported(row) || states(row).some(state => state === 'unchecked' || state === 'problem'));
+export const itemDelivered = (row: Requisition, index: number) => itemState(row, index) === 'arrived';
 export const deliveredCount = (row: Requisition) => (row.data.items || []).filter((_, index) => itemDelivered(row, index)).length;
-/** A request can only be completed when it is approved and every item is ticked and has a photo. */
-export const deliveryComplete = (row: Requisition) => row.status === 'Approved' && !!row.data.items?.length && deliveredCount(row) === row.data.items.length;
+/** A request can only be completed when it is approved and every item has arrived with a photo or was closed by the office. */
+export const deliveryComplete = (row: Requisition) => row.status === 'Approved' && !!row.data.items?.length && states(row).every(state => state === 'arrived' || state === 'closed');
 
-export const materialRequestStatuses = ['Draft','Submitted','Received','Verified','Approved','Completed'] as const;
+export const materialRequestStatuses = ['Draft','Submitted','Received','Verified','Approved','Problem reported','Completed'] as const;
 export function materialRequestStatus(row: Requisition): typeof materialRequestStatuses[number] {
   if (row.status === 'Draft') return 'Draft';
   if (row.status === 'Completed') return 'Completed';
-  if (row.status === 'Approved') return 'Approved';
+  if (row.status === 'Approved') return problemReported(row) ? 'Problem reported' : 'Approved';
   return row.data.materialVerification ? 'Verified' : row.data.materialReceipt ? 'Received' : 'Submitted';
 }
 export function matchesMaterialRequest(row: Requisition, filters: { query?: string; status?: string; vessel?: string; from?: string; to?: string }) {
