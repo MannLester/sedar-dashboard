@@ -1,5 +1,9 @@
-import { AuthPage } from "@/components/auth-page";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { AuthForm } from "@/components/auth-form";
+import { DashboardLoader } from "@/components/dashboard-loader";
 
+async function Content() { await connection(); return <AuthForm />; }
 export default function Page() {
-  return <AuthPage mode="login" />;
+  return <Suspense fallback={<DashboardLoader />}><Content /></Suspense>;
 }

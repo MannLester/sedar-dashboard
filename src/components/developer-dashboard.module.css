@@ -68,6 +68,18 @@
 .scopeControls button, .register button { width: fit-content; padding: 10px 14px; border: 1px solid #f59e0b; border-radius: 8px; background: #f59e0b; color: white; font-weight: 600; }
 .scopeControls button:hover, .register button:hover { background: #d97706; }
 .scopeControls button:disabled, .register button:disabled { opacity: .55; cursor: not-allowed; }
+.scopeControls small, .register small, .scopeControls p { margin: 0; color: #475569; font-size: 13px; line-height: 1.5; }
+.scopeControls > strong { color: #0e233a; font-size: 14px; }
+.scopeControls .plain { border-color: #94a3b8; background: #fff; color: #0e233a; }
+.scopeControls .plain:hover { background: #f1f5f9; }
+.scopeControls .danger { border-color: #b91c1c; background: #b91c1c; color: #fff; }
+.scopeControls .danger:hover { background: #991b1b; }
+.choices { display: flex; flex-wrap: wrap; gap: 10px; }
+.register .formError { margin: 0; color: #b91c1c; font-size: 13px; font-weight: 600; }
+.offNote { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 24px; background: #fee2e2; color: #7f1d1d; font-size: 14px; line-height: 1.5; }
+.offNote p.offText { margin: 0; flex: 1 1 240px; color: #7f1d1d; }
+.offNote button { min-height: 40px; padding: 0 16px; border: 1px solid #7f1d1d; border-radius: 8px; background: #fff; color: #7f1d1d; font-weight: 600; }
+.user[data-off] strong, .user[data-off] .avatar { opacity: .55; }
 .register h3 { margin: 0; color: #0e233a; font-size: 15px; }
 @media(max-width:1100px) { .layout { grid-template-columns: 1fr; } .userList { max-height: 260px; overflow: auto; } }
 @media(max-width:650px) {

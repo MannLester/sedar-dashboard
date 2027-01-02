@@ -3,7 +3,7 @@ import type { Requisition } from "@/app/requisition-actions";
 import { accountsRequest } from "./auth";
 import { dataset, supabase } from "./fleet-store";
 import { nextSignature } from "./material-request";
-import { accountLevels } from "./permissions";
+import { accountLevels, accountState } from "./permissions";
 import { anyOffice, applySigningChange, boxSetting, defaultSetup, officeFor, signingDocuments, signTurn, upgradeSetup, type People, type SigningChange, type SigningPerson, type SigningSetup } from "./signing";
 
 type AccountRow = { id: string; email: string; full_name: string | null; role: string; permissions: unknown; assigned_vessel: string | null; inventory_profile: string | null; documents_manager: boolean | null };
@@ -27,7 +27,7 @@ export async function loadSigningSetup(): Promise<{ setup: SigningSetup; revisio
 export async function loadSigning(): Promise<{ setup: SigningSetup; people: People }> {
   const { setup } = await loadSigningSetup();
   const found = await accounts(`?select=${columns}`);
-  return { setup, people: Object.fromEntries(found.map((account) => [account.id, person(account)])) };
+  return { setup, people: Object.fromEntries(found.filter((account) => !accountState(account.permissions).off).map((account) => [account.id, person(account)])) };
 }
 /** True when this account may sign at least one box that is open to the whole office. */
 export const signsForOffice = (setup: SigningSetup, me: SigningPerson | undefined) => signingDocuments.some((document) => officeFor(document.id, me) && document.boxes.some((box) => boxSetting(setup, document.id, box.key) === anyOffice));

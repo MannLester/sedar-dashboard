@@ -19,6 +19,7 @@ import { FleetOilTable, OilAnalysis } from "@/components/oil-analysis";
 import { boatStockRecords, stockAlerts, stockRecordItem } from "@/lib/inventory-alerts";
 import { captainDeliveries } from "@/lib/captain-today";
 import { MyPin } from "./pin-form";
+import { MyPassword } from "./my-password";
 import { ToSignPage } from "./to-sign";
 import { useToSign } from "./use-to-sign";
 import { useBoatRequests } from "./use-boat-requests";
@@ -1683,7 +1684,7 @@ export default function Dashboard({ email }: { email: string }) {
                       <strong>{t(large ? "Large" : "Standard")}</strong>
                     </button>
                     </section>
-                    {access.id !== "local-demo" && <MyPin />}
+                    {access.id !== "local-demo" && <><MyPin /><MyPassword /></>}
                     {(!suppliesOnly || access.developer) && <>
                     <h2 className="settings-pages-title">{msg("More pages", "Iba pang pahina")}</h2>
                     {access.developer && <Link href="/dev">Developer dashboard</Link>}

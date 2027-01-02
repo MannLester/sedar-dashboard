@@ -11,6 +11,6 @@ async function Content() {
   if (!access) redirect("/login");
   const destination = landing(access);
   if (destination !== "/access-pending") redirect(destination);
-  return <main className="auth-loading"><section><h1>Access pending</h1><p>Your developer can enable access to your workspace.</p><PendingAccessRefresh /><Link href="/">Check access again</Link><form action={signOut}><button>Sign out</button></form></section></main>;
+  return <main className="auth-loading"><section><h1>Almost ready</h1><p>Your account works, but no pages are open for you yet. Ask the administrator to choose them. This page opens by itself.</p><PendingAccessRefresh /><Link href="/">Check access again</Link><form action={signOut}><button>Sign out</button></form></section></main>;
 }
 export default function Page() { return <Suspense fallback={<DashboardLoader />}><Content /></Suspense>; }

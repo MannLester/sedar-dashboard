@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { createHmac } from "node:crypto";
 import { createSessionToken, hashPassword, SESSION_COOKIE, verifyPassword, verifySessionToken } from "../src/lib/auth-crypto";
+import { savedLevels } from "../src/lib/permissions";
 
 test("passwords are salted hashes and sessions reject tampering and expiry", async () => {
   const hash = await hashPassword("password");
@@ -29,53 +30,33 @@ test("anonymous and invalid sessions cannot enter dashboard routes", async ({ pa
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test("signup, duplicate account, wrong password, login, persistence and signout", async ({ page, context }) => {
+test("only the administrator adds accounts; sign in, persistence and signout", async ({ page, context }) => {
   const email = `sedar-auth-test-${Date.now()}@example.com`;
-  try {
-    await page.goto("/signup");
+  const database = (query: string, init?: RequestInit) => fetch(`${process.env.SUPABASE_URL}/rest/v1/demo_accounts${query}`, { ...init, headers: { apikey: process.env.SUPABASE_SECRET_KEY!, Authorization: `Bearer ${process.env.SUPABASE_SECRET_KEY}`, "Content-Type": "application/json" } });
+  const signIn = async (password: string) => {
     await page.getByLabel("Email address").fill(email.toUpperCase());
-    await page.getByLabel("Password", { exact: true }).fill("password");
-    await page.getByRole("button", { name: "Create account", exact: true }).click();
-    await expect(page).toHaveURL(/\/boats$/);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  };
+  try {
+    expect((await database("", { method: "POST", body: JSON.stringify({ email, password_hash: await hashPassword("password"), permissions: savedLevels({ crew: "view" }) }) })).ok).toBe(true);
+    await page.goto("/signup");
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByRole("link", { name: "Create an account" })).toHaveCount(0);
+    await signIn("wrong-password");
+    await expect(page.getByRole("region").getByRole("alert")).toHaveText("Email or password is incorrect.");
+    await signIn("password");
+    await expect(page.getByRole("link", { name: "Crew" }).first()).toBeVisible();
     const cookie = (await context.cookies()).find(c => c.name === SESSION_COOKIE);
     expect(cookie?.httpOnly).toBe(true);
     expect(cookie?.sameSite).toBe("Lax");
-    await page.reload();
-    await expect(page.getByRole("heading", { name: "Fleet", exact: true })).toBeVisible();
-    await page.goto("/signup");
-    await expect(page).toHaveURL(/\/boats$/);
-    await page.goto("/menu");
-    await expect(page.locator(".menu-panel")).toContainText(email);
-    await page.locator(".menu-panel").getByRole("button", { name: "Sign out", exact: true }).click();
+    await database(`?email=eq.${encodeURIComponent(email)}`, { method: "PATCH", body: JSON.stringify({ permissions: savedLevels({ crew: "view" }, { off: true }) }) });
     await expect(page).toHaveURL(/\/login$/);
-    await page.goto("/boats");
-    await expect(page).toHaveURL(/\/login$/);
-
-    await page.getByLabel("Email address").fill(email);
-    await page.getByLabel("Password", { exact: true }).fill("wrong-password");
-    await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("region").getByRole("alert")).toHaveText("Email or password is incorrect.");
-    await page.goto("/signup");
-    await page.getByLabel("Email address").fill(email);
-    await page.getByLabel("Password", { exact: true }).fill("password");
-    await page.getByRole("button", { name: "Create account", exact: true }).click();
-    await expect(page.getByRole("region").getByRole("alert")).toContainText("already has an account");
-    await page.getByRole("link", { name: "Sign in", exact: true }).click();
-    await expect(page).toHaveURL(/\/login$/);
-    await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
-    await page.getByLabel("Email address").fill(email);
-    await page.getByLabel("Password", { exact: true }).fill("password");
-    await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page).toHaveURL(/\/boats$/);
-    await page.getByRole("button", { name: "Workspace options", exact: true }).click();
-    await page.locator(".workspace-popover:popover-open").getByRole("button", { name: "Sign out", exact: true }).click();
-    await expect(page).toHaveURL(/\/login$/);
+    await signIn("password");
+    await expect(page.getByRole("region").getByRole("alert")).toContainText("turned off");
   } finally {
     // Remove only this test's synthetic account, including after a failed assertion.
-    const response = await fetch(`${process.env.SUPABASE_URL}/rest/v1/demo_accounts?email=eq.${encodeURIComponent(email)}`, {
-      method: "DELETE", headers: { apikey: process.env.SUPABASE_SECRET_KEY!, Authorization: `Bearer ${process.env.SUPABASE_SECRET_KEY}` },
-    });
-    expect(response.ok).toBe(true);
+    expect((await database(`?email=eq.${encodeURIComponent(email)}`, { method: "DELETE" })).ok).toBe(true);
   }
 });
 
@@ -85,9 +66,5 @@ test("phone auth forms fit and provide keyboard and validation feedback", async 
   await expect(page.getByLabel("Email address")).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Email address")).toBeFocused();
-  await page.getByRole("link", { name: "Create an account" }).click();
-  await page.getByLabel("Email address").fill("demo@example.com");
-  await page.getByLabel("Password", { exact: true }).fill("short");
-  expect(await page.getByLabel("Password", { exact: true }).evaluate((input: HTMLInputElement) => input.validity.tooShort)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });

@@ -1,5 +1,3 @@
-import { AuthPage } from "@/components/auth-page";
-
-export default function Page() {
-  return <AuthPage mode="signup" />;
-}
+import { redirect } from "next/navigation";
+/** Only the administrator adds accounts. */
+export default function Page() { redirect("/login"); }

@@ -28,7 +28,7 @@ npm start
 
 Run the build before starting the production server. Account creation and sign-in require the Supabase database configuration above.
 
-Create an account at `/signup` or sign in at `/login`, then choose a boat and explore Documents, Crew, Inventory, and Maintenance. Email addresses and salted password hashes are stored in a Supabase table; a signed browser cookie keeps you signed in for seven days. This simple demo login does not use Supabase Auth or Clerk. Sign out from the workspace menu or preferences page.
+Only the administrator adds accounts, at `/dev`. Sign in at `/login`, then choose a boat and explore Documents, Crew, Inventory, and Maintenance. Email addresses and salted password hashes are stored in a Supabase table; a signed browser cookie keeps you signed in for seven days. This simple demo login does not use Supabase Auth or Clerk. Sign out from the workspace menu or preferences page.
 
 Fleet records are shared across accounts and devices through Supabase. Certificate images use a private Supabase Storage bucket (PNG, JPEG, WebP or GIF, maximum 3 MB). Fleet saves enforce account permissions on the server; open pages refresh every 10 seconds and on focus. English/Filipino and text-size preferences are available.
 

@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { mergeCrew, withoutPapers } from "../src/lib/crew-papers";
 import type { RecordItem } from "../src/lib/mock";
-import { accountLevels, allTabs, cleanLevels, landing, levelOf, mayAccess, mayDispatch, mayEdit, maySee, savedLevels, type Access, type Levels } from "../src/lib/permissions";
+import { accountLevels, accountState, allTabs, cleanLevels, landing, levelOf, mayAccess, mayDispatch, mayEdit, maySee, savedLevels, type Access, type Levels } from "../src/lib/permissions";
 import { initialSuppliers, withinPriceAccess, withoutPrices } from "../src/lib/suppliers";
 
 const person = (levels: Levels): Access => ({ id: "x", email: "x@example.com", developer: false, levels });
@@ -51,4 +51,9 @@ test("hidden supplier prices are never sent and never lost", () => {
   expect(withinPriceAccess(initialSuppliers, { ...ids, terms: { price: undefined, leadDays: 9, preferred: false } }, true, false)).toMatchObject({ terms: { price: link.price, leadDays: 9 } });
   expect(withinPriceAccess(initialSuppliers, { ...ids, terms: { price: 5, leadDays: 9, preferred: false } }, false, true)).toMatchObject({ terms: { price: 5, leadDays: link.leadDays, preferred: link.preferred } });
   expect(() => withinPriceAccess(initialSuppliers, { type: "remove-supplier", supplierId: link.supplierId }, false, true)).toThrow();
+});
+test("turning an account off or changing its password keeps its tabs", () => {
+  const saved = savedLevels({ crew: "edit" }, { off: true, since: 5 });
+  expect([accountLevels({ permissions: saved }), accountState(saved)]).toEqual([{ crew: "edit" }, { off: true, since: 5 }]);
+  expect([accountState({}), accountState(savedLevels({ crew: "edit" }))]).toEqual([{}, {}]);
 });

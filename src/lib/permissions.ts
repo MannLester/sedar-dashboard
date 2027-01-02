@@ -29,9 +29,8 @@ export const tabFeatures = (tab: TabKey) => (tabs.find((item) => item.key === ta
 const parents = Object.fromEntries(tabs.flatMap((tab) => (tab.features || []).map((feature) => [feature.key, tab.key]))) as Record<FeatureKey, TabKey>;
 export const tabsFor = (boat: boolean) => tabs.filter((tab) => !boat || tab.boat);
 
-export type DeveloperUser = { id: string; email: string; name?: string; hasPin?: boolean; joined: string; developer: boolean; levels: Levels; assignedVessel?: AssignedVessel };
+export type DeveloperUser = { id: string; email: string; name?: string; hasPin?: boolean; joined: string; developer: boolean; levels: Levels; off?: boolean; assignedVessel?: AssignedVessel };
 export type Access = { id: string; email: string; name?: string; developer: boolean; levels: Levels; assignedVessel?: AssignedVessel };
-export const developerEmail = "devgods@admin.com";
 export const allTabs = (level: Level): Levels => Object.fromEntries(tabs.map((tab) => [tab.key, level === "edit" && tab.viewOnly ? "view" : level]));
 /** The usual settings for a boat's own account. */
 export const captainLevels = (): Levels => ({ documents: "edit", crew: "view", inventory: "edit", requests: "edit", maintenance: "edit" });
@@ -47,7 +46,13 @@ export function cleanLevels(value: unknown): Levels {
   }
   return result;
 }
-export const savedLevels = (value: Levels) => ({ version: 2, levels: cleanLevels(value) });
+/** `off`: the account cannot sign in. `since`: anyone who signed in before this moment has to sign in again. */
+export type AccountState = { off?: boolean; since?: number };
+export const savedLevels = (value: Levels, state: AccountState = {}) => ({ version: 2, levels: cleanLevels(value), ...(state.off ? { off: true } : {}), ...(state.since ? { since: state.since } : {}) });
+export function accountState(permissions: unknown): AccountState {
+  const stored = (permissions && typeof permissions === "object" ? permissions : {}) as AccountState;
+  return { off: stored.off === true || undefined, since: typeof stored.since === "number" ? stored.since : undefined };
+}
 
 type Stored = { permissions: unknown; assigned_vessel?: string | null; inventory_profile?: string | null; documents_manager?: boolean | null };
 /** Reads an account's settings. Accounts saved before tabs had one setting each keep what they could already open. */
