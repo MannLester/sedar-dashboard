@@ -21,6 +21,15 @@ export function openBoatStock(state: InventoryReview, boat: number, actor: strin
   const items = stockItems.slice(0, 6);
   return { ...state, allocations: { ...state.allocations, [location]: items.map(item => item.id) }, movements: [...state.movements, ...items.map((item, i) => ({ id: `opening-${i}-${location}`, item: item.id, type: 'Opening' as const, quantity: 2 + (i + boat) % 7, to: location, date: date(), actor, remarks: 'Opening balance', reference: '' }))] };
 }
+/** Gives every stocked item that has none a reorder minimum. Most have enough, and a few are at their minimum. */
+export function fillMinimums(state: InventoryReview): InventoryReview {
+  const minimums = { ...state.minimums };
+  for (const [l, location] of locations.entries()) for (const id of state.allocations?.[location] || []) {
+    const key = `${id}:${location}`, index = stockItems.findIndex(item => item.id === id), balance = stockBalance(state, id, location);
+    if (minimums[key] === undefined && balance > 0) minimums[key] = (index * 3 + l * 7) % 23 === 5 ? balance : Math.max(1, Math.floor(balance / 3));
+  }
+  return Object.keys(minimums).length === Object.keys(state.minimums || {}).length ? state : { ...state, minimums };
+}
 export const initialInventory = openingInventory();
 // Quantities are kept separately so a row never loses its gross IN/OUT values.
 export function movementAmounts(movement: Omit<StockMovement, 'id'>, location: string) {

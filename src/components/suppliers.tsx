@@ -157,7 +157,7 @@ export function ItemSuppliers({ item, canEdit }: { item: StockItem; canEdit: boo
     {notice && <p role="status" className={base.notice}>{notice}</p>}
     {rows.length ? <div className={styles.wrap}><table className={styles.table}><caption className="sr-only">Suppliers of {item.name}</caption><thead><tr><th>Supplier</th><th>Phone</th><th>Price per {item.unit}</th><th>Delivery</th><th>Preferred</th>{canEdit && <th><span className="sr-only">Actions</span></th>}</tr></thead><tbody>
       {rows.map(({ link, supplier }) => <tr key={supplier.id}>
-        <td><span className={styles.nameRow}><Link className={styles.link} href={supplierUrl(supplier.id)}>{supplier.name}</Link>{supplier.sample && <StatusBadge status="Sample" />}</span></td>
+        <td><span className={styles.nameRow}><Link className={styles.link} href={supplierUrl(supplier.id)}>{supplier.name}</Link></span></td>
         <td data-label="Phone">{supplier.phone ? <a href={`tel:${supplier.phone.replace(/[^\d+]/g, "")}`}>{supplier.phone}</a> : <span className={styles.muted}>Not set</span>}</td>
         <PriceCell link={link} lowest={lowest} />
         <td data-label="Delivery">{deliveryText(link.leadDays)}</td>
@@ -218,7 +218,7 @@ function SupplierList({ canEdit, store }: { canEdit: boolean; store: Store }) {
       <p className={styles.count} role="status">{suppliers.length} of {book.suppliers.length} suppliers</p>
       {suppliers.length ? <div className={styles.wrap}><table className={styles.table}><caption className="sr-only">Supplier list</caption><thead><tr><th>Supplier</th><th>Contact person</th><th>Phone</th><th>Items</th><th>Supplies</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
         {suppliers.map(({ supplier, items: sold }) => <tr key={supplier.id}>
-          <td><span className={styles.nameRow}><Link className={styles.link} href={supplierUrl(supplier.id)}>{supplier.name}</Link>{supplier.sample && <StatusBadge status="Sample" />}</span><small>{supplier.address}</small></td>
+          <td><span className={styles.nameRow}><Link className={styles.link} href={supplierUrl(supplier.id)}>{supplier.name}</Link></span><small>{supplier.address}</small></td>
           <td data-label="Contact">{supplier.contact || <span className={styles.muted}>Not set</span>}</td>
           <td data-label="Phone">{supplier.phone ? <a href={`tel:${supplier.phone.replace(/[^\d+]/g, "")}`}>{supplier.phone}</a> : <span className={styles.muted}>Not set</span>}</td>
           <td data-label="Items"><strong>{sold.length}</strong></td>
@@ -265,7 +265,7 @@ function SupplierDetail({ supplier, canEdit, store }: { supplier: Supplier; canE
   ];
   return <>
     <Link className={styles.back} href="/inventory?tab=suppliers">← All suppliers</Link>
-    <div className={base.heading}><div><p className={base.eyebrow}>INVENTORY MANAGER / SUPPLIER</p><h1 className={styles.nameRow}>{supplier.name}{supplier.sample && <StatusBadge status="Sample" />}</h1><p>{all.length} {all.length === 1 ? "item" : "items"} from this supplier</p></div>{canEdit && <div className={styles.rowActions}><button type="button" className={styles.danger} onClick={() => setDialog("delete")}>Delete</button><button type="button" onClick={() => setDialog("edit")}>Edit details</button></div>}</div>
+    <div className={base.heading}><div><p className={base.eyebrow}>INVENTORY MANAGER / SUPPLIER</p><h1 className={styles.nameRow}>{supplier.name}</h1><p>{all.length} {all.length === 1 ? "item" : "items"} from this supplier</p></div>{canEdit && <div className={styles.rowActions}><button type="button" className={styles.danger} onClick={() => setDialog("delete")}>Delete</button><button type="button" onClick={() => setDialog("edit")}>Edit details</button></div>}</div>
     {notice && <p role="status" className={base.notice}>{notice}</p>}
     <section className={base.card} aria-label="Contact details"><dl className={styles.facts}>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || <span className={styles.muted}>Not set</span>}</dd></div>)}</dl></section>
     <section className={base.card} aria-labelledby="supplier-items">

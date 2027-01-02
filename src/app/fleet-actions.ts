@@ -3,17 +3,12 @@ import { getAccess } from "@/lib/access";
 import { describeRecordChange } from "@/lib/vessel-activity";
 import { isBoat } from "@/lib/boats";
 import { oilProblem } from "@/lib/oil-analysis";
+import { fleetRows, isSetup, readyRows } from "@/lib/demo-data";
 import { dataset, supabase } from "@/lib/fleet-store";
 import { mayAccess, mayEdit, ownBoat, sectionKey, vesselPath } from "@/lib/permissions";
 import { seed, engineForMeterRow, type RecordItem } from "@/lib/mock";
 export type FleetRow = { id: string; data: RecordItem; revision: number };
-async function rows(): Promise<FleetRow[]> {
-  return (
-    await supabase(
-      `/rest/v1/fleet_records?dataset=eq.${encodeURIComponent(dataset())}&select=id,data,revision&order=id`,
-    )
-  ).json();
-}
+const rows = (): Promise<FleetRow[]> => fleetRows();
 export async function loadFleet() {
   const access = await getAccess();
   if (!access) throw new Error("Please sign in.");
@@ -21,8 +16,8 @@ export async function loadFleet() {
       (!process.env.SUPABASE_URL || !process.env.SUPABASE_SECRET_KEY)) {
     return seed().map((data) => ({ id: data.id, data, revision: 0 }));
   }
-  return (await rows()).filter((r) =>
-    mayAccess(access, vesselPath(access, r.data.boat, r.data.section)) || (!access.assignedVessel && mayAccess(access, `/${({consumables:"inventory",parts:"maintenance",drills:"maintenance",oil:"maintenance"} as Record<string,string>)[r.data.section] || r.data.section}`)),
+  return (await readyRows()).filter((r) => !isSetup(r) && (
+    mayAccess(access, vesselPath(access, r.data.boat, r.data.section)) || (!access.assignedVessel && mayAccess(access, `/${({consumables:"inventory",parts:"maintenance",drills:"maintenance",oil:"maintenance"} as Record<string,string>)[r.data.section] || r.data.section}`))),
   );
 }
 export async function saveFleet(changes: FleetRow[]) {

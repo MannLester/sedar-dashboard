@@ -13,3 +13,4 @@
 .confirm { display:grid; gap:12px; padding:16px; border:1px solid #cbd5e1; border-radius:10px; background:#f8fafc; }
 .problem.problem { margin:0; padding:12px 16px; border-radius:9px; background:#fee2e2; color:#b91c1c; font-weight:700; } .saved.saved { margin:0; padding:12px 16px; border:2px solid #0f766e; border-radius:10px; background:#fff; color:#0f766e; font-weight:700; }
 .page :is(button,input,select,a):focus-visible, .form :is(button,input,select):focus-visible { outline:3px solid #f59e0b; outline-offset:2px; }
+.card summary { min-height:32px; font-weight:700; cursor:pointer; } .card summary:focus-visible { outline:3px solid #f59e0b; outline-offset:2px; } .card:not([open]) { gap:0; }

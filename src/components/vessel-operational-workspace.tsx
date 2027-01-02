@@ -16,7 +16,7 @@ import { VesselRequisitions } from "./vessel-requisitions";
 import { VesselActivity } from "./vessel-activity";
 import { engineRows } from "@/lib/vessel-activity";
 import { getVesselOperation, label, status, type RecordItem } from "@/lib/mock";
-import { boatDetailFields, boatDetails, boatList, detailsAreSample } from "@/lib/boats";
+import { boatDetailFields, boatDetails, boatList } from "@/lib/boats";
 import type { FleetRow } from "@/app/fleet-actions";
 import { BoatJobs, DispatchForm } from "./boat-jobs";
 import { BoatForm } from "./boat-form";
@@ -70,7 +70,7 @@ export function VesselOperationalWorkspace({ boat, section, records, about = fal
       </section>}
       <section className={styles.split}>
         <div className={styles.visual}><Image src={boat % 3 === 0 ? "/images/tug-dawn.png" : boat % 2 === 0 ? "/images/tug-sunset.png" : "/images/tug.png"} alt={`M/TUG Sedar ${boat} harbor tug`} width={1536} height={1024} sizes="(max-width: 900px) 100vw, 440px" /><div className={styles.telemetry}><h3>Propulsion & Running Hours</h3>{engines.length ? engines.map((engine) => <p key={engine.id}><span>{engine.name}{engine.hours !== undefined && status(engine) !== "green" && <small className={styles.serviceDue} data-tone={status(engine)}>{label(engine)}</small>}</span><strong>{engine.hours === undefined ? "Not recorded" : `${engine.hours.toLocaleString()} h`}</strong></p>) : <p>No engine hours recorded.</p>}</div></div>
-        <div className={styles.specs}><div className={styles.sectionHeading}><div><p className={styles.eyebrow}>VESSEL PROFILE</p><h2 className={styles.sampleTitle}>Vessel Particulars {detailsAreSample(boat) && <StatusBadge status="Sample" />}</h2></div>{canEditBoat && <button className={styles.secondary} onClick={() => setDialog("Edit Specs")}>Edit Specs</button>}</div><dl>{boatDetailFields.slice(1).map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{details[key]}</dd></div>)}</dl></div>
+        <div className={styles.specs}><div className={styles.sectionHeading}><div><p className={styles.eyebrow}>VESSEL PROFILE</p><h2 className={styles.sampleTitle}>Vessel Particulars</h2></div>{canEditBoat && <button className={styles.secondary} onClick={() => setDialog("Edit Specs")}>Edit Specs</button>}</div><dl>{boatDetailFields.slice(1).map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{details[key]}</dd></div>)}</dl></div>
       </section>
       <VesselActivity boat={boat} />
     </> : null}

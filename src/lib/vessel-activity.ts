@@ -24,10 +24,12 @@ export function vesselActivity(boat: number, source: { records?: RecordItem[]; e
   const location = `Sedar ${boat}`;
   const list: VesselActivity[] = [];
   for (const record of source.records || []) {
-    if (record.sample || record.boat !== boat || !["documents", "crew", "drills", "oil", "dispatch"].includes(record.section)) continue;
+    if (record.boat !== boat || !["documents", "crew", "drills", "oil", "dispatch"].includes(record.section)) continue;
     const section = record.section as "documents" | "crew" | "drills" | "oil" | "dispatch";
     if (record.lastChange) list.push({ id: `record-${record.id}`, ...record.lastChange, subject: record.name, section });
     else if (record.drill) list.push({ id: `record-${record.id}`, at: record.drill.conductedAt, text: "Safety drill recorded", subject: record.name, by: record.drill.officer, section });
+    else if (record.oil) list.push({ id: `record-${record.id}`, at: `${record.oil.resultDate || record.oil.taken}T10:00`, text: record.oil.resultDate ? "Oil result recorded" : "Oil sample recorded", subject: record.name, by: record.oil.by, section });
+    else if (record.dispatch && (record.dispatch.finished || record.dispatch.started)) list.push({ id: `record-${record.id}`, at: record.dispatch.finished || record.dispatch.started!, text: record.dispatch.finished ? "Job finished" : "Job started", subject: record.name, by: record.dispatch.loggedBy, section });
   }
   for (const event of source.engine || []) list.push({
     id: `engine-${event.id}`, at: event.at, section: "parts", by: event.record.verifiedBy || event.record.signoff?.verifiedBy || event.record.preparedBy || event.actor || "",

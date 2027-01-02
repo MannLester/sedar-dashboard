@@ -3,12 +3,9 @@ import { getAccess } from "@/lib/access";
 import { accountsRequest } from "@/lib/auth";
 import { loadBoats, readBoats } from "@/lib/boat-store";
 import { boatDetailFields, boatList, boats, boatStatuses, isBoat, maxBoat, vesselId, type Boat, type BoatDetails, type BoatStatus } from "@/lib/boats";
+import { clearStartingRecords, fillBoats, fleetRows, startingRecordsOn } from "@/lib/demo-data";
 import { dataset, supabase } from "@/lib/fleet-store";
-import { openBoatStock, openingInventory } from "@/lib/inventory-review";
-import { change } from "@/lib/inventory-store";
-import type { RecordItem } from "@/lib/mock";
 import { mayEdit } from "@/lib/permissions";
-import { sampleRecords } from "@/lib/sample-data";
 
 export type BoatsSaved = { boats: Boat[]; error?: undefined } | { error: string };
 const failed = { error: "Not saved. Check the connection and try again." };
@@ -25,16 +22,7 @@ async function write(rows: object[]) {
   await loadBoats();
   return { boats: boatList() };
 }
-async function records(): Promise<RecordItem[]> {
-  return (await (await supabase(`/rest/v1/fleet_records?dataset=eq.${encodeURIComponent(dataset())}&select=data`)).json() as { data: RecordItem }[]).map((row) => row.data);
-}
-/** Adds demo records wherever a boat still has an empty section. */
-async function fill(numbers: number[]) {
-  const existing = await records(), rows = numbers.flatMap((boat) => sampleRecords(boat, existing));
-  if (rows.length) await supabase("/rest/v1/rpc/save_fleet_batch", { method: "POST", body: JSON.stringify({ p_dataset: dataset(), changes: rows.map((data) => ({ id: data.id, data, revision: 0 })) }) });
-  return rows.length;
-}
-export async function addBoat(number: number, status: BoatStatus, sample: boolean): Promise<BoatsSaved> {
+export async function addBoat(number: number, status: BoatStatus): Promise<BoatsSaved> {
   const access = await administrator();
   if (!Number.isInteger(number) || number < 1 || number > maxBoat) return { error: `Enter a boat number from 1 to ${maxBoat}.` };
   if (!boatStatuses.includes(status)) return { error: "Choose a status." };
@@ -42,11 +30,9 @@ export async function addBoat(number: number, status: BoatStatus, sample: boolea
   if (isBoat(number)) return { error: `Sedar ${number} is already in the list.` };
   try {
     const saved = await write([{ dataset: dataset(), number, status, active: true, updated_by: access.email, updated_at: new Date().toISOString() }]);
-    // The boat exists from here on. Sample data and opening stock can be added again safely.
-    if (sample) try {
-      await fill([number]);
-      await change("stock", openingInventory, access.email, { type: "boat", boat: number }, (state) => openBoatStock(state, number, access.email));
-    } catch { return { error: `Sedar ${number} was added, but its sample data was not. Use "Fill with sample data" to try again.` }; }
+    // The boat exists from here on. While the dashboard runs on starting records, a new boat gets its own too.
+    try { const rows = await fleetRows(); if (startingRecordsOn(rows)) await fillBoats([number], rows); }
+    catch { return { error: `Sedar ${number} was added, but it is still empty. Press “Put them back” under “When SEDAR starts using this” to fill it.` }; }
     return saved;
   } catch { return failed; }
 }
@@ -75,17 +61,11 @@ export async function removeBoat(number: number): Promise<BoatsSaved> {
     return { boats: boatList() };
   } catch { return failed; }
 }
-export async function fillSampleData(): Promise<{ added: number; error?: undefined } | { error: string }> {
-  const access = await administrator();
-  try {
-    const list = [...boats], added = await fill(list);
-    const stock = await change("stock", openingInventory, access.email, { type: "boats", boats: list }, (state) => list.reduce((next, boat) => openBoatStock(next, boat, access.email), state));
-    return stock.ok ? { added } : { error: stock.error };
-  } catch { return failed; }
-}
-/** Removes only demo records nobody has saved over. Equipment and stock stay. */
-export async function clearSampleData(): Promise<{ error?: string }> {
+export async function restoreStartingRecords(): Promise<{ error?: string }> {
   await administrator();
-  try { await supabase(`/rest/v1/fleet_records?dataset=eq.${encodeURIComponent(dataset())}&data->>sample=eq.true`, { method: "DELETE" }); return {}; }
-  catch { return failed; }
+  try { await fillBoats([...boats], await fleetRows()); return {}; } catch { return failed; }
+}
+export async function removeStartingRecords(): Promise<{ error?: string }> {
+  await administrator();
+  try { await clearStartingRecords(); return {}; } catch { return failed; }
 }

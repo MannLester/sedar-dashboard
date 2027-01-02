@@ -6,7 +6,7 @@ import { manilaDay, meterRowIdForEngine, seed, expiryDays, type RecordItem } fro
 import { monthsAfter, oilRemarks } from "./oil-analysis";
 import { attendance, drillNextDue, SAFETY_DRILLS } from "./safety-drills";
 
-/** Demo records for one boat, different for each boat and dated around today. Only sections that are still empty are filled, so nothing real is touched. */
+/** Demo records for one boat, different for each boat and dated around today. Only what is still missing is added, so nothing real is touched. */
 export function sampleRecords(boat: number, existing: RecordItem[], today = manilaDay()): RecordItem[] {
   const ago = (days: number) => new Date(Date.parse(`${today}T00:00:00Z`) - days * 86400000).toISOString().slice(0, 10);
   const mine = existing.filter((record) => record.boat === boat), empty = (section: string) => !mine.some((record) => record.section === section);
@@ -25,7 +25,8 @@ export function sampleRecords(boat: number, existing: RecordItem[], today = mani
     return record.section === "parts" ? { ...record, ...hours.get(record.id) } : { ...record, sample: true, days: record.days === undefined ? undefined : expiryDays(ago(-left(record, index))) };
   });
   const crew = [...mine, ...records].filter((record) => record.section === "crew"), master = crew.find((person) => /captain/i.test(person.role || ""))?.name || "Captain";
-  if (empty("drills")) SAFETY_DRILLS.forEach((def, index) => {
+  SAFETY_DRILLS.forEach((def, index) => {
+    if (mine.some((record) => record.section === "drills" && record.name === def.name)) return;
     const period = def.months * 30, days = (boat + index) % 6 === 0 ? period + 6 : Math.round(period * (0.2 + ((boat * 3 + index) % 6) / 10)), day = ago(days);
     records.push({ id: `sample-drill-${boat}-${def.id}`, sample: true, boat, section: "drills", name: def.name, detail: `${def.cadence} safety drill`, history: [`${day} · ${master}`],
       drill: { conductedAt: `${day}T09:00`, nextDue: drillNextDue(day, def.months), officer: master, durationMinutes: 30, ...attendance(crew, crew.length > 2 && (boat + index) % 3 === 0 ? [crew[(boat + index) % (crew.length - 1) + 1].id] : []) } });
@@ -37,7 +38,7 @@ export function sampleRecords(boat: number, existing: RecordItem[], today = mani
   });
   if (empty("dispatch")) {
     const list = [["Harbor assist, container vessel", "Batangas Port", "Asian Terminals"], ["Towing, fuel barge", "Subic Bay", "Petro Coastal"], ["Berthing and unberthing", "Bauan, Batangas", "JG Summit Petrochemicals"], ["Escort, LPG carrier", "Mabini, Batangas", "South Luzon Gas"]];
-    const job = (index: number, id: string, dispatch: Partial<Dispatch>) => { const [name, destination, customer] = list[(boat + index) % list.length]; records.push({ id: `sample-job-${boat}-${id}`, sample: true, boat, section: "dispatch", name, detail: "", history: [], dispatch: { destination, customer, loggedBy: "Sample", ...dispatch } }); };
+    const job = (index: number, id: string, dispatch: Partial<Dispatch>) => { const [name, destination, customer] = list[(boat + index) % list.length]; records.push({ id: `sample-job-${boat}-${id}`, sample: true, boat, section: "dispatch", name, detail: "", history: [], dispatch: { destination, customer, loggedBy: "Operations", ...dispatch } }); };
     job(1, "a", { started: `${ago(9)}T06:30`, finished: `${ago(8)}T17:00` }); job(2, "b", { started: `${ago(4)}T08:00`, finished: `${ago(4)}T15:30` });
     if (boatStatus(boat) === "On a job") job(0, "now", { started: `${ago(1)}T07:00`, destination: boatDetails(boat).location });
     if (boat % 3 === 0) job(3, "next", { planned: `${ago(-2)}T06:00` });

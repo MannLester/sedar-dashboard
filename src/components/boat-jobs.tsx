@@ -36,12 +36,11 @@ export function BoatJobs({ boat, records, onRows, say = english }: Props) {
   const show = (id: string, where = "") => { setOpen(id); setPlace(where); setProblem(""); };
   const move = (job: DispatchRecord, step: "start" | "finish" | "cancel") => run(() => moveJob(boat, job.id, step, place), () => show(""));
   const about = (job: DispatchRecord) => <><span>{say(["To", "Papunta sa"])} {job.dispatch.destination}{job.dispatch.customer && ` · ${job.dispatch.customer}`}</span>{job.detail && <span>{job.detail}</span>}</>;
-  const sample = (job: DispatchRecord) => job.sample && ` (${say(["sample", "halimbawa"])})`;
   if (access.assignedVessel && !running && !planned.length) return null;
   return <section className={styles.jobs} data-plain={access.assignedVessel || undefined} aria-label={say(["Jobs", "Mga trabaho"])}>
     <h2>{running ? say(["On a job now", "Nasa trabaho ngayon"]) : planned.length ? say(["Next job", "Susunod na trabaho"]) : "Jobs"}</h2>
     {running && <div className={styles.job} data-running>
-      <div><strong>{running.name}{sample(running)}</strong>{about(running)}<span>{say(["Started", "Nagsimula"])} {when(say, running.dispatch.started)}</span></div>
+      <div><strong>{running.name}</strong>{about(running)}<span>{say(["Started", "Nagsimula"])} {when(say, running.dispatch.started)}</span></div>
       {report && open !== `finish-${running.id}` && <button type="button" className={styles.primary} onClick={() => show(`finish-${running.id}`, running.dispatch.destination)}>{say(["Job finished", "Tapos na ang trabaho"])}</button>}
       {open === `finish-${running.id}` && <form onSubmit={(event) => { event.preventDefault(); void move(running, "finish"); }}><label>{say(["Where is the boat now?", "Nasaan na ang bangka?"])}<input required maxLength={120} list={`places-${boat}`} value={place} onChange={(event) => setPlace(event.target.value)} /></label>
         <div className={styles.buttons}><button type="submit" className={styles.primary} disabled={busy}>{busy ? say(["Saving…", "Sine-save…"]) : say(["Save: job finished", "I-save: tapos na"])}</button><button type="button" disabled={busy} onClick={() => show("")}>{say(["Not yet", "Hindi pa"])}</button></div></form>}
@@ -49,12 +48,12 @@ export function BoatJobs({ boat, records, onRows, say = english }: Props) {
     {!running && !access.assignedVessel && boatStatus(boat) === "On a job" && <p>This boat is marked “On a job”, but no job was logged.</p>}
     {!running && !planned.length && boatStatus(boat) !== "On a job" && <p>No job right now.</p>}
     {planned.map((job, index) => <div key={job.id} className={styles.job}>
-      <div>{(running || index > 0) && <small>{say(["Planned", "Nakaplano"])}</small>}<strong>{job.name}{sample(job)}</strong>{about(job)}<span>{say(["Planned for", "Nakatakda sa"])} {when(say, job.dispatch.planned)}</span></div>
+      <div>{(running || index > 0) && <small>{say(["Planned", "Nakaplano"])}</small>}<strong>{job.name}</strong>{about(job)}<span>{say(["Planned for", "Nakatakda sa"])} {when(say, job.dispatch.planned)}</span></div>
       {open === `cancel-${job.id}` ? <div className={styles.buttons}><span>Cancel this job?</span><button type="button" disabled={busy} onClick={() => void move(job, "cancel")}>{busy ? "Saving…" : "Yes, cancel it"}</button><button type="button" disabled={busy} onClick={() => show("")}>Keep it</button></div>
         : <div className={styles.buttons}>{report && !running && <button type="button" className={styles.primary} disabled={busy} onClick={() => void move(job, "start")}>{busy ? say(["Saving…", "Sine-save…"]) : say(["Start this job", "Simulan ang trabaho"])}</button>}{office && <button type="button" disabled={busy} onClick={() => show(`cancel-${job.id}`)}>Cancel job</button>}</div>}
     </div>)}
     <Problem>{problem}</Problem>
-    {!access.assignedVessel && finished.length > 0 && <details><summary>Finished jobs ({finished.length})</summary><ul>{finished.slice(0, 20).map((job) => <li key={job.id}><strong>{job.name}{sample(job)}</strong>{about(job)}<span>{when(say, job.dispatch.started)} to {when(say, job.dispatch.finished)}</span></li>)}</ul></details>}
+    {!access.assignedVessel && finished.length > 0 && <details><summary>Finished jobs ({finished.length})</summary><ul>{finished.slice(0, 20).map((job) => <li key={job.id}><strong>{job.name}</strong>{about(job)}<span>{when(say, job.dispatch.started)} to {when(say, job.dispatch.finished)}</span></li>)}</ul></details>}
     <Places boat={boat} records={records} />
   </section>;
 }

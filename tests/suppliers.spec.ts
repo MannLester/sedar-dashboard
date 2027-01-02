@@ -1,3 +1,5 @@
+import { fillMinimums, openingInventory, stockBalance } from "../src/lib/inventory-review";
+import { refreshStartingSuppliers } from "../src/lib/suppliers";
 import { test, expect } from "@playwright/test";
 import { stockItems } from "../src/lib/inventory-review";
 import { initialSuppliers, itemsForSupplier, linkItems, lowestPrice, removeLink, removeSupplier, saveLink, saveSupplier, suppliersForItem, setPreferred, type SupplierBook } from "../src/lib/suppliers";
@@ -51,7 +53,21 @@ test("blank or duplicate names and invalid terms are rejected", () => {
 });
 
 test("sample data is labelled and only refers to catalogue items", () => {
-  expect(initialSuppliers.suppliers.every((s) => s.sample && s.name.startsWith("Sample"))).toBe(true);
+  expect(initialSuppliers.suppliers.every((s) => s.sample && s.email.endsWith(".example"))).toBe(true);
   expect(initialSuppliers.links.every((l) => stockItems.some((i) => i.id === l.itemId))).toBe(true);
   expect(suppliersForItem(initialSuppliers, stockItems.find((i) => i.category === "Filters")!.id).length).toBe(2);
+});
+
+test("old placeholder supplier names are replaced, edited ones are kept", () => {
+  const old = { ...initialSuppliers, suppliers: initialSuppliers.suppliers.map((s, i) => ({ ...s, name: i ? `Sample ${i}` : "Our Own Supplier" })) };
+  const fresh = refreshStartingSuppliers(old);
+  expect(fresh.suppliers.map((s) => s.name)).toEqual(["Our Own Supplier", ...initialSuppliers.suppliers.slice(1).map((s) => s.name)]);
+  expect(refreshStartingSuppliers(fresh)).toBe(fresh);
+});
+test("starting minimums leave existing ones alone and flag only a few items", () => {
+  const state = { ...openingInventory(), minimums: { "FF5206:Sedar 1": 99 } }, filled = fillMinimums(state);
+  expect(filled.minimums!["FF5206:Sedar 1"]).toBe(99);
+  expect(fillMinimums(filled)).toBe(filled);
+  const low = Object.entries(filled.minimums!).filter(([key, minimum]) => { const [item, location] = key.split(":"); return stockBalance(filled, item, location) <= minimum; }).length;
+  expect(low).toBeGreaterThan(0); expect(low).toBeLessThan(Object.keys(filled.minimums!).length / 4);
 });

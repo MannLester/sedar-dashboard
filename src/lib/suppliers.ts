@@ -10,9 +10,7 @@ export const supplierDay = () => new Date().toLocaleDateString("en-CA", { timeZo
 export const peso = (value: number) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(value);
 export const deliveryText = (days?: number) => days === undefined ? "Not set" : days === 0 ? "Same day" : `${days} ${days === 1 ? "day" : "days"}`;
 
-const sampleSupplier = (id: string, name: string, n: number, notes: string): Supplier => ({
-  id, name, contact: `Sample Contact ${n}`, phone: `0900 000 000${n}`, email: `supplier${n}@example.com`, address: "Batangas City (sample)", notes, sample: true,
-});
+const sampleSupplier = (id: string, name: string, contact: string, phone: string, email: string, address: string, notes: string): Supplier => ({ id, name, contact, phone, email, address, notes, sample: true });
 const sampleLinks = (supplierId: string, category: string, count: number, base: number, leadDays: number, preferred: boolean): SupplierLink[] =>
   stockItems.filter((item) => item.category === category).slice(0, count).map((item, index) => ({
     supplierId, itemId: item.id, price: base + index * 15, leadDays, preferred, updatedAt: "2026-12-07",
@@ -21,10 +19,10 @@ const sampleLinks = (supplierId: string, category: string, count: number, base: 
 // Demonstration data only: invented suppliers, contact details and prices.
 export const initialSuppliers: SupplierBook = {
   suppliers: [
-    sampleSupplier("sample-a", "Sample Marine Filters", 1, "Filters and engine spares"),
-    sampleSupplier("sample-b", "Sample Engine Parts Trading", 2, "Lower prices, longer delivery"),
-    sampleSupplier("sample-c", "Sample Safety Gear Supply", 3, "Coveralls, shoes and protective gear"),
-    sampleSupplier("sample-d", "Sample Office & Hardware Depot", 4, "Office and maintenance supplies"),
+    sampleSupplier("sample-a", "Taal Bay Marine Filters", "Liza Marquez", "(043) 555 0112", "sales@taalbayfilters.example", "Batangas City", "Filters and engine spares"),
+    sampleSupplier("sample-b", "Calumpang Engine Parts Trading", "Roel Dimaculangan", "(043) 555 0137", "orders@calumpangparts.example", "Batangas City", "Lower prices, longer delivery"),
+    sampleSupplier("sample-c", "Amihan Safety Gear Supply", "Joan Villena", "(02) 555 0148", "hello@amihansafety.example", "Pasig City", "Coveralls, shoes and protective gear"),
+    sampleSupplier("sample-d", "Habagat Office & Hardware Depot", "Noel Katigbak", "(043) 555 0165", "sales@habagatdepot.example", "Lipa City", "Office and maintenance supplies"),
   ],
   links: [
     ...sampleLinks("sample-a", "Filters", 12, 850, 3, true),
@@ -35,6 +33,12 @@ export const initialSuppliers: SupplierBook = {
     ...sampleLinks("sample-d", "Tugboat Maintenance Supplies", 8, 120, 2, true),
   ],
 };
+
+/** Starting suppliers saved under their first placeholder names get proper ones. Any that were renamed or edited stay as they are. */
+export function refreshStartingSuppliers(book: SupplierBook): SupplierBook {
+  const stale = (supplier: Supplier) => supplier.sample && supplier.name.startsWith("Sample ") && initialSuppliers.suppliers.some((fresh) => fresh.id === supplier.id);
+  return book.suppliers.some(stale) ? { ...book, suppliers: book.suppliers.map((supplier) => stale(supplier) ? initialSuppliers.suppliers.find((fresh) => fresh.id === supplier.id)! : supplier) } : book;
+}
 
 export function saveSupplier(book: SupplierBook, supplier: Supplier): SupplierBook {
   const clean = Object.fromEntries(Object.entries(supplier).map(([key, value]) => [key, typeof value === "string" ? value.trim() : value])) as Supplier;
