@@ -55,11 +55,11 @@ export function ChiefEngineerHomePage() {
             <Gauge size={24} aria-hidden="true" />
           </span>
           <h3 className="mt-4 text-lg font-bold text-white">Daily Engine Monitoring</h3>
-          <p className="mt-2 text-sm leading-relaxed text-white/75">
+          <p className="mt-2 text-sm leading-relaxed" style={{ color: '#dbe4ec' }}>
             Record start/stop times, RPM, oil pressure, water temperature and fuel R.O.B. for the main and auxiliary engines.
           </p>
           <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-xs font-bold uppercase tracking-wider text-white">
-            Open module
+            Open
             <ArrowRight size={15} aria-hidden="true" className="transition-transform group-hover:translate-x-1" />
           </span>
         </Link>
@@ -69,11 +69,11 @@ export function ChiefEngineerHomePage() {
             <ClipboardCheck size={24} aria-hidden="true" />
           </span>
           <h3 className="mt-4 text-lg font-bold text-white">PMS Checklist</h3>
-          <p className="mt-2 text-sm leading-relaxed text-white/75">
-            Work through planned maintenance intervals (250H–6000H) with blocky task toggles, progress tracking and defect remarks.
+          <p className="mt-2 text-sm leading-relaxed" style={{ color: '#dbe4ec' }}>
+            Work through planned maintenance intervals (250H–6000H) one task at a time, with progress and remarks for anything broken.
           </p>
           <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-xs font-bold uppercase tracking-wider text-white">
-            Open module
+            Open
             <ArrowRight size={15} aria-hidden="true" className="transition-transform group-hover:translate-x-1" />
           </span>
         </Link>

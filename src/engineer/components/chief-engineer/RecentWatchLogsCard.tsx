@@ -23,8 +23,8 @@ export function RecentWatchLogsCard({ logs }: RecentWatchLogsCardProps) {
       aria-labelledby="recent-watch-logs-title"
       className="rounded-[10px] border-2 border-slate-950 bg-slate-900 p-5 text-white"
     >
-      <header className="flex items-center justify-between gap-3">
-        <h2 id="recent-watch-logs-title" className="text-lg font-bold">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="recent-watch-logs-title" className="text-lg font-bold" style={{ color: '#fff' }}>
           Recent Watch Logs
         </h2>
         <div className="flex shrink-0 items-center gap-3">
@@ -39,8 +39,9 @@ export function RecentWatchLogsCard({ logs }: RecentWatchLogsCardProps) {
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </div>
-      </header>
+      </div>
 
+      {logs.length === 0 && <p className="mt-4 text-sm" style={{ color: '#cbd5e1' }}>No watch logs signed yet.</p>}
       <ul className="mt-4 max-h-[340px] overflow-y-auto divide-y-2 divide-slate-800 pr-1">
         {logs.map((log) => (
           <li key={log.id}>

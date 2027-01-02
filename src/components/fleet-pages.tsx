@@ -25,22 +25,16 @@ export function FleetPages({
     [vessel, setVessel] = useState(""),
     [attention, setAttention] = useState(false);
   const msg = (en: string, fil: string) => (lang === "fil" ? fil : en);
-  const helpFil: Record<string, string> = {
-    "Getting around": "Pag-navigate",
-    "Access and saving": "Access at pag-save",
-    "Choose Fleet to view a vessel. Vessel pages are read-only; open a record to work in Documents, Crew, Inventory, or Chief Engineer.":
-      "Piliin ang Mga bangka, pagkatapos ang isang bangka upang makita ang mga tala nito. Gamitin ang sidebar para sa lahat ng tala.",
-    "Open a certificate to view its copy and history. Upload a replacement with its certificate number and dates, or mark renewal as started.":
-      "Buksan ang sertipiko upang makita ang kopya at kasaysayan. Mag-upload ng bagong kopya na may numero at mga petsa, o markahang sinimulan ang pag-renew.",
-    "Open a crew member to review their records or transfer them to another vessel.":
-      "Buksan ang tauhan upang suriin ang tala o ilipat sa ibang bangka.",
-    "Record deliveries and usage against an item. Order more records a request; it does not increase stock.":
-      "Itala ang paghahatid at paggamit ng suplay. Ang pag-order ay kahilingan lamang at hindi nagdaragdag ng suplay.",
-    "Enter running hours, plan a service, or log completed work. Oil usage is deducted from vessel inventory.":
-      "Ilagay ang oras, magplano ng serbisyo, o itala ang natapos na gawain. Ibinabawas ang nagamit na langis sa imbentaryo.",
-    "Your account permissions determine available pages and actions. Saved fleet changes are shared with other signed-in users. Contact your administrator for edit access.":
-      "Ang pahintulot ng account ang nagtatakda ng mga pahina at aksyon. Nakikita ng ibang naka-sign in na user ang mga na-save na pagbabago. Kontakin ang administrator para makapag-edit.",
-  };
+  const help: [string, string, string, string][] = [
+    ["Finding a boat", "Choose Fleet, then the boat. Its page shows its job, what needs attention and its details.", "Paghanap ng bangka", "Piliin ang Mga bangka, pagkatapos ang bangka. Makikita roon ang trabaho nito, ang kailangang gawin at mga detalye."],
+    ["Sending a boat to a job", "Open the boat and press Log Dispatch. The boat changes to On a job, and its captain sees the job on the Today page.", "Pagpapadala ng bangka sa trabaho", "Buksan ang bangka at pindutin ang Log Dispatch. Magiging On a job ito, at makikita ng kapitan ang trabaho sa pahinang Today."],
+    ["Signing requests", "Supply and repair requests wait under To sign. Read the request, sign in the box, or send it back with a reason.", "Pagpirma ng mga hiling", "Nasa To sign ang mga hiling. Basahin ang hiling, pumirma sa kahon, o ibalik ito na may dahilan."],
+    ["Documents", "Open a certificate to see its copy and history. To renew one, add the new copy with its number and dates.", "Mga dokumento", "Buksan ang sertipiko para makita ang kopya at kasaysayan. Para mag-renew, idagdag ang bagong kopya, numero at mga petsa."],
+    ["Crew", "Open a person to see their papers and safety drills, or to move them to another boat.", "Crew", "Buksan ang tao para makita ang papeles at mga safety drill, o para ilipat sa ibang bangka."],
+    ["Inventory", "Stock changes when items are delivered, used or moved. Asking for supplies does not change it until they arrive.", "Imbentaryo", "Nagbabago ang stock kapag may dumating, nagamit o inilipat. Hindi ito nagbabago sa paghiling hanggang dumating ang mga ito."],
+    ["Maintenance", "Each boat has its engine checklists, safety drills and oil analysis here. Oil analysis, all boats shows every boat in one table.", "Pagpapanatili", "Narito ang mga checklist ng makina, safety drill at pagsusuri ng langis ng bawat bangka. May isang talaan din para sa langis ng lahat ng bangka."],
+    ["Who can change things", "Your account decides which pages you can open and change. Everyone sees saved changes. Ask the administrator if you need more access.", "Sino ang puwedeng magbago", "Ang account mo ang nagtatakda ng mga pahinang mabubuksan at mababago mo. Nakikita ng lahat ang na-save. Magtanong sa administrator kung kailangan mo pa ng access."],
+  ];
   const titles: Record<string, string> = {
     documents: "All documents",
     crew: "Crew",
@@ -152,37 +146,10 @@ export function FleetPages({
       </div>
       {page === "help" ? (
         <div className="panel" style={{ padding: 24 }}>
-          {[
-            [
-              "Getting around",
-              "Choose Fleet to view a vessel. Vessel pages are read-only; open a record to work in Documents, Crew, Inventory, or Chief Engineer.",
-            ],
-            [
-              "Documents",
-              "Open a certificate to view its copy and history. Upload a replacement with its certificate number and dates, or mark renewal as started.",
-            ],
-            [
-              "Crew",
-              "Open a crew member to review their records or transfer them to another vessel.",
-            ],
-            [
-              "Inventory",
-              "Record deliveries and usage against an item. Order more records a request; it does not increase stock.",
-            ],
-            [
-              "Maintenance",
-              "Enter running hours, plan a service, or log completed work. Oil usage is deducted from vessel inventory.",
-            ],
-            [
-              "Access and saving",
-              "Your account permissions determine available pages and actions. Saved fleet changes are shared with other signed-in users. Contact your administrator for edit access.",
-            ],
-          ].map(([heading, body]) => (
+          {help.map(([heading, body, headingFil, bodyFil]) => (
             <section key={heading} style={{ marginBottom: 24 }}>
-              <h2>
-                {lang === "fil" ? helpFil[heading] || t(heading) : heading}
-              </h2>
-              <p>{lang === "fil" ? helpFil[body] || body : body}</p>
+              <h2>{msg(heading, headingFil)}</h2>
+              <p>{msg(body, bodyFil)}</p>
             </section>
           ))}
         </div>
@@ -266,15 +233,16 @@ export function FleetPages({
             <div className="panel" style={{ overflowX: "auto", padding: 20 }}>
               <p>
                 {msg(
-                  `Issues / total records - ${reportDay("en-GB")}`,
-                  `Mga isyu / kabuuang tala - ${reportDay("fil-PH")}`,
+                  `${reportDay("en-GB")}. Each box shows how many need attention, out of all records.`,
+                  `${reportDay("fil-PH")}. Ipinapakita ng bawat kahon kung ilan ang kailangang tingnan, sa kabuuang tala.`,
                 )}
               </p>
               <table
                 style={{
                   width: "100%",
+                  marginTop: 16,
                   textAlign: "left",
-                  borderSpacing: "12px 18px",
+                  borderCollapse: "collapse",
                 }}
               >
                 <thead>
@@ -286,16 +254,16 @@ export function FleetPages({
                       "Inventory",
                       "Maintenance",
                     ].map((h) => (
-                      <th key={h}>{t(h)}</th>
+                      <th key={h} style={{ padding: "12px 8px" }}>{t(h)}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {reportBoats.map((b) => (
-                    <tr key={b}>
-                      <th>Sedar {b}</th>
+                    <tr key={b} style={{ borderTop: "1px solid #e2e8f0" }}>
+                      <th style={{ padding: "12px 8px" }}>Sedar {b}</th>
                       {counts(b).map((n, i) => (
-                        <td key={i}>{n}</td>
+                        <td key={i} style={{ padding: "12px 8px", fontVariantNumeric: "tabular-nums", ...(String(n).startsWith("0 ") ? {} : { color: "#b91c1c", fontWeight: 700 }) }}>{String(n).replace(" / ", " of ")}</td>
                       ))}
                     </tr>
                   ))}

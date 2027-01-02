@@ -144,7 +144,7 @@ export default function Dashboard({ email }: { email: string }) {
   const workspace = Boolean(workSection && query.get("boat"));
   const own = ownBoat(access), vesselAccount = own > 0;
   const boat = segments[0] === "boats" ? vesselNumber(segments[1]) || Number(segments[1]) : workspace ? Number(query.get("boat")) : 0;
-  const section = workspace ? workSection : vesselAccount ? ({ maintenance: "parts", inventory: "consumables" } as Record<string, string>)[segments[2]] || segments[2] || "" : segments[2] || "";
+  const section = workspace ? workSection : vesselAccount ? ({ maintenance: "parts", inventory: "consumables" } as Record<string, string>)[segments[2]] || segments[2] || "" : segments[2] === "inventory" ? "consumables" : segments[2] || "";
   // Every boat's Maintenance section is a launchpad: the bare route opens the hub, `…/pms` opens the Engine Room PMS Console and `…/drills` opens
   // the Safety Drills record book (aliases land on the hub). The section reads
   // `parts` for the assigned crew's mapped URLs and `maintenance` elsewhere.
