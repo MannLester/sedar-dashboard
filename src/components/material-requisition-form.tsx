@@ -31,7 +31,7 @@ export function MaterialRequisitionForm({ boat, saved: original, revise, prefill
   const onboard = (row: Row) => row.rob ?? remainingOnboard(stock,row.sku,boat);
   const [signature,setSignature] = useState<RequestSignature>(saved ? form?.signature || [] : []);
   const [busy,setBusy] = useState(false); const [error,setError] = useState('');
-  const readOnly = !!saved || !mayEdit(access,'vessel-requisitions') || access.id === 'local-demo';
+  const readOnly = !!saved || !mayEdit(access,"requests") || access.id === 'local-demo';
   const update = (index:number, change:Partial<Row>) => setRows(old=>old.map((row,i)=>i===index?{...row,...change}:row));
   async function submit(event:React.FormEvent) {
     event.preventDefault(); if(readOnly || busy || !signatureComplete(signature)) return;

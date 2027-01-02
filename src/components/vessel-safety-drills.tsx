@@ -251,7 +251,7 @@ export function VesselSafetyDrills({
   const base = pathname.startsWith("/boats/")
     ? pathname.replace(/\/(pms|drills)$/, "")
     : vesselPath(access, boat, "parts");
-  const editable = canEditMaintenance(access);
+  const editable = canEditMaintenance(access, "drills");
   const book = buildDrillBook(records.filter((record) => record.boat === boat));
   const summary = summarizeDrillBook(book);
   // "Record drill" on another page opens the form for that drill straight away.

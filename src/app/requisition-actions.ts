@@ -7,7 +7,7 @@ import { dataset, supabase } from "@/lib/fleet-store";
 import { applyDelivery, type DeliveryStock, type StockLine } from "@/lib/delivery-stock";
 import { openingInventory, type InventoryReview } from "@/lib/inventory-review";
 import { change as changeInventory } from "@/lib/inventory-store";
-import { mayAccess, mayEdit, vesselPath } from "@/lib/permissions";
+import { mayAccess, mayEdit, mayView, vesselPath } from "@/lib/permissions";
 import { personName, signTurn, type SignTurn } from "@/lib/signing";
 import { loadSigning, signsForOffice, withTurns } from "@/lib/signing-store";
 
@@ -30,7 +30,6 @@ export type Requisition = {
   /** Whose signature is next. Worked out when the request is loaded, never saved. */
   turn?: SignTurn;
 };
-const key = (kind: "SJR" | "SR", assignedVessel?: string | null) => assignedVessel ? "vessel-requisitions" : kind === "SJR" ? "vessel-maintenance" : "vessel-inventory";
 const validString = (value: unknown, max = 250) => typeof value === "string" && value.trim().length > 0 && value.length <= max;
 const validDate = (value: unknown) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
 const validMoney = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1e9;
@@ -61,7 +60,7 @@ function validateSubmission(kind: "SJR" | "SR", data: RequisitionData) {
 async function requireAccess(boat: number, kind: "SJR" | "SR", write: boolean) {
   const access = await getAccess();
   if (!access || !isBoat(boat) || !mayAccess(access, vesselPath(access, boat, "requisitions")) ||
-      (write && (access.id === "local-demo" || !mayEdit(access, key(kind, access.assignedVessel)))))
+      (write && (access.id === "local-demo" || !mayEdit(access, "requests"))))
     throw new Error("You do not have permission to change this vessel's requisitions.");
   return access;
 }
@@ -115,7 +114,7 @@ export async function advanceRequisition(boat: number, id: number, next: "Pendin
   if (!access || !mayAccess(access, vesselPath(access, boat, "requisitions")) || access.id === "local-demo") throw new Error("Access denied.");
   const requisitions = await loadRequisitions(boat);
   const selected = requisitions.find((row) => row.id === id);
-  if (!selected || !mayEdit(access, key(selected.kind, access.assignedVessel))) throw new Error("Requisition unavailable or read-only.");
+  if (!selected || !mayEdit(access, "requests")) throw new Error("Requisition unavailable or read-only.");
   if (selected.data.jobForm && next === "Approved") throw new Error("Repair requests are approved by their signatures.");
   if (selected.data.materialForm && next !== "Pending Approval") throw new Error("Material request verification and approval are handled separately from vessel submission.");
   if ((next === "Pending Approval" && selected.status !== "Draft") || (next === "Approved" && selected.status !== "Pending Approval") || (next === "Completed" && selected.status !== "Approved"))
@@ -130,15 +129,20 @@ export async function advanceRequisition(boat: number, id: number, next: "Pendin
 
 async function requireInventoryInbox(write = false) {
   const access = await getAccess();
-  if (!access || access.assignedVessel || (!access.developer && access.inventoryProfile !== 'inventory-manager') || !mayAccess(access, '/inventory') || (write && !mayEdit(access,'inventory'))) throw new Error('Inventory Manager access required.');
+  if (!access || access.assignedVessel || !mayView(access, 'requests') || (write && !mayEdit(access, 'requests'))) throw new Error('You do not have access to requests.');
   return access;
 }
 export async function loadMaterialInbox(): Promise<Requisition[]> {
   const access = await requireInventoryInbox();
   return withTurns(await readInbox(), access.email);
 }
-async function readInbox(): Promise<Requisition[]> {
-  return (await supabase(`/rest/v1/vessel_requisitions?dataset=eq.${encodeURIComponent(dataset())}&kind=eq.SR&status=neq.Draft&select=*&order=id.desc`)).json();
+/** Repair requests from every boat, for the office. */
+export async function loadRepairs(): Promise<Requisition[]> {
+  const access = await requireInventoryInbox();
+  return withTurns(await readInbox("SJR"), access.email);
+}
+async function readInbox(kind: "SR" | "SJR" = "SR"): Promise<Requisition[]> {
+  return (await supabase(`/rest/v1/vessel_requisitions?dataset=eq.${encodeURIComponent(dataset())}&kind=eq.${kind}&status=neq.Draft&select=*&order=id.desc`)).json();
 }
 export type ToSign = { signer: boolean; roles: string[]; rows: Requisition[] };
 /** What is waiting for this account's signature, with the roles it holds. Any signed-in account may ask. */

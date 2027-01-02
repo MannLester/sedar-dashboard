@@ -27,7 +27,7 @@ type Props = { boat: number; records: RecordItem[]; onPersist: (rows: RecordItem
 
 /** Lube oil analysis for one boat: what is due now, a form for a new sample or its result, and every earlier test. */
 export function OilAnalysis({ boat, records, onPersist }: Props) {
-  const access = useAccess(), editable = canEditMaintenance(access), say: Say = useWords();
+  const access = useAccess(), editable = canEditMaintenance(access, "oil"), say: Say = useWords();
   const params = useSearchParams(), base = vesselPath(access, boat, "parts"), home = `${base}/oil`;
   const [sent, setSent] = useState(0);
   const onSent = useCallback(() => setSent((count) => count + 1), []);

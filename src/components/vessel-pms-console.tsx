@@ -15,8 +15,8 @@ import { mayEdit, type Access } from "@/lib/permissions";
 import "@/engineer/scoped.css";
 
 /** Allow Edits on Maintenance decides whether checklists can start or sign off. */
-export function canEditMaintenance(access: Access) {
-  return mayEdit(access, "vessel-maintenance") && access.id !== "local-demo";
+export function canEditMaintenance(access: Access, key: "engine" | "drills" | "oil" = "engine") {
+  return mayEdit(access, key) && access.id !== "local-demo";
 }
 
 /**

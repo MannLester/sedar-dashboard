@@ -38,7 +38,7 @@ This is an interactive mockup using a fixed sample date of 7 December 2026. Noti
 
 ## Developer permissions
 
-Sign in as the configured developer and open `/dev` to manage registered users. Operational destinations have Allow Access and Allow Edits switches. Vessel tabs have Allow Access controls and always remain read-only. Access off hides the destination and blocks direct links; edits require access. Ordinary accounts start read-only. Changes save to Supabase and reach open dashboards automatically in about one second while the dashboard is visible, and immediately on browser focus. Developer permissions are locked. The migration `20261210010000_user_permissions.sql` adds account roles and permissions; credentials remain in local working documentation.
+Sign in as the configured developer and open `/dev` to manage registered users. Every tab is Off, View or Edit for each person, and some features inside a tab can have their own setting; otherwise they follow the tab. Off hides the tab, blocks direct links and keeps its records on the server. Boat accounts use the same settings, limited to their own boat. New accounts start with everything off. All tabs and features are listed once in `src/lib/permissions.ts`; accounts saved before this keep the access they had. Changes save to Supabase and reach open dashboards automatically in about one second while the dashboard is visible, and immediately on browser focus. Developer permissions are locked. The migration `20261210010000_user_permissions.sql` adds account roles and permissions; credentials remain in local working documentation.
 
 ## Shared fleet setup
 

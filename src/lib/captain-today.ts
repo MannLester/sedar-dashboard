@@ -36,12 +36,12 @@ export function recordReason(record: RecordItem, day = manilaDay()): Words {
 
 /** One quiet reminder while some drills have never been recorded, instead of a line for each. */
 export function drillsToStart(records: RecordItem[], boat: number, access: Access): CaptainTask[] {
-  const left = mayEdit(access, "vessel-maintenance") ? buildDrillBook(records.filter((record) => record.boat === boat)).filter((entry) => !entry.logged).length : 0;
+  const left = mayEdit(access, "drills") ? buildDrillBook(records.filter((record) => record.boat === boat)).filter((entry) => !entry.logged).length : 0;
   return left ? [{ id: "drills-to-start", kind: "drills", late: false, name: ["Safety drills", "Mga safety drill"], why: [`${left} ${left === 1 ? "drill has" : "drills have"} no date recorded yet`, `${left} drill ang wala pang nakatalang petsa`], action: ["Record drills", "Itala ang mga drill"], href: `${vesselPath(access, boat, "parts")}/drills` }] : [];
 }
 /** Requests the captain has to act on: sent back by the office, or approved and waiting to be checked, for the Today page and the bell. */
 export function captainDeliveries(requests: Requisition[], boat: number, access: Access): CaptainTask[] {
-  if (!mayEdit(access, "vessel-requisitions")) return [];
+  if (!mayEdit(access, "requests")) return [];
   const back = requests.filter((row) => row.boat === boat && row.status === "Pending Approval" && onForm(row) && row.data.returned).map((row): CaptainTask => ({
     id: `request-${row.id}`, kind: "requests", late: false, name: same(row.data.materialForm?.purpose || row.data.title), why: [`Sent back: ${row.data.returned!.note}`, `Ibinalik: ${row.data.returned!.note}`],
     href: requestUrl(access, boat, row.kind, row.id), action: ["Fix request", "Itama ang hiling"],
@@ -62,12 +62,12 @@ export function captainTasks(records: RecordItem[], boat: number, access: Access
     const kind = record.section as CaptainTask["kind"], late = status(record, day) === "red";
     const task = { id: record.id, kind, name: same(record.name), why: recordReason(record, day), late };
     if (kind === "documents" || kind === "crew") {
-      const edits = mayEdit(access, kind === "crew" ? "vessel-crew" : "vessel-documents");
+      const edits = mayEdit(access, kind === "crew" ? "crew-papers" : "documents");
       const why: Words = record.renewal ? [`${task.why[0]}. Renewal started.`, `${task.why[1]}. Sinimulan na ang renewal.`] : task.why;
       const name: Words = kind === "crew" ? [`${record.name}: crew papers`, `${record.name}: papeles`] : task.name;
       return { ...task, name, why, action: !edits ? look : record.renewal ? ["Upload new copy", "I-upload ang bago"] as Words : ["Renew", "I-renew"] as Words, href: `${page(kind)}?record=${encodeURIComponent(record.id)}` };
     }
-    const works = mayEdit(access, "vessel-maintenance");
+    const works = mayEdit(access, kind === "drills" || kind === "oil" ? kind : "maintenance");
     if (kind === "drills") return { ...task, action: works ? ["Record drill", "Itala ang drill"] as Words : look, href: `${page("parts")}/drills${works ? `?log=${encodeURIComponent(alertDrill(record.id))}` : ""}` };
     if (kind === "oil") return { ...task, action: works ? record.issues ? look : ["Record sample", "Itala ang sample"] as Words : look, href: `${page("parts")}/oil${works && !record.issues ? "?test=new" : ""}` };
     if (kind === "parts") {
@@ -79,7 +79,7 @@ export function captainTasks(records: RecordItem[], boat: number, access: Access
     const asked = item && openRequestFor(requests, item);
     const why: Words = left > 0 ? [`Only ${left.toLocaleString()} ${record.detail} left`, `${left.toLocaleString()} ${record.detail} na lang`] : ["None left onboard", "Ubos na"];
     if (asked) return { ...task, why: [`${why[0]}. Already asked for.`, `${why[1]}. Nahiling na.`] as Words, action: ["See request", "Tingnan ang hiling"] as Words, href: requestUrl(access, boat, "SR", asked.id) };
-    return { ...task, why, ...(mayEdit(access, "vessel-requisitions") ? { action: ["Ask for it", "Humiling nito"] as Words, href: requestItemsUrl(access, boat, [id]) } : { action: look, href: boatItemUrl(access, boat, id) }) };
+    return { ...task, why, ...(mayEdit(access, "requests") ? { action: ["Ask for it", "Humiling nito"] as Words, href: requestItemsUrl(access, boat, [id]) } : { action: look, href: boatItemUrl(access, boat, id) }) };
   }).map((task, index) => ({ task, index })).sort((a, b) => Number(b.task.late) - Number(a.task.late) || order[a.task.kind] - order[b.task.kind] ||
     urgency(records, a.task.id, day) - urgency(records, b.task.id, day) || a.index - b.index).map(({ task }) => task);
   return [...tasks.filter((task) => task.late), ...deliveries, ...tasks.filter((task) => !task.late)];
@@ -92,12 +92,12 @@ function urgency(records: RecordItem[], id: string, day: string) {
 /** The jobs a captain starts without being told to, limited to what this account may do. */
 export function captainJobs(access: Access, boat: number): { id: string; icon: string; label: Words; href: string }[] {
   const page = (section: string) => vesselPath(access, boat, section), can = (section: string, key: Parameters<typeof mayEdit>[1]) => mayAccess(access, page(section)) && mayEdit(access, key);
-  const requests = can("requisitions", "vessel-requisitions");
+  const requests = can("requisitions", "requests");
   return [
-    ...(can("consumables", "vessel-inventory") ? [{ id: "use", icon: "inventory", label: ["Record supplies used", "Itala ang nagamit na suplay"] as Words, href: page("consumables") }] : []),
+    ...(can("consumables", "inventory") ? [{ id: "use", icon: "inventory", label: ["Record supplies used", "Itala ang nagamit na suplay"] as Words, href: page("consumables") }] : []),
     ...(requests ? [{ id: "ask", icon: "tasks", label: ["Ask for supplies", "Humiling ng suplay"] as Words, href: `${page("requisitions")}/new?type=SR` },
       { id: "repair", icon: "maintenance", label: ["Ask for a repair", "Humiling ng pagkumpuni"] as Words, href: `${page("requisitions")}/new?type=SJR` }] : []),
-    ...(can("parts", "vessel-maintenance") ? [{ id: "drill", icon: "shield", label: ["Record a drill", "Itala ang isang drill"] as Words, href: `${page("parts")}/drills` }] : []),
+    ...(can("parts", "drills") ? [{ id: "drill", icon: "shield", label: ["Record a drill", "Itala ang isang drill"] as Words, href: `${page("parts")}/drills` }] : []),
   ];
 }
 

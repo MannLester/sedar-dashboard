@@ -3,13 +3,13 @@ import { asVessel, boatList, boats, isBoat, locations, setBoats, vesselNumber } 
 import { openBoatStock, openingInventory, stockBalance, stockItems } from "../src/lib/inventory-review";
 import { engineForMeterRow, label, manilaDay, meterRowIdForEngine, status, type OilTest, type RecordItem } from "../src/lib/mock";
 import { currentOil, monthsAfter, oilAlerts, oilProblem } from "../src/lib/oil-analysis";
-import { legacyMaintenanceLanding, mayAccess, tugboatCrewPreset, vesselPath, type Access } from "../src/lib/permissions";
+import { legacyMaintenanceLanding, mayAccess, captainLevels, vesselPath, type Access } from "../src/lib/permissions";
 import { drillAlerts } from "../src/lib/safety-drills";
 import { sampleRecords } from "../src/lib/sample-data";
 
 const start = boatList();
 test.afterEach(() => setBoats(start));
-const crew = (vessel: string): Access => ({ id: "x", email: "x", developer: false, permissions: tugboatCrewPreset(), assignedVessel: asVessel(vessel) });
+const crew = (vessel: string): Access => ({ id: "x", email: "x", developer: false, levels: captainLevels(), assignedVessel: asVessel(vessel) });
 const day = (days: number) => manilaDay(new Date(Date.now() + days * 86400000));
 const oil = (boat: number, engine: string, takenAgo: number, extra: Partial<OilTest> = {}): RecordItem => { const taken = day(-takenAgo); return { id: `${engine}-${takenAgo}`, boat, section: "oil", name: "Lube oil analysis", detail: "", history: [], oil: { engine, taken, resultDate: taken, result: "ok", months: 3, nextDue: monthsAfter(taken, 3), by: "", ...extra } }; };
 

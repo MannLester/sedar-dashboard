@@ -6,7 +6,7 @@ import { boatDetails, boats, boatStatus, setBoats } from "@/lib/boats";
 import type { Words } from "@/lib/captain-today";
 import { boatJobs, manilaNow, type DispatchRecord } from "@/lib/dispatch";
 import type { RecordItem } from "@/lib/mock";
-import { mayDispatch, mayReportJob } from "@/lib/permissions";
+import { mayDispatch, mayReportJob, mayView } from "@/lib/permissions";
 import { useAccess } from "./access-provider";
 import { Choices, Problem } from "./captain-parts";
 import styles from "./boat-jobs.module.css";
@@ -36,7 +36,7 @@ export function BoatJobs({ boat, records, onRows, say = english }: Props) {
   const show = (id: string, where = "") => { setOpen(id); setPlace(where); setProblem(""); };
   const move = (job: DispatchRecord, step: "start" | "finish" | "cancel") => run(() => moveJob(boat, job.id, step, place), () => show(""));
   const about = (job: DispatchRecord) => <><span>{say(["To", "Papunta sa"])} {job.dispatch.destination}{job.dispatch.customer && ` · ${job.dispatch.customer}`}</span>{job.detail && <span>{job.detail}</span>}</>;
-  if (access.assignedVessel && !running && !planned.length) return null;
+  if (access.assignedVessel ? !running && !planned.length : !mayView(access, "dispatch")) return null;
   return <section className={styles.jobs} data-plain={access.assignedVessel || undefined} aria-label={say(["Jobs", "Mga trabaho"])}>
     <h2>{running ? say(["On a job now", "Nasa trabaho ngayon"]) : planned.length ? say(["Next job", "Susunod na trabaho"]) : "Jobs"}</h2>
     {running && <div className={styles.job} data-running>

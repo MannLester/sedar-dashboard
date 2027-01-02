@@ -3,7 +3,7 @@
 import { getAccess } from "@/lib/access";
 import { isBoat } from "@/lib/boats";
 import { dataset, supabase } from "@/lib/fleet-store";
-import { mayAccess } from "@/lib/permissions";
+import { mayView } from "@/lib/permissions";
 import { hashPin, pinRow, updateAccount, validPin, verifyPin, type PinCheck } from "@/lib/pin-store";
 
 export type Person = { name: string; role: string };
@@ -24,7 +24,7 @@ export async function loadSigner(): Promise<Signer> {
 /** The people on a boat's Crew page, for choosing who did the work. */
 export async function loadBoatCrew(boat: number): Promise<Person[]> {
   const access = await account();
-  if (!isBoat(boat) || (access.assignedVessel ? access.assignedVessel !== `sedar-${boat}` : !mayAccess(access, "/chief-engineer"))) throw new Error("Access denied.");
+  if (!isBoat(boat) || (access.assignedVessel ? access.assignedVessel !== `sedar-${boat}` : !mayView(access, "engine"))) throw new Error("Access denied.");
   const rows = await (await supabase(`/rest/v1/fleet_records?dataset=eq.${encodeURIComponent(dataset())}&data->>section=eq.crew&data->>boat=eq.${boat}&select=data&order=id`)).json() as { data: { name: string; role?: string } }[];
   return rows.map(({ data }) => ({ name: data.name, role: data.role || "" }));
 }

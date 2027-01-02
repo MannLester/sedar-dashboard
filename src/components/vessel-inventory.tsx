@@ -36,7 +36,7 @@ type Props = {
 export function VesselInventory({ boat, records, selected, lang, modalOpen, t, onSelect, onClose, onAction }: Props) {
   const inVessel = usePathname().startsWith("/boats/");
   const viewerAccess = useAccess();
-  const canEdit = !inVessel && mayEdit(viewerAccess, "vessel-inventory");
+  const canEdit = !inVessel && mayEdit(viewerAccess, "inventory");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All");
   const [sort, setSort] = useState("urgency");

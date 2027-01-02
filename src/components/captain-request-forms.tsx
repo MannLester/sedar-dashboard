@@ -99,7 +99,7 @@ export function CaptainSupplyForm({ boat, prefill, onSent, revise }: Props & { p
     <BackLink href={revise ? requestUrl(access, boat, "SR", revise.row.id) : vesselPath(access, boat, "requisitions")}>{revise ? say(["Back to the request", "Bumalik sa hiling"]) : say(["Back to Requests", "Bumalik sa mga hiling"])}</BackLink>
     <h1>{revise ? say(["Fix this request", "Itama ang hiling na ito"]) : say(["Ask for supplies", "Humiling ng suplay"])}</h1>
     {revise?.row.data.returned && <div className={styles.issue}><strong>{say(["The office said:", "Sabi ng opisina:"])} {revise.row.data.returned.note}</strong></div>}
-    {!mayEdit(access, "vessel-requisitions") ? <Problem>{say(viewOnly)}</Problem> : <form className={styles.form} onSubmit={submit} noValidate>
+    {!mayEdit(access, "requests") ? <Problem>{say(viewOnly)}</Problem> : <form className={styles.form} onSubmit={submit} noValidate>
       <section>
         <h2>1. {say(["What do you need?", "Ano ang kailangan mo?"])}</h2>
         {lines.map((line) => { const sent = openRequestFor(requests.filter((row) => row.id !== revise?.row.id), { id: line.sku || "-", name: line.name, category: "", unit: line.unit }); return <div key={line.key} className={styles.item}>
@@ -188,7 +188,7 @@ export function CaptainRepairForm({ boat, onSent, revise }: Props & { revise?: R
     <BackLink href={revise ? requestUrl(access, boat, "SJR", revise.row.id) : vesselPath(access, boat, "requisitions")}>{revise ? say(["Back to the request", "Bumalik sa hiling"]) : say(["Back to Requests", "Bumalik sa mga hiling"])}</BackLink>
     <h1>{revise ? say(["Fix this request", "Itama ang hiling na ito"]) : say(["Ask for a repair", "Humiling ng pagkumpuni"])}</h1>
     {old?.returned && <div className={styles.issue}><strong>{say(["The office said:", "Sabi ng opisina:"])} {old.returned.note}</strong></div>}
-    {!mayEdit(access, "vessel-requisitions") ? <Problem>{say(viewOnly)}</Problem> : <form className={styles.form} onSubmit={submit} noValidate>
+    {!mayEdit(access, "requests") ? <Problem>{say(viewOnly)}</Problem> : <form className={styles.form} onSubmit={submit} noValidate>
       <section>
         <h2>1. {say(["What is broken?", "Ano ang sira?"])}</h2>
         <Choices label={say(["Which part of the boat?", "Aling bahagi ng bangka?"])} value={system} onChange={choose(setSystem)} options={systems.map((option) => ({ value: option.value, label: say(option.label) }))} />

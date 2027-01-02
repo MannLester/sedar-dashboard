@@ -3,7 +3,7 @@ import type { Requisition } from "@/app/requisition-actions";
 import { accountsRequest } from "./auth";
 import { dataset, supabase } from "./fleet-store";
 import { nextSignature } from "./material-request";
-import { normalizePermissions } from "./permissions";
+import { accountLevels } from "./permissions";
 import { anyOffice, applySigningChange, boxSetting, defaultSetup, officeFor, signingDocuments, signTurn, upgradeSetup, type People, type SigningChange, type SigningPerson, type SigningSetup } from "./signing";
 
 type AccountRow = { id: string; email: string; full_name: string | null; role: string; permissions: unknown; assigned_vessel: string | null; inventory_profile: string | null; documents_manager: boolean | null };
@@ -11,9 +11,7 @@ const columns = "id,email,full_name,role,permissions,assigned_vessel,inventory_p
 const person = (account: AccountRow): SigningPerson => ({ id: account.id, email: account.email, name: account.full_name || "", office: trusted(account, "inventory"), repairs: trusted(account, "maintenance") });
 /** Shore accounts the administrator trusts to edit this tab. New sign-ups are read-only, so they never count. */
 function trusted(account: AccountRow, tab: "inventory" | "maintenance") {
-  if (account.assigned_vessel || account.documents_manager && account.role !== "developer") return false;
-  const permissions = normalizePermissions(account.permissions);
-  return account.role === "developer" || permissions[tab].allowAccess && permissions[tab].allowEdits;
+  return !account.assigned_vessel && (account.role === "developer" || accountLevels(account)[tab] === "edit");
 }
 async function accounts(query: string): Promise<AccountRow[]> {
   const response = await accountsRequest(query);

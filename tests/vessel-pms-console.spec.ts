@@ -1,5 +1,5 @@
 import { test, expect, database } from "./fixtures";
-import { defaultPermissions } from "../src/lib/permissions";
+import { allTabs, savedLevels, type Levels } from "../src/lib/permissions";
 
 /** The maintenance launchpad routes every legacy alias; the console sits behind its CTA. */
 async function expectMaintenanceHub(page: import("@playwright/test").Page) {
@@ -85,12 +85,12 @@ test("every sedar 1 maintenance route opens the launchpad and its PMS Console", 
 });
 
 test("view-only maintenance permission blocks checklist start and sign-off", async ({ page, testAccount }) => {
-  const permissions = defaultPermissions(true);
-  permissions["maintenance"] = { allowAccess: true, allowEdits: false };
+  const levels: Levels = allTabs("edit");
+  levels.maintenance = "view"; levels.engine = "view";
   try {
     await database(`?id=eq.${testAccount.id}`, {
       method: "PATCH",
-      body: JSON.stringify({ permissions }),
+      body: JSON.stringify({ permissions: savedLevels(levels) }),
     });
     // A non-vessel (shore) account opens boat 1 maintenance directly.
     await page.goto("/boats/1/parts");
@@ -111,7 +111,7 @@ test("view-only maintenance permission blocks checklist start and sign-off", asy
   } finally {
     await database(`?id=eq.${testAccount.id}`, {
       method: "PATCH",
-      body: JSON.stringify({ permissions: defaultPermissions(true) }),
+      body: JSON.stringify({ permissions: savedLevels(allTabs("edit")) }),
     });
   }
 });

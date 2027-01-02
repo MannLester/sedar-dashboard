@@ -8,7 +8,7 @@ import { LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { setSidebarCollapsed, useSidebarCollapsed } from "./sidebar-state";
 import { signOut } from "@/app/auth-actions";
 import { useAccess } from "./access-provider";
-import { mayAccess, mayEdit, ownBoat, sectionKey, vesselLanding, landing, vesselPath } from "@/lib/permissions";
+import { mayAccess, mayEdit, maySee, mayView, ownBoat, tabsFor, sectionKey, vesselLanding, landing, vesselPath } from "@/lib/permissions";
 import { authorizeEdits } from "@/app/access-actions";
 import { ShellIcon } from "@/components/shell-icon";
 import { useStock } from "./shared-inventory";
@@ -16,7 +16,7 @@ import { drillAlerts, isDrillAlert } from "@/lib/safety-drills";
 import { isOilAlert, oilAlerts } from "@/lib/oil-analysis";
 import { boatDetails, boatStatus, isBoat, vesselNumber } from "@/lib/boats";
 import { FleetOilTable, OilAnalysis } from "@/components/oil-analysis";
-import { boatStockRecords, stockRecordItem } from "@/lib/inventory-alerts";
+import { boatStockRecords, stockAlerts, stockRecordItem } from "@/lib/inventory-alerts";
 import { captainDeliveries } from "@/lib/captain-today";
 import { MyPin } from "./pin-form";
 import { ToSignPage } from "./to-sign";
@@ -38,6 +38,9 @@ import { VesselMaintenanceConsole } from "@/components/vessel-maintenance-consol
 import { VesselMaintenanceHub } from "@/components/vessel-maintenance-hub";
 import { VesselSafetyDrills } from "@/components/vessel-safety-drills";
 import { UnifiedInventory } from "@/components/unified-inventory";
+import { RequestsPage } from "./requests-page";
+import { SupplierDirectory } from "./suppliers";
+import { HomeCards } from "./home-cards";
 import { loadFleet, saveFleet, type FleetRow } from "@/app/fleet-actions";
 import EngineerWorkspace from "./engineer-workspace";
 import { FleetPages } from "./fleet-pages";
@@ -268,9 +271,9 @@ export default function Dashboard({ email }: { email: string }) {
       setSelected(null);
     });
   }, [path]);
-  const { data: stock } = useStock(!access.documentsManager);
+  const { data: stock } = useStock(mayView(access, "inventory"));
   const stockRecords = useMemo(() => stock ? boatStockRecords(stock) : [], [stock]);
-  const visibleRecords = [...records, ...stockRecords, ...(ready ? [...drillAlerts(records), ...oilAlerts(records)] : [])].filter(r => allowed(vesselPath(access, r.boat, r.section)));
+  const visibleRecords = [...records, ...stockRecords, ...(ready ? [...drillAlerts(records), ...oilAlerts(records)] : [])].filter(r => maySee(access, r.boat, r.section));
   const issues = visibleRecords
     .filter((r) => status(r) !== "green")
     .sort(
@@ -296,7 +299,7 @@ export default function Dashboard({ email }: { email: string }) {
       return;
     }
     if(stockItem){router.push(`${vesselPath(access, r.boat, r.section)}?item=${encodeURIComponent(stockItem)}`);return;}
-    if(engine){router.push(`/chief-engineer/pms?vessel=sedar-${r.boat}&engine=${engine}`);return;}
+    if(engine && mayView(access, "engine")){router.push(`/chief-engineer/pms?vessel=sedar-${r.boat}&engine=${engine}`);return;}
     const destination=`/${({consumables:"inventory",parts:"maintenance"} as Record<string,string>)[r.section] || r.section}?boat=${r.boat}&record=${r.id}`;
     if(!allowed(destination)){setSelected(r);setNotice("You do not have access to that workspace.");return;}
     router.push(destination);
@@ -348,14 +351,16 @@ export default function Dashboard({ email }: { email: string }) {
   }, [action]);
   async function update(id: string, change: Partial<RecordItem>) {
     const record = records.find(r => r.id === id);
-    try { if (!record || !await authorizeEdits([sectionKey(record.section)])) { setNotice("You have read-only access."); return; } } catch { setNotice("Unable to verify edit permission. Please try again."); return; }
+    try { if (!record || !await authorizeEdits([record.section === "crew" ? "crew-papers" : sectionKey(record.section)])) { setNotice("You have read-only access."); return; } } catch { setNotice("Unable to verify edit permission. Please try again."); return; }
     try { await persist(records.map(r=>r.id===id?{...r,...change}:r)); setNotice(t("Saved")); }
     catch {setNotice(msg("Not saved. Reload the page and try again.", "Hindi na-save. I-reload ang pahina at subukang muli."));}
   }
 
+  /** A new copy changes a person's papers; the rest changes the record itself. */
+  const editKey = (name: string) => section === "crew" && name === "Upload new copy" ? "crew-papers" as const : sectionKey(section);
   function start(a: string, r?: RecordItem) {
     if (!editsHere) return;
-    if (!mayEdit(access, sectionKey(section))) { setNotice("You have read-only access."); return; }
+    if (!mayEdit(access, editKey(a))) { setNotice("You have read-only access."); return; }
     if (r) setSelected(r);
     setAction(a);
     setError("");
@@ -385,8 +390,8 @@ export default function Dashboard({ email }: { email: string }) {
     const note = String(d.get("note") || "");
     setBusy(true);
     try {
-      const keys = [sectionKey(section)];
-      if (action === "Log a service" && n > 0) keys.push("vessel-inventory");
+      const keys = [editKey(action)];
+      if (action === "Log a service" && n > 0) keys.push("inventory");
       if (!await authorizeEdits(keys)) { setError("You do not have permission to make this change."); setBusy(false); return; }
     } catch { setError("Unable to verify edit permission. Please try again."); setBusy(false); return; }
     setBusy(false);
@@ -573,7 +578,7 @@ export default function Dashboard({ email }: { email: string }) {
     setNotice(t("Saved"));
   }
   useEffect(() => {
-    if (!mayEdit(access, sectionKey(section))) queueMicrotask(() => setAction(""));
+    if (!mayEdit(access, sectionKey(section)) && !(section === "crew" && mayEdit(access, "crew-papers"))) queueMicrotask(() => setAction(""));
   }, [access, section]);
   const badge = (r: RecordItem) => (
     <StatusBadge status={status(r)} className="badge">
@@ -603,54 +608,59 @@ export default function Dashboard({ email }: { email: string }) {
       />
     </div>
   );
-  const inventoryManager = !vesselAccount && access.inventoryProfile === "inventory-manager";
-  const newRequests = useNewRequests(inventoryManager);
+  const person = !vesselAccount, onTabs = tabsFor(vesselAccount).filter((tab) => mayView(access, tab.key)).map((tab) => tab.key);
+  // Someone who only handles supplies signs them on the Requests page, so a second list would only repeat it.
+  const suppliesOnly = person && onTabs.every((tab) => ["inventory", "requests", "suppliers"].includes(tab));
+  const newRequests = useNewRequests(person && mayView(access, "requests"));
   const boatRequests = useBoatRequests(own, vesselAccount && mayAccess(access, vesselPath(access, own, "requisitions")));
   const deliveries = vesselAccount ? captainDeliveries(boatRequests, own, access) : [];
   const toSign = useToSign(true);
-  // The Inventory Manager signs from the Requests page, so a second list would only repeat it.
-  const repairsOnly = toSign.rows.filter((row) => row.kind === "SJR");
-  // The Inventory Manager signs supply requests in the Requests tab, so only repairs bring up the To sign page.
-  const signing = toSign.signer && (!inventoryManager || repairsOnly.length > 0), signRows = !signing ? [] : inventoryManager ? repairsOnly : toSign.rows, alertCount = issues.length + deliveries.length + signRows.length;
-  const linkCount = (url: string) => inventoryManager && url === "/inventory?tab=requests" ? newRequests.requests.length : 0;
+  const signsHere = suppliesOnly && mayView(access, "requests"), repairsOnly = toSign.rows.filter((row) => row.kind === "SJR");
+  const signing = toSign.signer && (!signsHere || repairsOnly.length > 0), signRows = !signing ? [] : signsHere ? repairsOnly : toSign.rows;
+  const waiting = person ? newRequests.requests.filter((row) => !signRows.some((item) => item.id === row.id)) : [];
+  const alertCount = issues.length + deliveries.length + signRows.length + waiting.length;
+  const linkCount = (url: string) => url === "/requests" ? newRequests.requests.length : 0;
   const linkName = (name: string, url: string) => linkCount(url) ? `${t(name)}, ${linkCount(url)} ${msg("new", "bago")}` : t(name);
-  const nav = vesselAccount ? [
-    ["overview", "Today", vesselUrl()],
-    ["maintenance", "Maintenance", vesselUrl("parts")],
-    ["documents", "Documents", vesselUrl("documents")],
-    ["crew", "Crew", vesselUrl("crew")],
-    ["inventory", "Inventory", vesselUrl("consumables")],
-    ["tasks", "Requests", vesselUrl("requisitions")],
-  ] : inventoryManager ? [
-    ["inventory", "Inventory", "/inventory"],
-    ["documents", "Requests", "/inventory?tab=requests"],
-    ["suppliers", "Suppliers", "/inventory?tab=suppliers"],
-    ["settings", "Settings", "/menu"],
+  const overview = msg("Overview", "Pangkalahatan"), resources = msg("Records & resources", "Mga tala at suplay"), engineRoom = msg("Engine room", "Silid ng makina");
+  // Icon, name, address and the heading it sits under. Each person sees the ones that are switched on for them.
+  const nav = ((vesselAccount ? [
+    ["overview", "Today", vesselUrl(), "Vessel operations"],
+    ["maintenance", "Maintenance", vesselUrl("parts"), "Vessel operations"],
+    ["documents", "Documents", vesselUrl("documents"), "Vessel operations"],
+    ["crew", "Crew", vesselUrl("crew"), "Vessel operations"],
+    ["inventory", "Inventory", vesselUrl("consumables"), "Vessel operations"],
+    ["tasks", "Requests", vesselUrl("requisitions"), "Vessel operations"],
   ] : [
-    ["overview", "Dashboard", "/"],
-    ["fleet", "Fleet", "/boats"],
-    ["documents", "All documents", "/documents"],
-    ["crew", "Crew", "/crew"],
-    ["inventory", "Inventory", "/inventory"],
-    ["maintenance", "Maintenance", "/maintenance"],
-    ["reports", "Reports", "/reports"],
-    ["settings", "Settings", "/menu"],
-    ["maintenance","Console","/chief-engineer"],
-    ["clock","Daily Engine Log","/chief-engineer/monitoring"],
-    ["maintenance","PMS Console","/chief-engineer/pms"],
-    ["documents","Daily Logs History","/chief-engineer/monitoring/history"],
-    ["maintenance","PMS History: Main Engine","/chief-engineer/pms/history/main-engine"],
-    ["maintenance","PMS History: Transmission","/chief-engineer/pms/history/transmission"],
-    ["maintenance","PMS History: Generator","/chief-engineer/pms/history/generator"],
-  ];
+    ["overview", "Dashboard", "/", overview],
+    ["fleet", "Fleet", "/boats", t("Fleet")],
+    ["documents", "All documents", "/documents", resources],
+    ["crew", "Crew", "/crew", resources],
+    ["inventory", "Inventory", "/inventory", resources],
+    ["tasks", "Requests", "/requests", resources],
+    ["suppliers", "Suppliers", "/suppliers", resources],
+    ["maintenance", "Maintenance", "/maintenance", resources],
+    ["reports", "Reports", "/reports", msg("Insights", "Mga ulat")],
+    ["maintenance","Console","/chief-engineer", engineRoom],
+    ["clock","Daily Engine Log","/chief-engineer/monitoring", engineRoom],
+    ["maintenance","PMS Console","/chief-engineer/pms", engineRoom],
+    ["documents","Daily Logs History","/chief-engineer/monitoring/history", engineRoom],
+    ["maintenance","PMS History: Main Engine","/chief-engineer/pms/history/main-engine", engineRoom],
+    ["maintenance","PMS History: Transmission","/chief-engineer/pms/history/transmission", engineRoom],
+    ["maintenance","PMS History: Generator","/chief-engineer/pms/history/generator", engineRoom],
+    ["settings", "Settings", "/menu", "Workspace"],
+  ]) as [string, string, string, string][]).filter(([, , url]) => allowed(url));
+  /** What needs attention behind each tab, for the cards on the first page. */
+  const homeCount = (url: string) => {
+    const of = (...sections: string[]) => issues.filter((record) => sections.includes(record.section)).length;
+    return url === "/requests" ? newRequests.requests.length : url === "/documents" ? of("documents") : url === "/crew" ? mayView(access, "crew-papers") ? of("crew") : undefined
+      : url === "/inventory" ? stock ? stockAlerts(stock, manilaDay().slice(0, 7)).length : undefined : url === "/maintenance" ? of("parts", "drills", "oil") : undefined;
+  };
   const navActive = (url: string) => {
-    if (url === '/inventory?tab=requests') return path === '/inventory' && query.get('tab') === 'requests';
-    if (url === '/inventory?tab=suppliers') return path === '/inventory' && query.get('tab') === 'suppliers';
-    if (url === '/inventory') return (path === '/inventory' && !['requests', 'suppliers'].includes(query.get('tab') || '')) || path.startsWith('/inventory/items/');
+    if (url === '/inventory') return path === url || path.startsWith('/inventory/items/');
     return path === url || path.startsWith(`${url}/`) && url.endsWith('/requisitions') || !!vesselAccount && path === '/chief-engineer/monitoring' && url === vesselUrl('parts') || !!vesselAccount && url === vesselUrl('parts') && path.startsWith(`${url}/`);
   };
   const isKnown = page === "chief-engineer" ||
-    ["documents","crew","inventory","maintenance","reports","help"].includes(page) ||
+    ["documents","crew","inventory","requests","suppliers","maintenance","reports","help"].includes(page) ||
     page === "home" ||
     (page === "boats" && (!segments[1] || boats.includes(boat))) ||
     page === "todo" ||
@@ -752,17 +762,10 @@ export default function Dashboard({ email }: { email: string }) {
         </div>
         <nav aria-label={msg("Main navigation", "Pangunahing nabigasyon")}>
           {signing && <div><Link className={path === "/sign" ? "active" : ""} aria-current={path === "/sign" ? "page" : undefined} href="/sign" aria-label={`${msg("To sign", "Pipirmahan")}, ${signRows.length}`} title={sidebarCollapsed ? `${msg("To sign", "Pipirmahan")}, ${signRows.length}` : undefined}><span><ShellIcon name="check" /></span><span className="sidebar-link-label">{msg("To sign", "Pipirmahan")}</span>{signRows.length > 0 && <b className="sidebar-count" aria-hidden="true">{signRows.length}</b>}</Link></div>}
-          {nav.map(([icon, name, url], i) => allowed(url) && (
+          {nav.map(([icon, name, url, heading], i) => (
             <div key={url}>
-              {inventoryManager ? i === 0 && <p className="nav-label">Inventory operations</p> : vesselAccount ? i === 0 && <p className="nav-label">Vessel operations</p> : <>
-                {i === 0 && <p className="nav-label">{msg("Overview", "Pangkalahatan")}</p>}
-                {i === 1 && <p className="nav-label fleet-group-heading">{t("Fleet")}</p>}
-                {i === 2 && <p className="nav-label">{msg("Records & resources", "Mga tala at suplay")}</p>}
-                {i === 6 && <p className="nav-label">{msg("Insights", "Mga ulat")}</p>}
-                {i === 8 && <p className="nav-label">Chief Engineer</p>}
-                {i === 7 && <p className="nav-label">{msg("Workspace", "Workspace")}</p>}
-              </>}
-              {(inventoryManager || vesselAccount || i !== 1 || sidebarCollapsed) && <Link
+              {nav[i - 1]?.[3] !== heading && <p className={url === "/boats" ? "nav-label fleet-group-heading" : "nav-label"}>{heading}</p>}
+              {(url !== "/boats" || sidebarCollapsed) && <Link
                 className={navActive(url) ? "active" : ""}
                 aria-current={navActive(url) ? "page" : undefined}
                 href={url}
@@ -773,7 +776,7 @@ export default function Dashboard({ email }: { email: string }) {
                 <span className="sidebar-link-label">{t(name)}</span>
                 {linkCount(url) > 0 && <b className="sidebar-count" aria-hidden="true">{linkCount(url)}</b>}
               </Link>}
-              {!inventoryManager && !vesselAccount && i === 1 && (
+              {url === "/boats" && (
                 <div className="fleet-nav" aria-label={msg("Vessel shortcuts", "Mga shortcut ng bangka")}>
                   {boats.filter((b, index) => index < 12 || b === boat).map((b) => {
                     const tasks = boatIssues(b);
@@ -829,7 +832,7 @@ export default function Dashboard({ email }: { email: string }) {
           >
             <span className="sidebar-footer-avatar" aria-hidden="true">{vesselAccount ? `S${own}` : email.slice(0, 2).toUpperCase()}</span>
             <span className="sidebar-footer-copy">
-              <strong>{vesselAccount ? `M/TUG Sedar ${own}` : access.developer ? "Developer" : access.inventoryProfile === "inventory-manager" ? "Inventory Manager" : "Fleet Operations"}</strong>
+              <strong>{vesselAccount ? `M/TUG Sedar ${own}` : access.name || (access.developer ? "Developer" : "Office account")}</strong>
               <small>{email}</small>
             </span>
           </button>
@@ -859,7 +862,7 @@ export default function Dashboard({ email }: { email: string }) {
                  <Link href={vesselAccount ? vesselUrl() : "/"}>{msg("Workspace", "Workspace")}</Link>
               </li>
                 {boat > 0 ? <>
-                   {!vesselAccount && <li><Link href="/boats">{t("Fleet")}</Link></li>}
+                   {allowed("/boats") && <li><Link href="/boats">{t("Fleet")}</Link></li>}
                    <li>
                      {section ? <Link href={vesselAccount ? vesselUrl() : vesselLanding(access, boat)}>Sedar {boat}</Link> : <span aria-current="page">Sedar {boat}</span>}
                    </li>
@@ -870,7 +873,7 @@ export default function Dashboard({ email }: { email: string }) {
             </ol>
           </nav>}
           <div className="page-tools">
-            {inventoryManager ? <InventoryAlerts msg={msg} {...newRequests} /> : <>
+            {suppliesOnly ? <InventoryAlerts msg={msg} {...newRequests} /> : <>
             <button
               className="alert-link alert-icon"
               popoverTarget={alertsPopoverId}
@@ -905,13 +908,13 @@ export default function Dashboard({ email }: { email: string }) {
                 <div>
                   <h2 id={alertsTitleId}>{msg("Alerts", "Mga abiso")}</h2>
                   <p>
-                    {signRows.length ? msg(`${signRows.length} to sign, ${alertCount - signRows.length} other ${alertCount - signRows.length === 1 ? "task" : "tasks"}`, `${signRows.length} pipirmahan, ${alertCount - signRows.length} iba pang gawain`) : vesselAccount ? alertCount ? msg(`${alertCount} ${alertCount === 1 ? "thing" : "things"} to do`, `${alertCount} kailangang gawin`) : msg("Nothing to do right now.", "Wala kang kailangang gawin ngayon.") : issues.length
+                    {signRows.length ? msg(`${signRows.length} to sign, ${alertCount - signRows.length} other ${alertCount - signRows.length === 1 ? "task" : "tasks"}`, `${signRows.length} pipirmahan, ${alertCount - signRows.length} iba pang gawain`) : vesselAccount ? alertCount ? msg(`${alertCount} ${alertCount === 1 ? "thing" : "things"} to do`, `${alertCount} kailangang gawin`) : msg("Nothing to do right now.", "Wala kang kailangang gawin ngayon.") : alertCount
                       ? msg(
-                          `${issues.length} outstanding tasks across your fleet`,
-                          `${issues.length} natitirang gawain sa mga bangka`,
+                          `${alertCount} ${alertCount === 1 ? "thing needs" : "things need"} attention`,
+                          `${alertCount} kailangan ng pansin`,
                         )
                       : msg(
-                          "Your fleet is up to date.",
+                          "Nothing needs your attention.",
                           "Maayos ang lahat ng bangka.",
                         )}
                   </p>
@@ -930,6 +933,10 @@ export default function Dashboard({ email }: { email: string }) {
                 {signRows.map((row) => <button className="alert-item" key={`sign-${row.id}`} onClick={() => { document.getElementById(alertsPopoverId)?.hidePopover(); router.push("/sign"); }}>
                   <span className="alert-indicator amber" aria-hidden="true">!</span>
                   <div><strong>{row.data.materialForm?.purpose || row.data.title}</strong><p>Sedar {row.boat} · {row.kind}-{row.id}</p><StatusBadge status="Submitted">{msg("Needs your signature", "Kailangan ng pirma mo")}</StatusBadge></div><span aria-hidden="true">&#8250;</span>
+                </button>)}
+                {waiting.map((row) => <button className="alert-item" key={`waiting-${row.id}`} onClick={() => { document.getElementById(alertsPopoverId)?.hidePopover(); router.push("/requests"); }}>
+                  <span className="alert-indicator amber" aria-hidden="true">!</span>
+                  <div><strong>{row.data.materialForm?.purpose || row.data.title}</strong><p>Sedar {row.boat} · SR-{row.id}</p><StatusBadge status="Submitted">{msg("Needs an answer", "Kailangan ng sagot")}</StatusBadge></div><span aria-hidden="true">&#8250;</span>
                 </button>)}
                 {deliveries.map((task) => <button className="alert-item" key={task.id} onClick={() => { document.getElementById(alertsPopoverId)?.hidePopover(); router.push(task.href); }}>
                   <span className="alert-indicator amber" aria-hidden="true">!</span>
@@ -961,7 +968,7 @@ export default function Dashboard({ email }: { email: string }) {
                       <span aria-hidden="true">&#8250;</span>
                     </button>
                   ))
-                ) : !deliveries.length && !signRows.length && (
+                ) : !deliveries.length && !signRows.length && !waiting.length && (
                   <div className="alerts-empty">
                     <span aria-hidden="true">&#10003;</span>
                     <strong>{t("All good")}</strong>
@@ -1000,6 +1007,8 @@ export default function Dashboard({ email }: { email: string }) {
             <>
               {page === "chief-engineer" && <EngineerWorkspace />}
               {page === "inventory" && <UnifiedInventory />}
+              {page === "requests" && <RequestsPage />}
+              {page === "suppliers" && <SupplierDirectory key={query.get("supplier") || "all"} />}
               {path === "/maintenance/oil" && <FleetOilTable records={records} />}
               {!workspace && path !== "/maintenance/oil" && ["documents","crew","maintenance","reports","help"].includes(page) && <FleetPages page={page} records={visibleRecords} lang={lang} t={t} onOpen={open} />}
               {!isKnown ? (
@@ -1013,8 +1022,8 @@ export default function Dashboard({ email }: { email: string }) {
                       "Malapit nang maging handa ang bahaging ito.",
                     )}
                   </p>
-                  <Link className="button" href="/boats">
-                    {t("Back to boats")}
+                  <Link className="button" href={landing(access)}>
+                    {msg("Back to the dashboard", "Bumalik sa dashboard")}
                   </Link>
                 </div>
               ) : null}
@@ -1025,7 +1034,8 @@ export default function Dashboard({ email }: { email: string }) {
                   t={t}
                 />
               )}
-              {page === "home" && (
+              {page === "home" && !allowed("/boats") && <HomeCards cards={nav.filter(([, , url]) => url !== "/" && url !== "/menu" && !url.startsWith("/chief-engineer/")).map(([icon, name, url]) => ({ icon, name: url === "/chief-engineer" ? engineRoom : t(name), url, count: homeCount(url) }))} name={access.name} date={fullDay(lang === "fil" ? "fil-PH" : "en-GB")} issues={issues.slice(0, 5)} onOpen={open} badge={badge} msg={msg} />}
+              {page === "home" && allowed("/boats") && (
                 <>
                   <div className="page-heading">
                     <div>
@@ -1156,7 +1166,7 @@ export default function Dashboard({ email }: { email: string }) {
               )}
               {page !== "inventory" && boat > 0 && boats.includes(boat) && !maintenanceRoute && (workspace || vesselRecords || !["", "documents", "crew", "parts", "consumables", "requisitions"].includes(section)) && (
                 <>
-                  {vesselRecords ? null : workspace ? <div className="page-heading"><h1>{t(sectionLabel(section))} - Sedar {boat}</h1><Link href={`/boats/${boat}/${section}`}>Back to vessel</Link></div> : <VesselOverview boat={boat} section={section} records={records} lang={lang} t={t} />}
+                  {vesselRecords ? null : workspace ? <div className="page-heading"><h1>{t(sectionLabel(section))} - Sedar {boat}</h1><Link href={allowed(`/boats/${boat}`) ? `/boats/${boat}/${section}` : `/${page}`}>{allowed(`/boats/${boat}`) ? "Back to vessel" : "All boats"}</Link></div> : <VesselOverview boat={boat} section={section} records={records} lang={lang} t={t} />}
                   {!section ? (
                     <div className="overview-columns">
                       <div className="panel urgent">
@@ -1654,7 +1664,7 @@ export default function Dashboard({ email }: { email: string }) {
                             type="button"
                             aria-pressed={lang === "en"}
                             className={lang === "en" ? "chosen" : ""}
-                            disabled={!mayEdit(access, "menu")} onClick={() => setLang("en")}
+ onClick={() => setLang("en")}
                           >
                             ENGLISH
                           </button>
@@ -1662,22 +1672,22 @@ export default function Dashboard({ email }: { email: string }) {
                             type="button"
                             aria-pressed={lang === "fil"}
                             className={lang === "fil" ? "chosen" : ""}
-                            disabled={!mayEdit(access, "menu")} onClick={() => setLang("fil")}
+ onClick={() => setLang("fil")}
                           >
                             FILIPINO
                           </button>
                         </div>
                       </div>
-                    <button disabled={!mayEdit(access, "menu")} onClick={() => setLarge(!large)}>
+                    <button onClick={() => setLarge(!large)}>
                       {t("Text size")}{" "}
                       <strong>{t(large ? "Large" : "Standard")}</strong>
                     </button>
                     </section>
                     {access.id !== "local-demo" && <MyPin />}
-                    {!inventoryManager && <>
+                    {(!suppliesOnly || access.developer) && <>
                     <h2 className="settings-pages-title">{msg("More pages", "Iba pang pahina")}</h2>
                     {access.developer && <Link href="/dev">Developer dashboard</Link>}
-                    {nav.slice(2).filter(([, , url]) => url !== "/menu" && allowed(url)).map(([i, n, u]) => (
+                    {nav.slice(vesselAccount ? 2 : 0).filter(([, , url]) => !["/", "/boats", "/menu"].includes(url)).map(([i, n, u]) => (
                       <Link key={u} href={u}>
                         <span className="menu-link-label"><ShellIcon name={i} /> {t(n)}</span><span>&#8250;</span>
                       </Link>
@@ -1701,16 +1711,16 @@ export default function Dashboard({ email }: { email: string }) {
         <Link href={vesselUrl()} aria-current={captainView === "today" ? "page" : undefined}>{t("Today")}</Link>
         <Link href={`${vesselUrl()}?view=pages`} aria-current={captainView === "pages" ? "page" : undefined}>{msg("All pages", "Lahat ng pahina")}</Link>
       </nav> : <nav className="bottom-nav" aria-label={msg("Mobile navigation", "Nabigasyon sa mobile")}>
-        {(inventoryManager ? nav : [
+        {[
           ...(signing ? [["check", "To sign", "/sign"]] : []),
           ["overview", "Home", "/"],
-          ["fleet", "Boats", "/boats"],
-          ["tasks", "To do", "/todo"],
+          // Without the boats, a phone goes straight to this person's first tabs. The rest are under Settings.
+          ...(allowed("/boats") ? [["fleet", "Boats", "/boats"], ["tasks", "To do", "/todo"]] : nav.filter(([, , url]) => !["/", "/menu"].includes(url)).slice(0, signing ? 2 : 3).map(([icon, name, url]) => [icon, name === "All documents" ? "Documents" : name, url])),
           ["settings", "Settings", "/menu"],
-        ]).filter(([, , url]) => allowed(url)).map(([i, n, u]) => (
+        ].filter(([, , url]) => allowed(url)).map(([i, n, u]) => (
           <Link
-            className={(inventoryManager ? navActive(u) : path === u) || (u === "/boats" && boat) ? "active" : ""}
-            aria-current={(inventoryManager ? navActive(u) : path === u) ? "page" : u === "/boats" && boat ? "location" : undefined}
+            className={navActive(u) || (u === "/boats" && boat) ? "active" : ""}
+            aria-current={navActive(u) ? "page" : u === "/boats" && boat ? "location" : undefined}
             href={u}
             key={u}
           >

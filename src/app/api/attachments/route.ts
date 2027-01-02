@@ -1,6 +1,6 @@
 import { getAccess } from "@/lib/access";
 import { isBoat } from "@/lib/boats";
-import { mayEdit, ownBoat, sectionKey } from "@/lib/permissions";
+import { mayEdit, mayView, ownBoat, sectionKey } from "@/lib/permissions";
 import { dataset, supabase } from "@/lib/fleet-store";
 import { loadFleet } from "@/app/fleet-actions";
 export async function POST(request: Request) {
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     ];
     if (
       !["documents", "crew", "engineer", "drills", "oil"].includes(section) ||
-      !mayEdit(access, section === "engineer" ? "engineer-pms" : sectionKey(section)) ||
+      !mayEdit(access, section === "engineer" ? "engine" : section === "crew" ? "crew-papers" : sectionKey(section)) ||
       (access.assignedVessel && boat !== ownBoat(access))
     )
       return new Response("Forbidden", { status: 403 });
@@ -64,4 +64,4 @@ export async function GET(request: Request) {
   }
 }
 
-async function engineeringPhoto(id:string){const access=await getAccess();if(!access||!["engineer-pms","engineer-history","vessel-maintenance"].some(key=>access.developer||access.permissions[key as keyof typeof access.permissions].allowAccess))return false;if(access.assignedVessel && !id.startsWith(`${dataset()}/${ownBoat(access)}/`))return false;const rows=await(await supabase(`/rest/v1/engineer_state?dataset=eq.${encodeURIComponent(dataset())}${access.assignedVessel ? `&boat=eq.${ownBoat(access)}` : ""}&select=data`)).json();return rows.some((row:{data:unknown})=>JSON.stringify(row.data).includes(encodeURIComponent(id)));}
+async function engineeringPhoto(id:string){const access=await getAccess();if(!access||!mayView(access,"engine"))return false;if(access.assignedVessel && !id.startsWith(`${dataset()}/${ownBoat(access)}/`))return false;const rows=await(await supabase(`/rest/v1/engineer_state?dataset=eq.${encodeURIComponent(dataset())}${access.assignedVessel ? `&boat=eq.${ownBoat(access)}` : ""}&select=data`)).json();return rows.some((row:{data:unknown})=>JSON.stringify(row.data).includes(encodeURIComponent(id)));}

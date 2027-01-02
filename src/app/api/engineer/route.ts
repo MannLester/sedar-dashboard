@@ -1,6 +1,6 @@
 import { getAccess } from "@/lib/access";
 import { isBoat } from "@/lib/boats";
-import { mayAccess, mayEdit, ownBoat } from "@/lib/permissions";
+import { mayEdit, mayView, ownBoat } from "@/lib/permissions";
 import { dataset, supabase } from "@/lib/fleet-store";
 import { verifyPin } from "@/lib/pin-store";
 import {
@@ -24,17 +24,12 @@ export async function GET(req: Request) {
     const actor = await getAccess();
     if (
       !actor ||
-      ![
-        "/chief-engineer",
-        "/chief-engineer/pms",
-        "/chief-engineer/monitoring",
-        "/chief-engineer/pms/history",
-      ].some((p) => mayAccess(actor, p))
+      !mayView(actor, "engine")
     )
       return new Response("Forbidden", { status: 403 });
     const boat = Number(new URL(req.url).searchParams.get("boat"));
     if (!isBoat(boat) ||
-        (actor.assignedVessel && (boat !== ownBoat(actor) || !mayAccess(actor, "/chief-engineer/monitoring"))))
+        (actor.assignedVessel && boat !== ownBoat(actor)))
       return new Response("Forbidden", { status: 403 });
     const [row] = await (await supabase(query(boat))).json();
     return Response.json(row || null, {
@@ -132,7 +127,7 @@ export async function PUT(req: Request) {
       });
     const cycleReset =
       before &&
-      mayEdit(actor, "engineer-log") &&
+      mayEdit(actor, "engine") &&
       watchChecklists.every((c: PMSChecklist) => {
         const old = before.checklists.find((o: PMSChecklist) => o.id === c.id);
         return (
@@ -147,7 +142,7 @@ export async function PUT(req: Request) {
         );
       });
     if (!before) {
-      if (!mayEdit(actor, "engineer-log") && !mayEdit(actor, "engineer-pms"))
+      if (!mayEdit(actor, "engine"))
         return new Response("Read-only", { status: 403 });
     } else {
       if (
@@ -165,14 +160,14 @@ export async function PUT(req: Request) {
             data.robReceived,
             data.hydraulicOilAdded,
           ]) &&
-        !mayEdit(actor, "engineer-log") &&
+        !mayEdit(actor, "engine") &&
         !dryDockReset
       )
         return new Response("Read-only logs", { status: 403 });
       if (
         JSON.stringify(before.checklists) !==
           JSON.stringify(watchChecklists) &&
-        !mayEdit(actor, "engineer-pms") &&
+        !mayEdit(actor, "engine") &&
         !cycleReset
       )
         return new Response("Read-only PMS", { status: 403 });

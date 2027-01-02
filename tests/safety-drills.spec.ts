@@ -1,5 +1,5 @@
 import { test, expect, database } from "./fixtures";
-import { defaultPermissions } from "../src/lib/permissions";
+import { allTabs, savedLevels, type Levels } from "../src/lib/permissions";
 
 test("maintenance hub and safety drills book group the 11 mandated drills", async ({ page }) => {
   await page.goto("/boats/1/parts");
@@ -85,12 +85,12 @@ test("logging an overdue safety drill recalculates next due and persists", async
 });
 
 test("view-only maintenance permission blocks the Log Drill action", async ({ page, testAccount }) => {
-  const permissions = defaultPermissions(true);
-  permissions["maintenance"] = { allowAccess: true, allowEdits: false };
+  const levels: Levels = allTabs("edit");
+  levels.maintenance = "view"; levels.engine = "view";
   try {
     await database(`?id=eq.${testAccount.id}`, {
       method: "PATCH",
-      body: JSON.stringify({ permissions }),
+      body: JSON.stringify({ permissions: savedLevels(levels) }),
     });
     await page.goto("/boats/1/parts/drills");
     // Inspection of the record book stays available…
@@ -103,7 +103,7 @@ test("view-only maintenance permission blocks the Log Drill action", async ({ pa
   } finally {
     await database(`?id=eq.${testAccount.id}`, {
       method: "PATCH",
-      body: JSON.stringify({ permissions: defaultPermissions(true) }),
+      body: JSON.stringify({ permissions: savedLevels(allTabs("edit")) }),
     });
   }
 });

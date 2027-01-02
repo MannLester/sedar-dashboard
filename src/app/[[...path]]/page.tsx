@@ -12,6 +12,9 @@ async function AuthenticatedDashboard({ params, searchParams }: PageProps<"/[[..
   const path = "/" + ((await params).path || []).join("/");
   const session = await getAccess();
   if (!session) redirect("/login");
+  // Requests and Suppliers used to be parts of the Inventory page.
+  const tab = path === "/inventory" ? (await searchParams)?.tab : undefined, supplier = (await searchParams)?.supplier;
+  if (tab === "requests" || tab === "suppliers") redirect(`/${tab}${typeof supplier === "string" ? `?supplier=${encodeURIComponent(supplier)}` : ""}`);
   if (!mayAccess(session, path)) {
     const query = new URLSearchParams(
       Object.entries((await searchParams) ?? {}).flatMap(([key, value]) =>

@@ -5,7 +5,7 @@ import { updateLocationStock, reachedMinimum, minimumFor, describeStockEvent } f
 import { flaggedLocations, stockLevels, stockSpread, stockStatusLabel } from '../src/lib/inventory-review';
 import { stockAlerts } from '../src/lib/inventory-alerts';
 import { inventoryCapabilities } from '../src/lib/inventory-access';
-import { defaultPermissions, tugboatCrewPreset, mayAccess, mayEdit, type Access } from '../src/lib/permissions';
+import { allTabs, captainLevels, mayAccess, mayEdit, type Access } from '../src/lib/permissions';
 const base = { item: 'FF5206', date: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }), actor: 'Stock controller', remarks: '', reference: '' };
 test('transfer preserves combined stock and usage reduces onboard stock', () => {
   const transferred = postMovement(initialInventory, { ...base, type: 'Transfer', quantity: 3, from: 'Supply room', to: 'Sedar 1' });
@@ -29,18 +29,18 @@ test('receipts affect only destination and packaged items reject fractional quan
 });
 
 test('boat profile overrides requested vessel and never grants manager controls', () => {
-  const boat: Access = { id: 'boat', email: 'any@example.com', developer: false, assignedVessel: 'sedar-1', inventoryProfile: 'inventory-manager', permissions: tugboatCrewPreset() };
+  const boat: Access = { id: 'boat', email: 'any@example.com', developer: false, assignedVessel: 'sedar-1', levels: captainLevels() };
   expect(inventoryCapabilities(boat, 2)).toEqual({ kind: 'boat', location: 'Sedar 1', manage: false, use: true, request: true });
-  boat.permissions['vessel-inventory'].allowEdits = false;
+  boat.levels.inventory = 'view';
   expect(inventoryCapabilities(boat).use).toBe(false);
 });
-test('manager requires explicit profile or developer access, not shore permission alone', () => {
-  const shore: Access = { id: 'shore', email: 'manager@example.com', developer: false, permissions: defaultPermissions(true) };
-  expect(inventoryCapabilities(shore).kind).toBe('denied');
-  expect(inventoryCapabilities({ ...shore, inventoryProfile: 'inventory-manager' }).manage).toBe(true);
-  const readOnly = { ...shore, permissions: defaultPermissions(), inventoryProfile: 'inventory-manager' as const };
-  expect(inventoryCapabilities(readOnly).manage).toBe(false);
-  expect(inventoryCapabilities({ ...shore, developer: true }).kind).toBe('manager');
+test('whoever has the Inventory tab manages stock, as far as their setting allows', () => {
+  const office = (levels: Access['levels']): Access => ({ id: 'office', email: 'manager@example.com', developer: false, levels });
+  expect(inventoryCapabilities(office({ crew: 'edit' })).kind).toBe('denied');
+  expect(inventoryCapabilities(office({ inventory: 'edit' })).manage).toBe(true);
+  expect(inventoryCapabilities(office({ inventory: 'view' }))).toMatchObject({ kind: 'manager', manage: false });
+  expect(inventoryCapabilities({ ...office({}), developer: true }).kind).toBe('manager');
+  expect(allTabs('view').inventory).toBe('view');
 });
 test('zero-balance allocations survive usage and receipts allocate new onboard items', () => {
   const used = postMovement(initialInventory, { ...base, type: 'Usage', from: 'Sedar 1', quantity: 5 });
@@ -51,8 +51,8 @@ test('zero-balance allocations survive usage and receipts allocate new onboard i
   expect(allocatedItems(received, 'Sedar 1')).toContain('A4');
 });
 
-test('persisted manager profile cannot inherit non-inventory routes or mutation rights', () => {
-  const access: Access = { id: 'manager', email: 'inventory@sedar.com', developer: false, inventoryProfile: 'inventory-manager', permissions: defaultPermissions(true) };
+test('an inventory person cannot open non-inventory routes or mutation rights', () => {
+  const access: Access = { id: 'manager', email: 'inventory@sedar.com', developer: false, levels: { inventory: 'edit' } };
   expect(mayAccess(access, '/inventory')).toBe(true);
   for (const path of ['/dev', '/boats/1', '/documents', '/chief-engineer/monitoring']) expect(mayAccess(access, path)).toBe(false);
   expect(mayEdit(access, 'inventory')).toBe(true);

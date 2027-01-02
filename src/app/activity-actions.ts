@@ -2,7 +2,7 @@
 import { isBoat } from "@/lib/boats";
 import { getAccess } from "@/lib/access";
 import { dataset, supabase } from "@/lib/fleet-store";
-import { mayAccess, vesselPath } from "@/lib/permissions";
+import { mayAccess, maySee, vesselPath } from "@/lib/permissions";
 import type { RecordItem } from "@/lib/mock";
 import { vesselActivity, type VesselActivity } from "@/lib/vessel-activity";
 import { loadFleet } from "./fleet-actions";
@@ -16,7 +16,7 @@ export async function loadVesselActivity(boat: number): Promise<{ events: Vessel
   let partial = false;
   // One unavailable part should not hide the rest.
   const part = async <T,>(section: string, load: () => Promise<T>): Promise<T | undefined> => {
-    if (!mayAccess(access, vesselPath(access, boat, section))) return undefined;
+    if (section && !maySee(access, boat, section)) return undefined;
     try { return await load(); } catch { partial = true; return undefined; }
   };
   const [records, engine, requisitions, stock] = await Promise.all([

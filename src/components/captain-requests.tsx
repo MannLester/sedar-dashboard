@@ -30,7 +30,7 @@ export function CaptainRequests({ boat }: { boat: number }) {
   const params = useSearchParams(), router = useRouter();
   const opened = Number(params.get("request")) || 0;
   const home = vesselPath(access, boat, "requisitions");
-  const canEdit = mayEdit(access, "vessel-requisitions");
+  const canEdit = mayEdit(access, "requests");
   const [rows, setRows] = useState<Requisition[] | null>(null), [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;

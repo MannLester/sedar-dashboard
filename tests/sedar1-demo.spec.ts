@@ -1,5 +1,5 @@
 import { test, expect, database } from "./fixtures";
-import { defaultPermissions, tugboatCrewPreset } from "../src/lib/permissions";
+import { allTabs, captainLevels, savedLevels, type Levels } from "../src/lib/permissions";
 
 test("registered Sedar 1 account sees the shared sidebar and full vessel modules", async ({ page, context }) => {
   await context.clearCookies();
@@ -46,14 +46,10 @@ test("registered Sedar 1 account sees the shared sidebar and full vessel modules
 });
 
 test("vessel crew preset can be applied and shore audit cannot log PMS", async ({ page, testAccount }) => {
-  const permissions = defaultPermissions(true);
-  permissions["vessel-maintenance"] = { allowAccess: true, allowEdits: false };
-  // Shore accounts resolve Maintenance edits through the unmapped `maintenance` key,
-  // and the Daily Engine Monitoring page is gated by `engineer-log`.
-  permissions["maintenance"] = { allowAccess: true, allowEdits: false };
-  permissions["engineer-log"] = { allowAccess: false, allowEdits: false };
+  const levels: Levels = allTabs("edit");
+  levels.maintenance = "view"; levels.engine = "view";
   try {
-    await database(`?id=eq.${testAccount.id}`, { method: "PATCH", body: JSON.stringify({ permissions }) });
+    await database(`?id=eq.${testAccount.id}`, { method: "PATCH", body: JSON.stringify({ permissions: savedLevels(levels) }) });
     await page.goto("/boats/sedar-1");
     await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Maintenance" }).click();
     await expect(page).toHaveURL(/\/maintenance$/);
@@ -67,19 +63,16 @@ test("vessel crew preset can be applied and shore audit cannot log PMS", async (
     await expect(page.locator(".tech-header-actions")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "+ New Work Order" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Start Checklist/ }).first()).toBeDisabled();
-    await page.goto("/chief-engineer/monitoring?vessel=sedar-1");
-    // Without engineer-log access the monitoring route bounces to the fleet landing.
-    await expect(page).toHaveURL(/\/boats$/);
   } finally {
-    await database(`?id=eq.${testAccount.id}`, { method: "PATCH", body: JSON.stringify({ permissions: defaultPermissions(true) }) });
+    await database(`?id=eq.${testAccount.id}`, { method: "PATCH", body: JSON.stringify({ permissions: savedLevels(allTabs("edit")) }) });
   }
 });
 
 test("assigned vessel account sees only authorized full modules", async ({ page, testAccount }) => {
-  const permissions = tugboatCrewPreset();
-  permissions["vessel-documents"] = { allowAccess: false, allowEdits: false };
+  const levels: Levels = captainLevels();
+  levels.documents = "off";
   try {
-    await database(`?id=eq.${testAccount.id}`, { method: "PATCH", body: JSON.stringify({ assigned_vessel: "sedar-1", permissions }) });
+    await database(`?id=eq.${testAccount.id}`, { method: "PATCH", body: JSON.stringify({ assigned_vessel: "sedar-1", permissions: savedLevels(levels) }) });
     await page.goto("/boats/sedar-1");
     const nav = page.getByRole("navigation", { name: "Main navigation" });
     await expect(nav.getByRole("link", { name: "Documents" })).toHaveCount(0);
@@ -91,6 +84,6 @@ test("assigned vessel account sees only authorized full modules", async ({ page,
     await page.goto("/boats/2");
     await expect(page).toHaveURL(/\/boats\/sedar-1$/);
   } finally {
-    await database(`?id=eq.${testAccount.id}`, { method: "PATCH", body: JSON.stringify({ assigned_vessel: null, permissions: defaultPermissions(true) }) });
+    await database(`?id=eq.${testAccount.id}`, { method: "PATCH", body: JSON.stringify({ assigned_vessel: null, permissions: savedLevels(allTabs("edit")) }) });
   }
 });

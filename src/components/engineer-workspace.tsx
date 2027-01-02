@@ -138,7 +138,7 @@ function Pages() {
   }, [path, activeId]);
   const editable = mayEdit(
     access,
-    path.includes("pms") ? "engineer-pms" : "engineer-log",
+    path.includes("pms") ? "engine" : "engine",
   );
   if (!permitted) return <p role="alert">This engineering page is not available for your vessel account.</p>;
   return (

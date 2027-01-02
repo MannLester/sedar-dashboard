@@ -1,9 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { boatJobs, dispatchState, manilaNow, moveDispatch, newDispatch, type DispatchInput } from "../src/lib/dispatch";
-import { defaultPermissions, mayDispatch, mayReportJob, tugboatCrewPreset, vesselPath, type Access } from "../src/lib/permissions";
+import { allTabs, captainLevels, mayDispatch, mayReportJob, vesselPath, type Access } from "../src/lib/permissions";
 
 const now = "2027-01-02T07:00", input: DispatchInput = { job: " Harbor assist ", destination: "Subic Bay", customer: "", notes: "", when: "2027-01-02T06:30", now: true };
-const access = (extra: Partial<Access>): Access => ({ id: "x", email: "x", developer: false, permissions: defaultPermissions(true), assignedVessel: null, ...extra });
+const access = (extra: Partial<Access>): Access => ({ id: "x", email: "x", developer: false, levels: allTabs("edit"), assignedVessel: null, ...extra });
 
 test("a job is planned, started and finished in that order only", () => {
   const plan = newDispatch({ ...input, now: false, when: "2027-01-03T06:00" }, 4, "a", "office", now);
@@ -24,8 +24,8 @@ test("times must fit what was chosen", () => {
   expect(manilaNow(new Date("2027-01-01T23:05:00Z"))).toBe("2027-01-02T07:05");
 });
 test("the office sends boats, and a boat reports only its own job", () => {
-  const ten = access({ assignedVessel: "sedar-10", permissions: tugboatCrewPreset() });
-  expect([mayDispatch(access({})), mayDispatch(access({ permissions: defaultPermissions() })), mayDispatch(ten)]).toEqual([true, false, false]);
+  const ten = access({ assignedVessel: "sedar-10", levels: captainLevels() });
+  expect([mayDispatch(access({})), mayDispatch(access({ levels: allTabs("view") })), mayDispatch(ten)]).toEqual([true, false, false]);
   expect([mayReportJob(ten, 10), mayReportJob(ten, 1), mayReportJob(access({}), 10)]).toEqual([true, false, false]);
   expect(vesselPath(ten, 10, "dispatch")).toBe("/boats/sedar-10");
 });

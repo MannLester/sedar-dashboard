@@ -4,8 +4,7 @@ import { redirect } from "next/navigation";
 import { accountsRequest, clearSession, setSession, type Account } from "@/lib/auth";
 import { hashPassword, verifyPassword } from "@/lib/auth-crypto";
 import { getAccess } from "@/lib/access";
-import { landing } from "@/lib/permissions";
-import { developerEmail } from "@/lib/permissions";
+import { developerEmail, landing, savedLevels } from "@/lib/permissions";
 
 export type AuthState = { error?: string; email?: string };
 
@@ -24,7 +23,8 @@ async function authenticate(form: FormData, signup: boolean): Promise<AuthState>
     if (signup) {
       const response = await accountsRequest("?select=id,email", {
         method: "POST",
-        body: JSON.stringify({ email, password_hash: await hashPassword(password) }),
+        // Nothing is open until the administrator chooses this person's tabs.
+        body: JSON.stringify({ email, password_hash: await hashPassword(password), permissions: savedLevels({}) }),
       });
       if (response.status === 409)
         return { error: "This email already has an account. Sign in instead.", email };

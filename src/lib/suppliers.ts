@@ -57,8 +57,9 @@ export function saveLink(book: SupplierBook, supplierId: string, itemId: string,
   if (!book.suppliers.some((s) => s.id === supplierId) || !stockItems.some((i) => i.id === itemId)) throw Error("Choose a supplier and an item from the list.");
   if (terms.price !== undefined && (!Number.isFinite(terms.price) || terms.price < 0)) throw Error("Enter a valid price, or leave it blank.");
   if (terms.leadDays !== undefined && (!Number.isInteger(terms.leadDays) || terms.leadDays < 0)) throw Error("Enter delivery time in whole days, or leave it blank.");
-  const link: SupplierLink = { supplierId, itemId, price: terms.price, leadDays: terms.leadDays, preferred: terms.preferred, updatedAt: supplierDay() };
-  const same = (l: SupplierLink) => l.supplierId === supplierId && l.itemId === itemId;
+  const same = (l: SupplierLink) => l.supplierId === supplierId && l.itemId === itemId, before = book.links.find(same);
+  // "Updated" is the day of the price, so changing only the delivery time leaves it alone.
+  const link: SupplierLink = { supplierId, itemId, price: terms.price, leadDays: terms.leadDays, preferred: terms.preferred, updatedAt: before && before.price === terms.price ? before.updatedAt : supplierDay() };
   const others = terms.preferred ? book.links.map((l) => l.itemId === itemId && l.preferred && !same(l) ? { ...l, preferred: false } : l) : book.links;
   return { ...book, links: others.some(same) ? others.map((l) => same(l) ? link : l) : [...others, link] };
 }
@@ -129,4 +130,15 @@ export function applySupplierOperation(book: SupplierBook, operation: SupplierOp
   if (operation.type === "preferred") return setPreferred(book, operation.supplierId, operation.itemId, operation.preferred === true);
   if (operation.type === "remove-link") return removeLink(book, operation.supplierId, operation.itemId);
   throw Error("Unknown supplier change.");
+}
+
+/** The list for someone who may see suppliers but not what they charge. */
+export const withoutPrices = (book: SupplierBook): SupplierBook => ({ ...book, links: book.links.map((link) => ({ ...link, price: undefined })) });
+/** Limits a change to what this account may edit: the suppliers, their prices, or both. A price that was hidden stays as it is. */
+export function withinPriceAccess(book: SupplierBook, operation: SupplierOperation, edit: boolean, prices: boolean): SupplierOperation {
+  if (edit && prices) return operation;
+  const before = operation.type === "link" ? book.links.find((link) => link.supplierId === operation.supplierId && link.itemId === operation.itemId) : undefined;
+  if (edit) return operation.type === "link" ? { ...operation, terms: { ...operation.terms, price: before?.price } } : operation;
+  if (operation.type !== "link" || !before || operation.newSupplier) throw Error("You can only change prices.");
+  return { ...operation, terms: { price: operation.terms.price, leadDays: before.leadDays, preferred: before.preferred } };
 }

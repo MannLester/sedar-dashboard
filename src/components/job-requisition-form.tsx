@@ -57,7 +57,7 @@ export function JobRequisitionForm({ boat, onSent, revise }: { boat: number; onS
   const [value, setValue] = useState({ doneBy: form?.suggested || "", location: form?.location || "", department: form?.department || "", problem: old ? jobProblem(old) : "", workSpec: form?.workSpec || "", remarks: form?.remarks || "", name: form?.requesterName || "", system: old?.system || "", priority: old?.priority || "", needed: old?.targetDate || "" });
   const [kept, setKept] = useState(old?.attachments || []), [files, setFiles] = useState<File[]>([]);
   const [signature, setSignature] = useState<RequestSignature>([]), [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const editable = mayEdit(access, "vessel-maintenance") && access.id !== "local-demo";
+  const editable = mayEdit(access, "requests") && access.id !== "local-demo";
   const field = (key: keyof typeof value) => ({ value: value[key], onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => { setValue((all) => ({ ...all, [key]: event.target.value })); setError(""); } });
   const addFiles = (incoming: File[]) => {
     if (kept.length + files.length + incoming.length > 5 || incoming.some((file) => file.size > 5000000)) return setError("Choose up to five files, each no larger than 5 MB.");

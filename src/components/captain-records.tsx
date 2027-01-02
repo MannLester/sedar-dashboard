@@ -7,7 +7,7 @@ import { attachmentUrl } from "@/lib/attachments";
 import { recordReason, type Words } from "@/lib/captain-today";
 import { documentExpiry, documentGroup } from "@/lib/documents";
 import type { RecordItem } from "@/lib/mock";
-import { mayEdit, vesselPath } from "@/lib/permissions";
+import { mayEdit, mayView, vesselPath } from "@/lib/permissions";
 import { useAccess } from "./access-provider";
 import { CrewDrills } from "./drill-attendance";
 import { FoldList } from "./fold-list";
@@ -24,7 +24,8 @@ type Props = {
 export function CaptainRecords({ mode, boat, records, lang, saving, onAdd, onUpload, onRenew }: Props) {
   const access = useAccess();
   const crew = mode === "crew", home = vesselPath(access, boat, mode);
-  const canEdit = mayEdit(access, crew ? "vessel-crew" : "vessel-documents");
+  // Adding a person and changing their papers are two settings.
+  const canAdd = mayEdit(access, crew ? "crew" : "documents"), canEdit = mayEdit(access, crew ? "crew-papers" : "documents"), papers = !crew || mayView(access, "crew-papers");
   const say = ([en, fil]: Words) => lang === "fil" ? fil : en;
   const opened = useSearchParams().get("record");
   const [search, setSearch] = useState("");
@@ -35,7 +36,7 @@ export function CaptainRecords({ mode, boat, records, lang, saving, onAdd, onUpl
     return date ? new Intl.DateTimeFormat(lang === "fil" ? "fil-PH" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(date) : "";
   };
   const group = (record: RecordItem) => { const value = documentGroup(record); return value === "Expired" ? "expired" : value === "Expiring soon" ? "soon" : "fine"; };
-  const reason = (record: RecordItem) => group(record) !== "fine" ? say(recordReason(record)) : record.days === undefined ? say(crew ? ["No expiry date recorded", "Walang nakatalang petsa ng pagkapaso"] : ["Does not expire", "Walang pagkapaso"]) : say([`Good until ${expiry(record)}`, `Maayos hanggang ${expiry(record)}`]);
+  const reason = (record: RecordItem) => !papers ? record.detail : group(record) !== "fine" ? say(recordReason(record)) : record.days === undefined ? say(crew ? ["No expiry date recorded", "Walang nakatalang petsa ng pagkapaso"] : ["Does not expire", "Walang pagkapaso"]) : say([`Good until ${expiry(record)}`, `Maayos hanggang ${expiry(record)}`]);
   const renewing = (record: RecordItem) => record.renewal ? say([". Renewal started.", ". Sinimulan na ang renewal."]) : "";
 
   const record = opened ? all.find((item) => item.id === opened) : undefined;
@@ -43,7 +44,7 @@ export function CaptainRecords({ mode, boat, records, lang, saving, onAdd, onUpl
     <Link className={styles.back} href={home}><span aria-hidden="true">←</span> {say(crew ? ["Back to Crew", "Bumalik sa mga tauhan"] : ["Back to Documents", "Bumalik sa mga dokumento"])}</Link>
     {!record ? <p className={styles.empty}>{say(["This record is no longer here.", "Wala na rito ang talang ito."])}</p> : <>
       <div><h1>{record.name}</h1>{crew && record.role && <p className={styles.role}>{record.role}</p>}</div>
-      <p className={styles.state} data-group={group(record)}>{crew && record.days !== undefined && group(record) !== "fine" ? say(["Crew papers: ", "Papeles: "]) : ""}{reason(record)}{renewing(record)}</p>
+      {papers && <p className={styles.state} data-group={group(record)}>{crew && record.days !== undefined && group(record) !== "fine" ? say(["Crew papers: ", "Papeles: "]) : ""}{reason(record)}{renewing(record)}</p>}
 
       {canEdit && (group(record) !== "fine" || record.renewal) ? <section>
         <h2>{say(["What to do", "Ano ang gagawin"])}</h2>
@@ -58,18 +59,18 @@ export function CaptainRecords({ mode, boat, records, lang, saving, onAdd, onUpl
       <section>
         <h2>{say(["Details", "Detalye"])}</h2>
         <dl className={today.box}>
-          <div><dt>{say(["Expiry date", "Petsa ng pagkapaso"])}</dt><dd>{expiry(record) || say(crew ? ["Not recorded", "Hindi nakatala"] : ["None", "Wala"])}</dd></div>
+          {papers && <div><dt>{say(["Expiry date", "Petsa ng pagkapaso"])}</dt><dd>{expiry(record) || say(crew ? ["Not recorded", "Hindi nakatala"] : ["None", "Wala"])}</dd></div>}
           {record.detail && <div><dt>{say(crew ? ["Onboard", "Pagsakay"] : ["Issued by or number", "Nagbigay o numero"])}</dt><dd>{record.detail}</dd></div>}
         </dl>
       </section>
 
-      <section>
+      {papers && <section>
         <h2>{say(["Saved copies", "Mga naka-save na kopya"])}</h2>
         {record.attachments?.length ? <ul className={styles.copies}>{record.attachments.map((id, index) => <li key={id}><a href={attachmentUrl(id)} target="_blank" rel="noreferrer">
           <Image unoptimized src={attachmentUrl(id)} width={96} height={72} alt="" />{index ? say([`Old copy ${index}`, `Lumang kopya ${index}`]) : say(["Open the newest copy", "Buksan ang pinakabagong kopya"])}</a></li>)}</ul>
           : <p className={styles.empty}>{say(["No copy saved yet.", "Wala pang naka-save na kopya."])}</p>}
         {canEdit && group(record) === "fine" && !record.renewal && <button type="button" onClick={() => onUpload(record)}>{say(["Upload new copy", "I-upload ang bagong kopya"])}</button>}
-      </section>
+      </section>}
 
       {crew && <CrewDrills person={record} records={records} say={say} />}
 
@@ -80,11 +81,11 @@ export function CaptainRecords({ mode, boat, records, lang, saving, onAdd, onUpl
   const words = search.trim().toLowerCase();
   const shown = all.filter((item) => `${item.name} ${item.role || ""} ${item.detail}`.toLowerCase().includes(words));
   const groups: { id: string; title: Words }[] = [
-    { id: "expired", title: ["Expired", "Paso na"] }, { id: "soon", title: ["Expiring soon", "Malapit nang mapaso"] }, { id: "fine", title: ["No action needed", "Walang kailangang gawin"] },
+    { id: "expired", title: ["Expired", "Paso na"] }, { id: "soon", title: ["Expiring soon", "Malapit nang mapaso"] }, { id: "fine", title: papers ? ["No action needed", "Walang kailangang gawin"] : ["Everyone onboard", "Lahat ng tauhan"] },
   ];
   return <div className={today.page}>
     <div className={styles.head}><h1>{say(crew ? ["Crew", "Mga tauhan"] : ["Documents", "Mga dokumento"])}</h1>
-      {canEdit && <button type="button" onClick={onAdd}><span aria-hidden="true">+</span> {say(crew ? ["Add a crew member", "Magdagdag ng tauhan"] : ["Add a document", "Magdagdag ng dokumento"])}</button>}</div>
+      {canAdd && <button type="button" onClick={onAdd}><span aria-hidden="true">+</span> {say(crew ? ["Add a crew member", "Magdagdag ng tauhan"] : ["Add a document", "Magdagdag ng dokumento"])}</button>}</div>
     {all.length > 6 && <label className={styles.search}><span>{say(crew ? ["Find a name or position", "Maghanap ng pangalan o posisyon"] : ["Find a document", "Maghanap ng dokumento"])}</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>}
     {!shown.length && <p role="status" className={styles.empty}>{words ? say(["Nothing found. Try another word.", "Walang nahanap. Subukan ang ibang salita."]) : say(["Nothing recorded yet.", "Wala pang nakatala."])}</p>}
     {groups.map(({ id, title }) => {

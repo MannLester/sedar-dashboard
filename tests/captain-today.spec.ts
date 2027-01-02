@@ -4,10 +4,10 @@ import { captainJobs, captainTasks } from "../src/lib/captain-today";
 import { boatStockRecords } from "../src/lib/inventory-alerts";
 import { initialInventory } from "../src/lib/inventory-review";
 import { expiryDays, status, type RecordItem } from "../src/lib/mock";
-import { defaultPermissions, tugboatCrewPreset, type Access } from "../src/lib/permissions";
+import { allTabs, captainLevels, type Access } from "../src/lib/permissions";
 
-const crew: Access = { id: "x", email: "c@x", developer: false, permissions: tugboatCrewPreset(), assignedVessel: "sedar-1" };
-const viewer: Access = { ...crew, permissions: defaultPermissions() };
+const crew: Access = { id: "x", email: "c@x", developer: false, levels: captainLevels(), assignedVessel: "sedar-1" };
+const viewer: Access = { ...crew, levels: allTabs("view") };
 const day = "2026-12-30";
 const row = (id: string, section: string, extra: Partial<RecordItem>) => ({ id, boat: 1, section, name: id, detail: "", history: [], ...extra }) as RecordItem;
 const records = [

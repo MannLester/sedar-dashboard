@@ -4,7 +4,7 @@ import { StatusBadge } from "./status-badge";
 
 import { usePathname } from "next/navigation";
 import { useAccess } from "./access-provider";
-import { mayEdit } from "@/lib/permissions";
+import { mayEdit, mayView } from "@/lib/permissions";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { ShellIcon } from "@/components/shell-icon";
 import { openAttachment } from "@/lib/attachments";
@@ -47,10 +47,12 @@ export function VesselRecordWorkspace({
   const onVesselPage = usePathname().startsWith("/boats/");
   const viewerAccess = useAccess();
   // Fleet staff only view here and edit in the fleet workspace; the vessel's own account edits in place.
-  const mayChange = mayEdit(viewerAccess, crew ? "vessel-crew" : "vessel-documents");
+  const mayChange = mayEdit(viewerAccess, crew ? "crew" : "documents");
   const inVessel = onVesselPage && (!viewerAccess.assignedVessel || !mayChange);
   const Heading = onVesselPage ? "h1" : "h2";
   const canEdit = !inVessel && mayChange;
+  // A person and their papers are two settings: someone may keep the crew list without seeing the papers.
+  const papers = !crew || mayView(viewerAccess, "crew-papers"), paperEdit = crew ? mayEdit(viewerAccess, "crew-papers") && !(onVesselPage && !viewerAccess.assignedVessel) : canEdit;
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All");
   const [role, setRole] = useState("");
@@ -101,7 +103,7 @@ export function VesselRecordWorkspace({
   const documents = records.filter((record) => record.boat === boat && record.section === mode);
   const needsReview = (record: RecordItem) => (daysLeft(record) ?? Infinity) <= 30;
   const reviewGroup = (record: RecordItem) => needsReview(record) ? "Needs review" : record.days === undefined ? "Not recorded" : "No expiry flags";
-  const activeFilters = crew ? ["All", "Needs review", "No expiry flags", "Not recorded"] : filters;
+  const activeFilters = !papers ? ["All"] : crew ? ["All", "Needs review", "No expiry flags", "Not recorded"] : filters;
   const visible = documents.filter((record) =>
     (filter === "All" || (crew ? reviewGroup(record) : documentGroup(record)) === filter) &&
     (!crew || !role || record.role === role) &&
@@ -148,8 +150,8 @@ export function VesselRecordWorkspace({
   }
 
   // The next step comes first: start the renewal, then upload the new copy.
-  const startRenewal = !!selected && canEdit && needsReview(selected) && !selected.renewal;
-  const renewButton = selected && <button type="button" className={startRenewal ? "primary" : undefined} onClick={() => onRenew(selected)} hidden={inVessel} disabled={!canEdit || selected.renewal}>
+  const startRenewal = !!selected && paperEdit && needsReview(selected) && !selected.renewal;
+  const renewButton = selected && <button type="button" className={startRenewal ? "primary" : undefined} onClick={() => onRenew(selected)} hidden={!paperEdit} disabled={selected.renewal}>
                 {selected.renewal ? msg("Renewal started", "Sinimulan ang renewal") : t("I have started the renewal")}
               </button>;
 
@@ -159,7 +161,7 @@ export function VesselRecordWorkspace({
         <div>
           <Heading id={`${id}-heading`}>{t(crew ? "Crew" : "Documents")}</Heading>
           <p>{crew
-            ? msg(`Sedar ${boat} · ${documents.length} assigned · ${attentionCount} ${attentionCount === 1 ? "record needs" : "records need"} review`, `Sedar ${boat} · ${documents.length} tauhan · ${attentionCount} talang kailangang suriin`)
+            ? !papers ? msg(`Sedar ${boat} · ${documents.length} assigned`, `Sedar ${boat} · ${documents.length} tauhan`) : msg(`Sedar ${boat} · ${documents.length} assigned · ${attentionCount} ${attentionCount === 1 ? "record needs" : "records need"} review`, `Sedar ${boat} · ${documents.length} tauhan · ${attentionCount} talang kailangang suriin`)
             : msg(`Sedar ${boat} · ${documents.length} documents · ${attentionCount} need attention`, `Sedar ${boat} · ${documents.length} dokumento · ${attentionCount} kailangan ng pansin`)}</p>
         </div>
         <button className="primary" type="button" hidden={inVessel} disabled={!canEdit} onClick={onAdd}><span aria-hidden="true">+</span> {t(crew ? "Add a crew member" : "Add a document")}</button>
@@ -188,13 +190,13 @@ export function VesselRecordWorkspace({
             {[...new Set(documents.map((record) => record.role).filter((value): value is string => Boolean(value)))].sort().map((value) => <option key={value}>{value}</option>)}
           </select>
         </label>}
-        <label className={styles.sort}>
+        {papers && <label className={styles.sort}>
           <span className="sr-only">{crew ? msg("Sort crew", "Ayusin ang tauhan") : msg("Sort documents", "Ayusin ang mga dokumento")}</span>
           <select value={sort} onChange={(event) => setSort(event.target.value)}>
             <option value="expiry">{crew ? msg("Needs review first", "Unahin ang kailangang suriin") : msg("Expiry soonest", "Pinakamalapit na pagkapaso")}</option>
             <option value="name">{crew ? msg("Crew name", "Pangalan ng tauhan") : msg("Document name", "Pangalan ng dokumento")}</option>
           </select>
-        </label>
+        </label>}
       </div>
       {(query || filter !== "All" || role) && <div className={styles.filterSummary}>
         <span role="status">{crew ? msg(`${visible.length} of ${documents.length} crew members`, `${visible.length} sa ${documents.length} tauhan`) : msg(`${visible.length} of ${documents.length} documents`, `${visible.length} sa ${documents.length} dokumento`)}</span>
@@ -208,7 +210,7 @@ export function VesselRecordWorkspace({
             <thead><tr>
               <th scope="col">{crew ? msg("Crew member", "Tauhan") : msg("Document / issuer or reference", "Dokumento / tagapagbigay o sanggunian")}</th>
               <th scope="col">{crew ? msg("Role", "Tungkulin") : msg("Expiry date", "Petsa ng pagkapaso")}</th>
-              <th scope="col">{crew ? msg("Credential check", "Pagsusuri ng tala") : msg("Status", "Katayuan")}</th>
+              {papers && <th scope="col">{crew ? msg("Credential check", "Pagsusuri ng tala") : msg("Status", "Katayuan")}</th>}
               <th scope="col"><span className="sr-only">{msg("Open", "Buksan")}</span></th>
             </tr></thead>
             <tbody>
@@ -224,7 +226,7 @@ export function VesselRecordWorkspace({
                     <span>{crew ? record.role || msg("Not recorded", "Hindi nakatala") : formatDate(record)}</span>
                     {!crew && record.days !== undefined && <small data-status={documentGroup(record)}>{timeLabel(record)}</small>}
                   </td>
-                  <td className={styles.statusCell}>{stateBadge(record)}{crew && needsReview(record) && <small>{timeLabel(record)}</small>}{record.renewal && <small>{msg("Renewal started", "Sinimulan ang renewal")}</small>}</td>
+                  {papers && <td className={styles.statusCell}>{stateBadge(record)}{crew && needsReview(record) && <small>{timeLabel(record)}</small>}{record.renewal && <small>{msg("Renewal started", "Sinimulan ang renewal")}</small>}</td>}
                   <td className={styles.actionCell}>
                     <button type="button" className={styles.openDocument} onClick={() => onSelect(record)} aria-label={msg("View details", "Tingnan ang detalye")} aria-describedby={`${id}-${record.id}`} title={record.name}><span aria-hidden="true">→</span></button>
                   </td>
@@ -258,13 +260,13 @@ export function VesselRecordWorkspace({
             </div>
             <h2 id={`${id}-selected-title`}>{selected.name}</h2>
             {crew && <p className={styles.memberRole}>{selected.role || msg("Role not recorded", "Hindi nakatala ang tungkulin")} · Sedar {boat}</p>}
-            <div className={styles.selectedStatus}>{stateBadge(selected)}<span>{timeLabel(selected)}</span></div>
-            {crew && <p className={styles.disclaimer}>{msg("Credential type is not specified in this record. Expiry flags are not a qualification or manning assessment.", "Hindi tinukoy ang uri ng kredensyal. Ang babala sa pagkapaso ay hindi pagtatasa ng kwalipikasyon o kinakailangang tauhan.")}</p>}
+            {papers && <div className={styles.selectedStatus}>{stateBadge(selected)}<span>{timeLabel(selected)}</span></div>}
+            {crew && papers && <p className={styles.disclaimer}>{msg("Credential type is not specified in this record. Expiry flags are not a qualification or manning assessment.", "Hindi tinukoy ang uri ng kredensyal. Ang babala sa pagkapaso ay hindi pagtatasa ng kwalipikasyon o kinakailangang tauhan.")}</p>}
             <dl className={styles.facts}>
-              <div><dt>{msg("Expiry date", "Petsa ng pagkapaso")}</dt><dd>{formatDate(selected)}</dd></div>
+              {papers && <div><dt>{msg("Expiry date", "Petsa ng pagkapaso")}</dt><dd>{formatDate(selected)}</dd></div>}
               <div><dt>{crew ? msg("Assignment note", "Tala ng pagtatalaga") : msg("Issuer / reference", "Tagapagbigay / sanggunian")}</dt><dd>{selected.detail}</dd></div>
             </dl>
-            {canEdit && needsReview(selected) && <div className={styles.renewSteps}>
+            {paperEdit && needsReview(selected) && <div className={styles.renewSteps}>
               <strong>{msg("What to do", "Ano ang gagawin")}</strong>
               <ol>
                 <li data-done={selected.renewal || undefined}>{selected.renewal ? msg("Renewal started.", "Nasimulan na ang renewal.") : msg("Arrange the renewal, then tap “I have started the renewal”.", "Asikasuhin ang renewal, saka pindutin ang “Sinimulan ko na ang pag-renew”.")}</li>
@@ -273,24 +275,24 @@ export function VesselRecordWorkspace({
             </div>}
             <div className={styles.actions}>
               {startRenewal && renewButton}
-              <button ref={uploadRef} hidden={inVessel} disabled={!canEdit} type="button" className={startRenewal ? undefined : "primary"} onClick={(event) => { actionTriggerRef.current = event.currentTarget; onUpload(); }}>{t("Upload new copy")}</button>
+              <button ref={uploadRef} hidden={!paperEdit} type="button" className={startRenewal ? undefined : "primary"} onClick={(event) => { actionTriggerRef.current = event.currentTarget; onUpload(); }}>{t("Upload new copy")}</button>
               {!startRenewal && renewButton}
               {crew && onMove && <button hidden={inVessel} disabled={!canEdit} type="button" onClick={(event) => { actionTriggerRef.current = event.currentTarget; onMove(); }}>{t("Move to another boat")}</button>}
             </div>
-            <h3>{t("Current and past copies")}</h3>
+            {papers && <><h3>{t("Current and past copies")}</h3>
             {selected.attachments?.length
               ? selected.attachments.map((attachment, index) => (
                   <button type="button" className={styles.download} key={attachment} disabled={downloading !== null} onClick={() => downloadCopy(attachment, index)}>
                     <ShellIcon name="documents" />{msg("Download copy", "I-download ang kopya")} {index + 1}
                   </button>
                 ))
-              : <p className={styles.noFile}>{msg("No file uploaded yet. Upload a copy to keep it with this record.", "Wala pang na-upload na file. Mag-upload ng kopya para sa talang ito.")}</p>}
+              : <p className={styles.noFile}>{msg("No file uploaded yet. Upload a copy to keep it with this record.", "Wala pang na-upload na file. Mag-upload ng kopya para sa talang ito.")}</p>}</>}
             {crew && <CrewDrills heading="h3" person={selected} records={records} say={([en, fil]) => msg(en, fil)} />}
-            <h3>{t("History")}</h3>
+            {papers && <h3>{t("History")}</h3>}
             {selected.history.map((entry, index) => (
               <div className={`history ${styles.historyItem}`} key={`${entry}-${index}`}><span className="history-dot" aria-hidden="true" /><strong>{entry}</strong></div>
             ))}
-            <button type="button" className={styles.print} onClick={() => window.print()}>{t("Print history")}</button>
+            <button type="button" hidden={!papers} className={styles.print} onClick={() => window.print()}>{t("Print history")}</button>
           </aside>
         </>}
       </div>

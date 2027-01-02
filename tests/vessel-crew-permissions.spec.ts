@@ -1,22 +1,15 @@
 import { test, expect } from "@playwright/test";
-import { mayAccess, mayEdit, tugboatCrewPreset, vesselPath, type Access } from "../src/lib/permissions";
+import { captainLevels, mayAccess, mayEdit, vesselPath, type Access, type Levels } from "../src/lib/permissions";
 
-const crew = (change = {}) => ({ id: "crew", email: "crew@example.com", developer: false, assignedVessel: "sedar-1", permissions: { ...tugboatCrewPreset(), ...change } }) as unknown as Access;
+const crew = (change: Levels = {}): Access => ({ id: "crew", email: "crew@example.com", developer: false, assignedVessel: "sedar-1", levels: { ...captainLevels(), ...change } });
 
 test("vessel crew who may edit Maintenance can save the engine log and PMS checklists", () => {
-  expect(mayEdit(crew(), "engineer-log")).toBe(true);
-  expect(mayEdit(crew(), "engineer-pms")).toBe(true);
+  expect(mayEdit(crew(), "engine")).toBe(true);
+  expect(mayEdit(crew({ maintenance: "view" }), "engine")).toBe(false);
 });
-
-test("view-only Maintenance keeps checklists and logs read-only", () => {
-  const viewer = crew({ "vessel-maintenance": { allowAccess: true, allowEdits: false } });
-  expect(mayEdit(viewer, "engineer-log")).toBe(false);
-  expect(mayEdit(viewer, "engineer-pms")).toBe(false);
-});
-
 test("vessel crew gain no other engineering or fleet rights", () => {
-  for (const key of ["engineer", "engineer-history", "documents", "crew", "inventory", "maintenance"] as const) expect(mayEdit(crew(), key)).toBe(false);
-  expect(mayAccess(crew(), "/chief-engineer/pms")).toBe(false);
-  expect(mayAccess(crew(), "/boats/2/documents")).toBe(false);
-  expect(mayAccess(crew(), vesselPath(crew(), 1, "documents"))).toBe(true);
+  const all = crew({ fleet: "edit", suppliers: "edit", reports: "view", engine: "edit", "supplier-prices": "edit" });
+  for (const key of ["fleet", "dispatch", "suppliers", "supplier-prices", "reports"] as const) expect(mayEdit(all, key)).toBe(false);
+  for (const path of ["/", "/boats", "/boats/1", "/boats/2/documents", "/documents", "/suppliers", "/requests", "/chief-engineer", "/chief-engineer/pms", "/dev"]) expect(mayAccess(all, path), path).toBe(false);
+  expect(mayAccess(all, vesselPath(all, 1, "documents"))).toBe(true);
 });

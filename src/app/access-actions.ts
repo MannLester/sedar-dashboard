@@ -4,28 +4,29 @@ import { getAccess } from "@/lib/access";
 import { asVessel, isBoat, vesselNumber } from "@/lib/boats";
 import { accountsRequest } from "@/lib/auth";
 import { hashPassword } from "@/lib/auth-crypto";
-import { mayEdit, permissionGroups, normalizePermissions, tugboatCrewPreset, type AssignedVessel, type TabKey, type Permissions } from "@/lib/permissions";
+import { accountLevels, captainLevels, mayEdit, savedLevels, type AccessKey, type AssignedVessel, type Levels } from "@/lib/permissions";
 
 export async function currentAccess() { return getAccess(); }
 
-export async function authorizeEdits(keys: TabKey[]) {
+export async function authorizeEdits(keys: AccessKey[]) {
   const access = await getAccess();
-  const allowed = new Set(permissionGroups.flatMap(group => group.tabs.map(([key]) => key)));
-  return !!access && keys.length > 0 && keys.every(key => allowed.has(key) && mayEdit(access, key));
+  return !!access && keys.length > 0 && keys.every((key) => mayEdit(access, key));
 }
 
-export async function saveUserPermissions(id: string, permissions: Permissions, assignedVessel?: AssignedVessel) {
+export async function saveUserLevels(id: string, levels: Levels, assignedVessel?: AssignedVessel) {
   const actor = await getAccess();
   if (!actor?.developer) throw new Error("Developer access is required.");
   if (id === actor.id) throw new Error("Developer permissions cannot be changed.");
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Invalid account.");
   if (assignedVessel && !isBoat(vesselNumber(assignedVessel))) throw new Error("Invalid vessel assignment.");
   const query = new URLSearchParams({ id: `eq.${id}`, role: "eq.member", select: "id,permissions,assigned_vessel" });
-  const response = await accountsRequest(`?${query}`, { method: "PATCH", body: JSON.stringify({ permissions: normalizePermissions(permissions), ...(assignedVessel !== undefined ? { assigned_vessel: assignedVessel } : {}) }) });
+  // The older manager markers only matter for accounts that have no saved levels, and a boat account may not carry them.
+  const scope = assignedVessel === undefined ? {} : { assigned_vessel: assignedVessel, ...(assignedVessel ? { inventory_profile: null, documents_manager: false } : {}) };
+  const response = await accountsRequest(`?${query}`, { method: "PATCH", body: JSON.stringify({ permissions: savedLevels(levels), ...scope }) });
   if (!response.ok) throw new Error("Unable to save permissions. Please try again.");
   const [updated] = await response.json();
   if (!updated) throw new Error("This account cannot be changed.");
-  return { permissions: normalizePermissions(updated.permissions), assignedVessel: asVessel(updated.assigned_vessel) };
+  return { levels: accountLevels(updated), assignedVessel: asVessel(updated.assigned_vessel) };
 }
 
 export async function registerVesselAccount(emailInput: string, password: string, assignedVessel: AssignedVessel, nameInput = "") {
@@ -41,7 +42,7 @@ export async function registerVesselAccount(emailInput: string, password: string
     method: "POST",
     body: JSON.stringify({
       email, full_name: name || null, password_hash: await hashPassword(password), role: "member", assigned_vessel: assignedVessel,
-      permissions: assignedVessel ? tugboatCrewPreset() : {},
+      permissions: savedLevels(assignedVessel ? captainLevels() : {}),
     }),
   });
   if (response.status === 409) throw new Error("This email is already registered.");
@@ -50,7 +51,7 @@ export async function registerVesselAccount(emailInput: string, password: string
   return {
     id: account.id as string, email: account.email as string, name: (account.full_name || "") as string, developer: false,
     joined: new Date(account.created_at).toLocaleDateString("en-GB", { timeZone: "Asia/Manila", day: "numeric", month: "short", year: "numeric" }),
-    permissions: normalizePermissions(account.permissions),
+    levels: accountLevels(account),
     assignedVessel: asVessel(account.assigned_vessel),
   };
 }

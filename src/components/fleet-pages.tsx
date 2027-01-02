@@ -6,6 +6,8 @@ import { stockGroup } from "@/lib/inventory";
 import { maintenanceGroup } from "@/lib/maintenance";
 import { useState } from "react";
 import { boats, status, label, type RecordItem } from "@/lib/mock";
+import { mayView } from "@/lib/permissions";
+import { useAccess } from "./access-provider";
 const reportDay = (locale: string) => new Date().toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Manila" });
 
 export function FleetPages({
@@ -24,7 +26,10 @@ export function FleetPages({
   const [query, setQuery] = useState(""),
     [vessel, setVessel] = useState(""),
     [attention, setAttention] = useState(false);
+  const access = useAccess(), showStatus = page !== "crew" || mayView(access, "crew-papers");
   const msg = (en: string, fil: string) => (lang === "fil" ? fil : en);
+  // The report only has the tabs this person may open.
+  const columns = ([["Documents", "documents", "documents", "Document"], ["Crew", "crew", "crew-papers", "Crew"], ["Inventory", "consumables", "inventory", "Stock"], ["Maintenance", "parts", "maintenance", "Service"]] as const).filter(([, , key]) => mayView(access, key));
   const help: [string, string, string, string][] = [
     ["Finding a boat", "Choose Fleet, then the boat. Its page shows its job, what needs attention and its details.", "Paghanap ng bangka", "Piliin ang Mga bangka, pagkatapos ang bangka. Makikita roon ang trabaho nito, ang kailangang gawin at mga detalye."],
     ["Sending a boat to a job", "Open the boat and press Log Dispatch. The boat changes to On a job, and its captain sees the job on the Today page.", "Pagpapadala ng bangka sa trabaho", "Buksan ang bangka at pindutin ang Log Dispatch. Magiging On a job ito, at makikita ng kapitan ang trabaho sa pahinang Today."],
@@ -93,7 +98,7 @@ export function FleetPages({
         a.name.localeCompare(b.name),
     );
   const counts = (boat: number) =>
-    ["documents", "crew", "consumables", "parts"].map((section) => {
+    columns.map(([, section]) => {
       const rows = records.filter(
         (r) => r.boat === boat && r.section === section,
       );
@@ -104,10 +109,7 @@ export function FleetPages({
     const lines = [
       [
         "Vessel",
-        "Document issues / total",
-        "Crew issues / total",
-        "Stock issues / total",
-        "Service issues / total",
+        ...columns.map(([, , , name]) => `${name} issues / total`),
       ],
       ...reportBoats.map((b) => [`Sedar ${b}`, ...counts(b)]),
     ];
@@ -142,7 +144,7 @@ export function FleetPages({
             {msg("Your fleet, in one place", "Ang mga bangka sa iisang lugar")}
           </p>
         </div>
-        {page === "maintenance" && <Link className="button" href="/maintenance/oil">{msg("Oil analysis, all boats", "Pagsusuri ng langis, lahat ng bangka")}</Link>}
+        {page === "maintenance" && mayView(access, "oil") && <Link className="button" href="/maintenance/oil">{msg("Oil analysis, all boats", "Pagsusuri ng langis, lahat ng bangka")}</Link>}
       </div>
       {page === "help" ? (
         <div className="panel" style={{ padding: 24 }}>
@@ -190,7 +192,7 @@ export function FleetPages({
                 ))}
               </select>
             )}
-            {page !== "reports" && (
+            {page !== "reports" && showStatus && (
               <select
                 aria-label="Status"
                 value={group}
@@ -210,12 +212,12 @@ export function FleetPages({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
-                <button
+                {showStatus && <button
                   className={attention ? "chosen" : ""}
                   onClick={() => setAttention(!attention)}
                 >
                   {t("Needs attention")}
-                </button>
+                </button>}
               </>
             )}
             {page === "reports" && (
@@ -249,10 +251,7 @@ export function FleetPages({
                   <tr>
                     {[
                       "Fleet",
-                      "Documents",
-                      "Crew",
-                      "Inventory",
-                      "Maintenance",
+                      ...columns.map(([name]) => name),
                     ].map((h) => (
                       <th key={h} style={{ padding: "12px 8px" }}>{t(h)}</th>
                     ))}
@@ -294,9 +293,9 @@ export function FleetPages({
                           Sedar {r.boat} &middot; {r.role || r.detail}
                         </p>
                       </div>
-                      <StatusBadge status={status(r)} className="badge">
+                      {showStatus && <StatusBadge status={status(r)} className="badge">
                         {t(label(r))}
-                      </StatusBadge>
+                      </StatusBadge>}
                       <span aria-hidden="true">&rsaquo;</span>
                     </button>
                   ))}

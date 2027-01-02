@@ -1,3 +1,5 @@
+import { mayView } from "@/lib/permissions";
+import { useAccess } from "./access-provider";
 import type { Words } from "@/lib/captain-today";
 import type { RecordItem } from "@/lib/mock";
 import { crewDrills, drillTitle } from "@/lib/safety-drills";
@@ -17,7 +19,8 @@ export function DrillAttendance({ crew, absent, onChange, say, disabled }: { cre
 
 /** Which drills one person joined or missed, from the attendance ticked when each drill was recorded. */
 export function CrewDrills({ person, records, say, heading: Heading = "h2" }: { person: RecordItem; records: RecordItem[]; say: Say; heading?: "h2" | "h3" }) {
-  const drills = crewDrills(records, person);
+  const access = useAccess(), drills = crewDrills(records, person);
+  if (!mayView(access, "drills")) return null;
   return <section className={styles.person}>
     <Heading>{say(["Safety drills", "Mga safety drill"])}</Heading>
     {drills.length ? <ul>{drills.map((drill) => <li key={drill.def.id} data-missed={drill.missed || undefined}><strong>{drillTitle(drill.def)}</strong>

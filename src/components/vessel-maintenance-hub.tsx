@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useAccess } from "./access-provider";
 import { ShellIcon } from "./shell-icon";
 import { StatusBadge } from "./status-badge";
-import { vesselPath } from "@/lib/permissions";
+import { mayView, vesselPath } from "@/lib/permissions";
 import { buildDrillBook, summarizeDrillBook } from "@/lib/safety-drills";
 import { currentOil, oilAlerts } from "@/lib/oil-analysis";
 import { label, serviceHoursLeft, status, type RecordItem } from "@/lib/mock";
@@ -55,7 +55,7 @@ export function VesselMaintenanceHub({
       </div>
 
       <div className={styles.grid}>
-        <Link href={`${base}/pms`} className={styles.card}>
+        {mayView(access, "engine") && <Link href={`${base}/pms`} className={styles.card}>
           <span className={styles.watermark} aria-hidden="true">
             <ShellIcon name="maintenance" />
           </span>
@@ -74,9 +74,9 @@ export function VesselMaintenanceHub({
               Open PMS Console <b aria-hidden="true">→</b>
             </span>
           </div>
-        </Link>
+        </Link>}
 
-        <Link href={`${base}/drills`} className={styles.card}>
+        {mayView(access, "drills") && <Link href={`${base}/drills`} className={styles.card}>
           <span className={styles.watermark} aria-hidden="true">
             <ShellIcon name="shield" />
           </span>
@@ -97,9 +97,9 @@ export function VesselMaintenanceHub({
               Open Safety Drills <b aria-hidden="true">→</b>
             </span>
           </div>
-        </Link>
+        </Link>}
 
-        <Link href={`${base}/oil`} className={styles.card}>
+        {mayView(access, "oil") && <Link href={`${base}/oil`} className={styles.card}>
           <span className={styles.watermark} aria-hidden="true">
             <ShellIcon name="inventory" />
           </span>
@@ -118,7 +118,7 @@ export function VesselMaintenanceHub({
               Open Oil Analysis <b aria-hidden="true">→</b>
             </span>
           </div>
-        </Link>
+        </Link>}
       </div>
     </div>
   );

@@ -5,7 +5,8 @@ import { isBoat } from "@/lib/boats";
 import { oilProblem } from "@/lib/oil-analysis";
 import { fleetRows, isSetup, readyRows } from "@/lib/demo-data";
 import { dataset, supabase } from "@/lib/fleet-store";
-import { mayAccess, mayEdit, ownBoat, sectionKey, vesselPath } from "@/lib/permissions";
+import { levelOf, mayEdit, maySee, mayView, ownBoat, sectionKey } from "@/lib/permissions";
+import { mergeCrew, withoutPapers } from "@/lib/crew-papers";
 import { seed, engineForMeterRow, type RecordItem } from "@/lib/mock";
 export type FleetRow = { id: string; data: RecordItem; revision: number };
 const rows = (): Promise<FleetRow[]> => fleetRows();
@@ -16,9 +17,9 @@ export async function loadFleet() {
       (!process.env.SUPABASE_URL || !process.env.SUPABASE_SECRET_KEY)) {
     return seed().map((data) => ({ id: data.id, data, revision: 0 }));
   }
-  return (await readyRows()).filter((r) => !isSetup(r) && (
-    mayAccess(access, vesselPath(access, r.data.boat, r.data.section)) || (!access.assignedVessel && mayAccess(access, `/${({consumables:"inventory",parts:"maintenance",drills:"maintenance",oil:"maintenance"} as Record<string,string>)[r.data.section] || r.data.section}`))),
-  );
+  const papers = mayView(access, "crew-papers");
+  return (await readyRows()).filter((r) => !isSetup(r) && maySee(access, r.data.boat, r.data.section))
+    .map((r) => papers ? r : { ...r, data: withoutPapers(r.data) });
 }
 export async function saveFleet(changes: FleetRow[]) {
   const access = await getAccess();
@@ -28,6 +29,9 @@ export async function saveFleet(changes: FleetRow[]) {
     throw new Error("Invalid update.");
   const existing = await rows();
   for (const change of changes) {
+    const before = existing.find((x) => x.id === change.id)?.data;
+    if (change.data?.section === "crew" && Array.isArray(change.data.history) && (!before || before.section === "crew"))
+      change.data = mergeCrew(before, change.data, levelOf(access, "crew"), levelOf(access, "crew-papers"));
     if(engineForMeterRow(change.id)) throw new Error("Engine maintenance is managed in the Chief Engineer workspace.");
     const r = change.data,
       old = existing.find((x) => x.id === change.id)?.data;
@@ -44,10 +48,9 @@ export async function saveFleet(changes: FleetRow[]) {
     )
       throw new Error("Invalid record.");
     if (
-      !mayEdit(access, sectionKey(r.section)) ||
-      (old &&
-        (!mayEdit(access, sectionKey(old.section)) ||
-          old.section !== r.section))
+      // Crew records were checked above, where the person and their papers are two settings.
+      (r.section !== "crew" && !mayEdit(access, sectionKey(r.section))) ||
+      (old && old.section !== r.section)
     )
       throw new Error("You have read-only access.");
     if (r.name.length > 250 || JSON.stringify(r).length > 100000)

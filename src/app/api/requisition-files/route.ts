@@ -2,11 +2,9 @@ import { getAccess } from "@/lib/access";
 import { loadToSign } from "@/app/requisition-actions";
 import { isBoat } from "@/lib/boats";
 import { dataset, supabase } from "@/lib/fleet-store";
-import { mayAccess, mayEdit, vesselPath, type Access } from "@/lib/permissions";
+import { mayAccess, mayEdit, vesselPath } from "@/lib/permissions";
 
 const types = ["image/png", "image/jpeg", "image/webp", "application/pdf"];
-/** The office checks deliveries from the Inventory inbox, without access to the boat's own pages. */
-const officeInbox = (access: Access) => !access.assignedVessel && access.inventoryProfile === "inventory-manager" && mayAccess(access, "/inventory");
 export async function POST(request: Request) {
   try {
     const access = await getAccess();
@@ -16,7 +14,7 @@ export async function POST(request: Request) {
     if (!access || access.id === "local-demo" || !isBoat(boat) ||
         !mayAccess(access, vesselPath(access, boat, "requisitions")) ||
         !["SR", "SJR"].includes(kind) ||
-        !mayEdit(access, access.assignedVessel ? "vessel-requisitions" : kind === "SR" ? "vessel-inventory" : "vessel-maintenance"))
+        !mayEdit(access, "requests"))
       return new Response("Forbidden", { status: 403 });
     if (!(file instanceof File) || !types.includes(file.type) || file.size < 1 || file.size > 5000000)
       return new Response("Only images or PDFs up to 5 MB are allowed.", { status: 400 });
@@ -40,8 +38,8 @@ export async function GET(request: Request) {
     if (!Number.isInteger(boat)) return new Response("Forbidden", { status: 403 });
     // Someone asked to sign a repair may see its photos, even without access to that boat's pages.
     if (!viewer && (await loadToSign()).rows.some((row) => row.boat === boat && row.data.attachments?.some((file) => file.id === id))) return await fileResponse(id);
-    if (!viewer && !officeInbox(access)) return new Response("Forbidden", { status: 403 });
-    const rows = await (await supabase(`/rest/v1/vessel_requisitions?dataset=eq.${encodeURIComponent(dataset())}&boat=eq.${boat}${officeInbox(access) ? "&kind=eq.SR" : ""}&select=data`)).json() as { data: { attachments?: { id: string }[]; delivery?: { items: Record<string, { photo?: string; past?: { photo?: string }[] }> } } }[];
+    if (!viewer) return new Response("Forbidden", { status: 403 });
+    const rows = await (await supabase(`/rest/v1/vessel_requisitions?dataset=eq.${encodeURIComponent(dataset())}&boat=eq.${boat}&select=data`)).json() as { data: { attachments?: { id: string }[]; delivery?: { items: Record<string, { photo?: string; past?: { photo?: string }[] }> } } }[];
     if (!rows.some((row) => row.data.attachments?.some((file) => file.id === id) || Object.values(row.data.delivery?.items || {}).some((item) => item.photo === id || item.past?.some((round) => round.photo === id))))
       return new Response("Unavailable", { status: 404 });
     return await fileResponse(id);

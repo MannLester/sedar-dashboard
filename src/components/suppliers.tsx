@@ -9,15 +9,25 @@ import {
 } from "@/lib/suppliers";
 import { InventoryModal as Modal } from "./inventory-modal";
 import { useSuppliers } from "./shared-inventory";
+import { mayEdit, mayView } from "@/lib/permissions";
+import { useAccess } from "./access-provider";
 import { StatusBadge } from "./status-badge";
 import base from "./unified-inventory.module.css";
 import styles from "./suppliers.module.css";
 
-const supplierUrl = (id: string) => `/inventory?tab=suppliers&supplier=${encodeURIComponent(id)}`;
+const supplierUrl = (id: string) => `/suppliers?supplier=${encodeURIComponent(id)}`;
 const itemUrl = (id: string) => `/inventory/items/${encodeURIComponent(id)}`;
 const categories = [...new Set(stockItems.map((item) => item.category))];
 const message = (cause: unknown) => cause instanceof Error ? cause.message : "Unable to save. Please try again.";
 
+/** Suppliers and their prices are two settings. */
+function useSupplierAccess() {
+  const access = useAccess();
+  return { canEdit: mayEdit(access, "suppliers"), prices: mayView(access, "supplier-prices"), editPrices: mayEdit(access, "supplier-prices"), items: mayView(access, "inventory") };
+}
+function ItemLink({ item }: { item: StockItem }) {
+  return useSupplierAccess().items ? <Link className={styles.link} href={itemUrl(item.id)}>{item.name}</Link> : <strong>{item.name}</strong>;
+}
 const noSuppliers: SupplierBook = { suppliers: [], links: [] };
 
 function useSupplierBook() {
@@ -77,18 +87,18 @@ function TermsForm({ item, link, book, onClose, onSave }: {
 }) {
   const available = book.suppliers.filter((s) => !book.links.some((l) => l.itemId === item.id && l.supplierId === s.id)).sort((a, b) => a.name.localeCompare(b.name));
   const [choice, setChoice] = useState(link?.supplierId || (available.length ? "" : "new"));
-  const { busy, error, save } = useSaving();
+  const { busy, error, save } = useSaving(), { canEdit, editPrices } = useSupplierAccess();
   const linked = book.suppliers.find((s) => s.id === link?.supplierId);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const optional = (key: string) => { const value = String(data.get(key) || "").trim(); return value ? Number(value) : undefined; };
-    const terms = { price: optional("price"), leadDays: optional("leadDays"), preferred: data.get("preferred") === "on" };
+    const terms = { price: optional("price"), leadDays: optional("leadDays"), preferred: canEdit ? data.get("preferred") === "on" : !!link?.preferred };
     const newSupplier: Supplier | undefined = choice === "new" ? { id: crypto.randomUUID(), name: String(data.get("newName") || ""), contact: "", phone: String(data.get("newPhone") || ""), email: "", address: "", notes: "" } : undefined;
     void save(() => onSave({ type: "link", supplierId: newSupplier?.id || choice, itemId: item.id, terms, newSupplier },
       newSupplier?.name.trim() || book.suppliers.find((s) => s.id === choice)?.name || "Supplier"));
   }
-  return <Modal title={link ? "Edit price and delivery" : "Add supplier to item"} onClose={onClose}>
+  return <Modal title={link ? editPrices && canEdit ? "Edit price and delivery" : editPrices ? "Edit price" : "Edit delivery" : "Add supplier to item"} onClose={onClose}>
     <p><strong>{item.name}</strong>{linked && <> from {linked.name}</>}</p>
     <form onSubmit={submit}>
       {!link && <label>Supplier<select required value={choice} onChange={(event) => setChoice(event.target.value)}>
@@ -101,10 +111,10 @@ function TermsForm({ item, link, book, onClose, onSave }: {
         <label>Phone (optional)<input name="newPhone" type="tel" maxLength={40} /></label>
       </div>}
       <div className={styles.pair}>
-        <label>Price per {item.unit} (₱)<input name="price" type="number" min="0" step="0.01" inputMode="decimal" placeholder="Optional" defaultValue={link?.price} /></label>
-        <label>Delivery time (days)<input name="leadDays" type="number" min="0" step="1" inputMode="numeric" placeholder="Optional" defaultValue={link?.leadDays} /></label>
+        {editPrices && <label>Price per {item.unit} (₱)<input name="price" type="number" min="0" step="0.01" inputMode="decimal" placeholder="Optional" defaultValue={link?.price} /></label>}
+        {canEdit && <label>Delivery time (days)<input name="leadDays" type="number" min="0" step="1" inputMode="numeric" placeholder="Optional" defaultValue={link?.leadDays} /></label>}
       </div>
-      <label className={styles.check}><input name="preferred" type="checkbox" defaultChecked={link?.preferred} />Preferred supplier for this item</label>
+      {canEdit && <label className={styles.check}><input name="preferred" type="checkbox" defaultChecked={link?.preferred} />Preferred supplier for this item</label>}
       {error && <p role="alert" className={base.error}>{error}</p>}
       <div className={styles.footer}><button type="button" onClick={onClose}>Cancel</button><button type="submit" className={styles.primary} disabled={busy}>{busy ? "Saving…" : link ? "Save changes" : "Add supplier"}</button></div>
     </form>
@@ -145,7 +155,8 @@ function PreferredCell({ link, label, canEdit, onToggle }: { link: SupplierLink;
 }
 
 /** "Suppliers" card on an item's page: everyone who sells it, side by side. */
-export function ItemSuppliers({ item, canEdit }: { item: StockItem; canEdit: boolean }) {
+export function ItemSuppliers({ item }: { item: StockItem }) {
+  const { canEdit, prices, editPrices } = useSupplierAccess();
   const { book, ready, notice, change, tryChange } = useSupplierBook();
   const [form, setForm] = useState<SupplierLink | "add" | null>(null);
   const [removing, setRemoving] = useState<{ link: SupplierLink; supplier: Supplier } | null>(null);
@@ -153,16 +164,16 @@ export function ItemSuppliers({ item, canEdit }: { item: StockItem; canEdit: boo
   const lowest = lowestPrice(book, item.id);
   if (!ready) return null;
   return <section className={`${base.card} ${styles.root}`} aria-labelledby="item-suppliers">
-    <div className={styles.sectionHead}><div><h2 id="item-suppliers">Suppliers</h2><p>{rows.length ? `${rows.length} ${rows.length === 1 ? "supplier sells" : "suppliers sell"} this item.` : "Keep track of who sells this item and for how much."}</p></div>{canEdit && rows.length > 0 && <button type="button" className={styles.primary} onClick={() => setForm("add")}>+ Add supplier</button>}</div>
+    <div className={styles.sectionHead}><div><h2 id="item-suppliers">Suppliers</h2><p>{rows.length ? `${rows.length} ${rows.length === 1 ? "supplier sells" : "suppliers sell"} this item.` : "Keep track of who sells this item."}</p></div>{canEdit && rows.length > 0 && <button type="button" className={styles.primary} onClick={() => setForm("add")}>+ Add supplier</button>}</div>
     {notice && <p role="status" className={base.notice}>{notice}</p>}
-    {rows.length ? <div className={styles.wrap}><table className={styles.table}><caption className="sr-only">Suppliers of {item.name}</caption><thead><tr><th>Supplier</th><th>Phone</th><th>Price per {item.unit}</th><th>Delivery</th><th>Preferred</th>{canEdit && <th><span className="sr-only">Actions</span></th>}</tr></thead><tbody>
+    {rows.length ? <div className={styles.wrap}><table className={styles.table}><caption className="sr-only">Suppliers of {item.name}</caption><thead><tr><th>Supplier</th><th>Phone</th>{prices && <th>Price per {item.unit}</th>}<th>Delivery</th><th>Preferred</th>{(canEdit || editPrices) && <th><span className="sr-only">Actions</span></th>}</tr></thead><tbody>
       {rows.map(({ link, supplier }) => <tr key={supplier.id}>
         <td><span className={styles.nameRow}><Link className={styles.link} href={supplierUrl(supplier.id)}>{supplier.name}</Link></span></td>
         <td data-label="Phone">{supplier.phone ? <a href={`tel:${supplier.phone.replace(/[^\d+]/g, "")}`}>{supplier.phone}</a> : <span className={styles.muted}>Not set</span>}</td>
-        <PriceCell link={link} lowest={lowest} />
+        {prices && <PriceCell link={link} lowest={lowest} />}
         <td data-label="Delivery">{deliveryText(link.leadDays)}</td>
         <PreferredCell link={link} label={supplier.name} canEdit={canEdit} onToggle={() => void tryChange({ type: "preferred", supplierId: supplier.id, itemId: item.id, preferred: !link.preferred }, link.preferred ? `${supplier.name} is no longer preferred.` : `${supplier.name} is now the preferred supplier.`)} />
-        {canEdit && <td><div className={styles.rowActions}><button type="button" aria-label={`Edit ${supplier.name}`} onClick={() => setForm(link)}>Edit</button><button type="button" className={styles.danger} aria-label={`Remove ${supplier.name}`} onClick={() => setRemoving({ link, supplier })}>Remove</button></div></td>}
+        {(canEdit || editPrices) && <td><div className={styles.rowActions}><button type="button" aria-label={`Edit ${supplier.name}`} onClick={() => setForm(link)}>Edit</button>{canEdit && <button type="button" className={styles.danger} aria-label={`Remove ${supplier.name}`} onClick={() => setRemoving({ link, supplier })}>Remove</button>}</div></td>}
       </tr>)}
     </tbody></table></div> : <div className={styles.empty}><p>No supplier added yet.</p>{canEdit && <button type="button" className={styles.primary} onClick={() => setForm("add")}>+ Add supplier</button>}</div>}
     {form && <TermsForm item={item} link={form === "add" ? undefined : form} book={book} onClose={() => setForm(null)} onSave={async (operation, name) => { await change(operation, form === "add" ? `${name} added.` : `${name} updated.`); setForm(null); }} />}
@@ -170,14 +181,15 @@ export function ItemSuppliers({ item, canEdit }: { item: StockItem; canEdit: boo
   </section>;
 }
 
-export function SupplierDirectory({ canEdit }: { canEdit: boolean }) {
+export function SupplierDirectory() {
+  const { canEdit } = useSupplierAccess();
   const store = useSupplierBook();
   const id = useSearchParams().get("supplier");
   const supplier = store.book.suppliers.find((s) => s.id === id);
   return <section className={`${base.page} ${styles.root}`} aria-busy={!store.ready}>
     {store.unavailable ? <div role="alert" className={styles.empty}><p>Suppliers could not be loaded.</p><button type="button" onClick={() => void store.retry()}>Try again</button></div>
       : !store.ready ? <p role="status">Loading suppliers…</p>
-      : id && !supplier ? <><Link className={styles.back} href="/inventory?tab=suppliers">← All suppliers</Link><p role="alert">This supplier is no longer on the list.</p></>
+      : id && !supplier ? <><Link className={styles.back} href="/suppliers">← All suppliers</Link><p role="alert">This supplier is no longer on the list.</p></>
       : supplier ? <SupplierDetail supplier={supplier} canEdit={canEdit} store={store} />
       : <SupplierList canEdit={canEdit} store={store} />}
   </section>;
@@ -186,7 +198,7 @@ type Store = ReturnType<typeof useSupplierBook>;
 
 type View = "suppliers" | "linked" | "several" | "none";
 function SupplierList({ canEdit, store }: { canEdit: boolean; store: Store }) {
-  const { book, notice, change } = store;
+  const { book, notice, change } = store, { prices: showPrices, items: seesItems } = useSupplierAccess();
   const router = useRouter();
   const [view, setView] = useState<View>("suppliers");
   const [query, setQuery] = useState("");
@@ -203,11 +215,11 @@ function SupplierList({ canEdit, store }: { canEdit: boolean; store: Store }) {
   const cards: { view: View; Icon: typeof Truck; title: string; value: number; hint: string }[] = [
     { view: "suppliers", Icon: Truck, title: "Suppliers", value: book.suppliers.length, hint: "View suppliers" },
     { view: "linked", Icon: Boxes, title: "Items with a supplier", value: total("linked"), hint: "View items" },
-    { view: "several", Icon: Layers, title: "Items with 2 or more", value: total("several"), hint: "Compare prices" },
+    { view: "several", Icon: Layers, title: "Items with 2 or more", value: total("several"), hint: showPrices ? "Compare prices" : "View items" },
     { view: "none", Icon: PackageX, title: "Items without a supplier", value: total("none"), hint: "View items" },
   ];
   return <>
-    <div className={base.heading}><div><p className={base.eyebrow}>INVENTORY MANAGER / SUPPLIERS</p><h1>Suppliers</h1><p>Who to call, what they sell and how prices compare.</p></div>{canEdit && <button type="button" className={styles.primary} onClick={() => setAdding(true)}>+ Add supplier</button>}</div>
+    <div className={base.heading}><div><p className={base.eyebrow}>INVENTORY / SUPPLIERS</p><h1>Suppliers</h1><p>Who to call and what they sell{showPrices && ", with prices side by side"}.</p></div>{canEdit && <button type="button" className={styles.primary} onClick={() => setAdding(true)}>+ Add supplier</button>}</div>
     {notice && <p role="status" className={base.notice}>{notice}</p>}
     <div className={base.metrics}>{cards.map((card) => <button type="button" key={card.view} aria-pressed={view === card.view} onClick={() => { setView(card.view); setQuery(""); setCategory(""); }}><card.Icon aria-hidden="true" /><span>{card.title}</span><strong>{card.value}</strong><small>{card.hint}</small></button>)}</div>
     <div className={base.toolbar}>
@@ -228,18 +240,18 @@ function SupplierList({ canEdit, store }: { canEdit: boolean; store: Store }) {
       </tbody></table></div> : <p className={styles.empty}>{book.suppliers.length ? "No matching suppliers. Try another search or category." : "No suppliers yet. Add the first one to get started."}</p>}
     </> : <>
       <p className={styles.count} role="status">{items.length} of {total(view)} items</p>
-      {items.length ? <div className={styles.wrap}><table className={styles.table}><caption className="sr-only">{cards.find((card) => card.view === view)?.title}</caption><thead><tr><th>Item / variant</th><th>Suppliers</th><th>Preferred supplier</th><th>Price range</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
+      {items.length ? <div className={styles.wrap}><table className={styles.table}><caption className="sr-only">{cards.find((card) => card.view === view)?.title}</caption><thead><tr><th>Item / variant</th><th>Suppliers</th><th>Preferred supplier</th>{showPrices && <th>Price range</th>}<th><span className="sr-only">Actions</span></th></tr></thead><tbody>
         {items.map((item) => {
           const rows = suppliersForItem(book, item.id);
           const preferred = rows.find((row) => row.link.preferred);
           const prices = rows.flatMap((row) => row.link.price === undefined ? [] : [row.link.price]);
           const low = Math.min(...prices), high = Math.max(...prices);
           return <tr key={item.id}>
-            <td><Link className={styles.link} href={itemUrl(item.id)}>{item.name}</Link><small>{item.category}</small></td>
+            <td><ItemLink item={item} /><small>{item.category}</small></td>
             <td data-label="Suppliers"><strong>{rows.length}</strong></td>
             <td data-label="Preferred">{preferred?.supplier.name || <span className={styles.muted}>Not set</span>}</td>
-            <td data-label="Price range">{!prices.length ? <span className={styles.muted}>Not set</span> : low === high ? peso(low) : `${peso(low)} to ${peso(high)}`}</td>
-            <td><div className={styles.rowActions}><button type="button" aria-label={`View ${item.name}`} onClick={() => router.push(itemUrl(item.id))}>{rows.length || !canEdit ? "View" : "Add supplier"}</button></div></td>
+            {showPrices && <td data-label="Price range">{!prices.length ? <span className={styles.muted}>Not set</span> : low === high ? peso(low) : `${peso(low)} to ${peso(high)}`}</td>}
+            <td><div className={styles.rowActions}><button type="button" hidden={!seesItems} aria-label={`View ${item.name}`} onClick={() => router.push(itemUrl(item.id))}>{rows.length || !canEdit ? "View" : "Add supplier"}</button></div></td>
           </tr>;
         })}
       </tbody></table></div> : <p className={styles.empty}>{total(view) ? "No matching items. Try another search or category." : view === "none" ? "Every item has a supplier." : "No items here yet."}</p>}
@@ -249,7 +261,7 @@ function SupplierList({ canEdit, store }: { canEdit: boolean; store: Store }) {
 }
 
 function SupplierDetail({ supplier, canEdit, store }: { supplier: Supplier; canEdit: boolean; store: Store }) {
-  const { book, notice, change, tryChange } = store;
+  const { book, notice, change, tryChange } = store, { prices, editPrices } = useSupplierAccess();
   const router = useRouter();
   const [dialog, setDialog] = useState<"edit" | "items" | "delete" | null>(null);
   const [editing, setEditing] = useState<{ link: SupplierLink; item: StockItem } | null>(null);
@@ -264,26 +276,26 @@ function SupplierDetail({ supplier, canEdit, store }: { supplier: Supplier; canE
     ["Address", supplier.address], ["Notes", supplier.notes],
   ];
   return <>
-    <Link className={styles.back} href="/inventory?tab=suppliers">← All suppliers</Link>
-    <div className={base.heading}><div><p className={base.eyebrow}>INVENTORY MANAGER / SUPPLIER</p><h1 className={styles.nameRow}>{supplier.name}</h1><p>{all.length} {all.length === 1 ? "item" : "items"} from this supplier</p></div>{canEdit && <div className={styles.rowActions}><button type="button" className={styles.danger} onClick={() => setDialog("delete")}>Delete</button><button type="button" onClick={() => setDialog("edit")}>Edit details</button></div>}</div>
+    <Link className={styles.back} href="/suppliers">← All suppliers</Link>
+    <div className={base.heading}><div><p className={base.eyebrow}>INVENTORY / SUPPLIER</p><h1 className={styles.nameRow}>{supplier.name}</h1><p>{all.length} {all.length === 1 ? "item" : "items"} from this supplier</p></div>{canEdit && <div className={styles.rowActions}><button type="button" className={styles.danger} onClick={() => setDialog("delete")}>Delete</button><button type="button" onClick={() => setDialog("edit")}>Edit details</button></div>}</div>
     {notice && <p role="status" className={base.notice}>{notice}</p>}
     <section className={base.card} aria-label="Contact details"><dl className={styles.facts}>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || <span className={styles.muted}>Not set</span>}</dd></div>)}</dl></section>
     <section className={base.card} aria-labelledby="supplier-items">
-      <div className={styles.sectionHead}><div><h2 id="supplier-items">Items they sell</h2><p>Prices and delivery times are for this supplier only.</p></div>{canEdit && all.length > 0 && <button type="button" className={styles.primary} onClick={() => setDialog("items")}>+ Add items</button>}</div>
+      <div className={styles.sectionHead}><div><h2 id="supplier-items">Items they sell</h2><p>{prices ? "Prices and delivery times are" : "Delivery times are"} for this supplier only.</p></div>{canEdit && all.length > 0 && <button type="button" className={styles.primary} onClick={() => setDialog("items")}>+ Add items</button>}</div>
       {all.length > 5 && <div className={styles.pickerFilters} style={{ marginBottom: 14 }}><input aria-label="Search this supplier's items" placeholder="Search item, part number or category" value={query} onChange={(event) => setQuery(event.target.value)} /></div>}
-      {rows.length ? <div className={styles.wrap}><table className={styles.table}><caption className="sr-only">Items from {supplier.name}</caption><thead><tr><th>Item / variant</th><th>Price</th><th>Delivery</th><th>Preferred</th>{canEdit && <th><span className="sr-only">Actions</span></th>}</tr></thead><tbody>
+      {rows.length ? <div className={styles.wrap}><table className={styles.table}><caption className="sr-only">Items from {supplier.name}</caption><thead><tr><th>Item / variant</th>{prices && <th>Price</th>}<th>Delivery</th><th>Preferred</th>{(canEdit || editPrices) && <th><span className="sr-only">Actions</span></th>}</tr></thead><tbody>
         {rows.map(({ link, item }) => <tr key={item.id}>
-          <td><Link className={styles.link} href={itemUrl(item.id)}>{item.name}</Link><small>{item.category} · per {item.unit}</small></td>
-          <PriceCell link={link} lowest={lowestPrice(book, item.id)} />
+          <td><ItemLink item={item} /><small>{item.category} · per {item.unit}</small></td>
+          {prices && <PriceCell link={link} lowest={lowestPrice(book, item.id)} />}
           <td data-label="Delivery">{deliveryText(link.leadDays)}</td>
           <PreferredCell link={link} label={item.name} canEdit={canEdit} onToggle={() => void tryChange({ type: "preferred", supplierId: supplier.id, itemId: item.id, preferred: !link.preferred }, link.preferred ? `No longer preferred for ${item.name}.` : `Now preferred for ${item.name}.`)} />
-          {canEdit && <td><div className={styles.rowActions}><button type="button" aria-label={`Edit ${item.name}`} onClick={() => setEditing({ link, item })}>Edit</button><button type="button" className={styles.danger} aria-label={`Remove ${item.name}`} onClick={() => setRemoving({ link, item })}>Remove</button></div></td>}
+          {(canEdit || editPrices) && <td><div className={styles.rowActions}><button type="button" aria-label={`Edit ${item.name}`} onClick={() => setEditing({ link, item })}>Edit</button>{canEdit && <button type="button" className={styles.danger} aria-label={`Remove ${item.name}`} onClick={() => setRemoving({ link, item })}>Remove</button>}</div></td>}
         </tr>)}
       </tbody></table></div> : <div className={styles.empty}><p>{all.length ? "No matching items. Try another search." : "No items linked yet."}</p>{canEdit && !all.length && <button type="button" className={styles.primary} onClick={() => setDialog("items")}>+ Add items</button>}</div>}
     </section>
     {dialog === "edit" && <SupplierForm supplier={supplier} onClose={() => setDialog(null)} onSave={async (next) => { await change({ type: "supplier", supplier: next }, "Supplier details updated."); setDialog(null); }} />}
     {dialog === "items" && <ItemPicker supplier={supplier} linked={new Set(all.map(({ item }) => item.id))} onClose={() => setDialog(null)} onSave={async (ids) => { await change({ type: "items", supplierId: supplier.id, itemIds: ids }, `${ids.length} ${ids.length === 1 ? "item" : "items"} added. Use Edit to set prices.`); setDialog(null); }} />}
-    {dialog === "delete" && <ConfirmModal title="Delete this supplier?" text={`${supplier.name} and its prices for ${all.length} ${all.length === 1 ? "item" : "items"} will be deleted. The items and their stock stay.`} action="Delete supplier" onClose={() => setDialog(null)} onConfirm={() => { setDialog(null); void tryChange({ type: "remove-supplier", supplierId: supplier.id }, `${supplier.name} deleted.`).then((done) => { if (done) router.push("/inventory?tab=suppliers"); }); }} />}
+    {dialog === "delete" && <ConfirmModal title="Delete this supplier?" text={`${supplier.name} and its prices for ${all.length} ${all.length === 1 ? "item" : "items"} will be deleted. The items and their stock stay.`} action="Delete supplier" onClose={() => setDialog(null)} onConfirm={() => { setDialog(null); void tryChange({ type: "remove-supplier", supplierId: supplier.id }, `${supplier.name} deleted.`).then((done) => { if (done) router.push("/suppliers"); }); }} />}
     {editing && <TermsForm item={editing.item} link={editing.link} book={book} onClose={() => setEditing(null)} onSave={async (operation) => { await change(operation, `${editing.item.name} updated.`); setEditing(null); }} />}
     {removing && <ConfirmModal title="Remove item from supplier?" text={`${removing.item.name} will no longer be listed under ${supplier.name}. The item and its stock stay.`} action="Remove" onClose={() => setRemoving(null)} onConfirm={() => { void tryChange({ type: "remove-link", supplierId: supplier.id, itemId: removing.item.id }, `${removing.item.name} removed from this supplier.`); setRemoving(null); }} />}
   </>;
